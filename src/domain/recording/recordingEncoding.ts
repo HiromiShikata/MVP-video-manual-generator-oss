@@ -4,5 +4,6 @@ export const recordingEncoding = {
 	mixedAudioBitsPerSecond: 128_000,
 	analysisAudioBitsPerSecond: 24_000,
 	frameMaximumWidthPixels: 1280,
+	frameMaximumHeightPixels: 2560,
 	frameJpegQuality: 0.7,
 } as const;

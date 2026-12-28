@@ -7,7 +7,6 @@ export type RecordingUploadByteLimits = {
 };
 
 const timerDelayAllowanceSeconds = 60;
-const frameMaximumHeightPixels = 2560;
 const frameBytesPerPixel = 3;
 const maximumSegmentSeconds =
 	recordingEncoding.segmentRotationMilliseconds / 1000 +
@@ -23,6 +22,6 @@ export const defaultRecordingUploadByteLimits: RecordingUploadByteLimits = {
 		(recordingEncoding.analysisAudioBitsPerSecond * maximumSegmentSeconds) / 8,
 	frame:
 		recordingEncoding.frameMaximumWidthPixels *
-		frameMaximumHeightPixels *
+		recordingEncoding.frameMaximumHeightPixels *
 		frameBytesPerPixel,
 };
