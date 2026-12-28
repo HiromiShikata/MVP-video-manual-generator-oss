@@ -4,7 +4,7 @@ import { defaultRecordingUploadByteLimits } from "./recordingUploadByteLimits";
 describe("defaultRecordingUploadByteLimits", () => {
 	it("pins the byte limits derived from the client's segment length, audio bitrate and frame size", () => {
 		expect(defaultRecordingUploadByteLimits).toEqual({
-			videoSegment: 180_000_000,
+			videoSegment: 112_500_000,
 			audioSegment: 2_160_000,
 			frame: 9_830_400,
 		});
@@ -14,7 +14,7 @@ describe("defaultRecordingUploadByteLimits", () => {
 		{
 			name: "a video segment of 360 seconds at 4 Mbps video and audio",
 			limit: defaultRecordingUploadByteLimits.videoSegment,
-			clientMaximum: (4_000_000 * 360) / 8,
+			clientMaximum: (2_500_000 * 360) / 8,
 		},
 		{
 			name: "an audio segment of 360 seconds at the client's 24 kbps",

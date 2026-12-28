@@ -1,3 +1,5 @@
+class RequestBodyTooLargeError extends Error {}
+
 export const readRequestBodyWithinLimit = async (
 	request: Request,
 	maximumBytes: number,
@@ -6,24 +8,21 @@ export const readRequestBodyWithinLimit = async (
 	if (declaredLength !== null && Number(declaredLength) > maximumBytes)
 		return null;
 	if (request.body === null) return new Uint8Array(0);
-	const reader = request.body.getReader();
-	const chunks: Uint8Array[] = [];
 	let totalBytes = 0;
-	for (;;) {
-		const { done, value } = await reader.read();
-		if (done) break;
-		totalBytes += value.byteLength;
-		if (totalBytes > maximumBytes) {
-			await reader.cancel();
-			return null;
-		}
-		chunks.push(value);
+	const limitedBody = request.body.pipeThrough(
+		new TransformStream<Uint8Array, Uint8Array>({
+			transform(chunk, controller) {
+				totalBytes += chunk.byteLength;
+				if (totalBytes > maximumBytes)
+					controller.error(new RequestBodyTooLargeError());
+				else controller.enqueue(chunk);
+			},
+		}),
+	);
+	try {
+		return new Uint8Array(await new Response(limitedBody).arrayBuffer());
+	} catch (error) {
+		if (error instanceof RequestBodyTooLargeError) return null;
+		throw error;
 	}
-	const bytes = new Uint8Array(totalBytes);
-	let offset = 0;
-	for (const chunk of chunks) {
-		bytes.set(chunk, offset);
-		offset += chunk.byteLength;
-	}
-	return bytes;
 };

@@ -5,7 +5,7 @@ export type RecordingUploadByteLimits = {
 };
 
 const maximumSegmentSeconds = 360;
-const maximumVideoSegmentBitsPerSecond = 4_000_000;
+const maximumVideoSegmentBitsPerSecond = 2_500_000;
 const clientAudioSegmentBitsPerSecond = 24_000;
 const audioSegmentMargin = 2;
 const frameMaximumWidthPixels = 1280;
