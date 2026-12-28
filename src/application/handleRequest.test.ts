@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
+import { verifyPassword } from "../domain/account/hashPassword";
 import type { Organization } from "../domain/organization/Organization";
 import type { Position } from "../domain/position/Position";
 import type { Role } from "../domain/role/Role";

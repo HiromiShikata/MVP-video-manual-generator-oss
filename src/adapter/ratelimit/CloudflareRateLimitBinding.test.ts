@@ -3,8 +3,16 @@ import { createCloudflareRequestRateLimiter } from "./CloudflareRateLimitBinding
 
 describe("createCloudflareRequestRateLimiter", () => {
 	it.each([
-		{ name: "allows a request the binding allows", success: true, expected: true },
-		{ name: "rejects a request the binding rejects", success: false, expected: false },
+		{
+			name: "allows a request the binding allows",
+			success: true,
+			expected: true,
+		},
+		{
+			name: "rejects a request the binding rejects",
+			success: false,
+			expected: false,
+		},
 	])("$name", async ({ success, expected }) => {
 		const limit = vi.fn(async () => ({ success }));
 		const limiter = createCloudflareRequestRateLimiter({ limit });

@@ -871,6 +871,7 @@ describe("handleRecordingRequest", () => {
 });
 
 describe("handleRecordingRequest upload size limits", () => {
+	const halfDuplex = { duplex: "half" } as const;
 	const uploadByteLimits = { videoSegment: 10, audioSegment: 8, frame: 6 };
 	const dependenciesWithLimits = () => ({
 		...dependencies(),
@@ -910,6 +911,7 @@ describe("handleRecordingRequest upload size limits", () => {
 			const deps = dependenciesWithLimits();
 			const request = new Request(`https://example.test${path}`, {
 				method,
+				headers: { "content-length": String(limit + 1) },
 				body: new Uint8Array(limit + 1),
 			});
 			const response = await handleRecordingRequest(request, deps);
@@ -936,7 +938,7 @@ describe("handleRecordingRequest upload size limits", () => {
 							controller.close();
 						},
 					}),
-					duplex: "half",
+					...halfDuplex,
 				}),
 				deps,
 			);
@@ -948,12 +950,18 @@ describe("handleRecordingRequest upload size limits", () => {
 	it.each(uploads)(
 		"does not reject a $name body at exactly the limit",
 		async ({ path, method, limit }) => {
+			const deps = dependenciesWithLimits();
+			deps.recordingRepository.findRecordingById.mockResolvedValue({
+				recordingId: "recording",
+				recorderUserId: "user",
+				recordingStatus: "recording",
+			});
 			const response = await handleRecordingRequest(
 				new Request(`https://example.test${path}`, {
 					method,
 					body: new Uint8Array(limit),
 				}),
-				dependenciesWithLimits(),
+				deps,
 			);
 			expect(response?.status).not.toBe(413);
 		},

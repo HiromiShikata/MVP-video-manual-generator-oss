@@ -34,6 +34,7 @@ const errorStatus = (status: string): number =>
 		endedBeforeStarted: 409,
 		invalidOffer: 400,
 	})[status] ?? 500;
+const sharingMessageMaximumCharacters = 2000;
 const runSharingAiReplyInBackground = (
 	deps: SharingUseCaseDependencies,
 	viewer: User,
@@ -157,6 +158,15 @@ export const handleSharingRoute = async (
 			const body = (await request.json()) as { messageText?: unknown };
 			if (typeof body.messageText !== "string")
 				return json({ error: "badRequest" }, 400);
+			if ([...body.messageText].length > sharingMessageMaximumCharacters)
+				return json({ error: "messageTooLong" }, 413);
+			if (
+				deps.sharingMessageRateLimiter !== undefined &&
+				!(await deps.sharingMessageRateLimiter.isWithinLimit(
+					`user:${viewer.userId}`,
+				))
+			)
+				return json({ error: "rateLimited" }, 429);
 			const result = await sharingMessageCreate(deps, {
 				viewer,
 				workSharingSessionId: decodedId,

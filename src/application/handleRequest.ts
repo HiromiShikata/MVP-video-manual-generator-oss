@@ -116,6 +116,20 @@ export const handleRequest = async (
 			typeof body.password !== "string"
 		)
 			return json({ error: "invalidRequest" }, 400);
+		const loginAttemptRateLimiters = dependencies.loginAttemptRateLimiters;
+		if (loginAttemptRateLimiters !== undefined) {
+			const clientAddress =
+				request.headers.get("cf-connecting-ip") ?? "unknown";
+			const emailKey = body.loginEmail.trim().toLowerCase();
+			const [withinPairLimit, withinAddressLimit] = await Promise.all([
+				loginAttemptRateLimiters.byAddressAndEmail.isWithinLimit(
+					`${clientAddress}|${emailKey}`,
+				),
+				loginAttemptRateLimiters.byAddress.isWithinLimit(clientAddress),
+			]);
+			if (!withinPairLimit || !withinAddressLimit)
+				return json({ error: "rateLimited" }, 429);
+		}
 		const credential =
 			await dependencies.userRepository.findCredentialByLoginEmail(
 				body.loginEmail,

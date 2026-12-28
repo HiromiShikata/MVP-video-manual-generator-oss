@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { readRequestBodyWithinLimit } from "./requestBodyWithinLimit";
 
+const halfDuplex = { duplex: "half" } as const;
+
 const chunkedStream = (chunks: Uint8Array[], onCancel: () => void) => {
 	let index = 0;
 	return new ReadableStream<Uint8Array>({
@@ -40,6 +42,7 @@ describe("readRequestBodyWithinLimit", () => {
 	it("returns null without reading the body when the declared length is over the limit", async () => {
 		const request = new Request("https://example.test/upload", {
 			method: "PUT",
+			headers: { "content-length": "5" },
 			body: new Uint8Array([1, 2, 3, 4, 5]),
 		});
 		expect(await readRequestBodyWithinLimit(request, 4)).toBeNull();
@@ -51,12 +54,16 @@ describe("readRequestBodyWithinLimit", () => {
 		const request = new Request("https://example.test/upload", {
 			method: "PUT",
 			body: chunkedStream(
-				[new Uint8Array([1, 2, 3]), new Uint8Array([4, 5, 6]), new Uint8Array([7])],
+				[
+					new Uint8Array([1, 2, 3]),
+					new Uint8Array([4, 5, 6]),
+					new Uint8Array([7]),
+				],
 				() => {
 					cancelled = true;
 				},
 			),
-			duplex: "half",
+			...halfDuplex,
 		});
 		expect(request.headers.get("content-length")).toBeNull();
 		expect(await readRequestBodyWithinLimit(request, 5)).toBeNull();

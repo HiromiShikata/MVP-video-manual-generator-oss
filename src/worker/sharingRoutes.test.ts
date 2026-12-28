@@ -1018,7 +1018,10 @@ describe("POST work-sharing message limits", () => {
 		const result = await response(
 			(await handleSharingRoute(
 				json(messagePath, "POST", { messageText: text }),
-				{ ...deps, sharingMessageRateLimiter } as never,
+				{
+					...(deps as Record<string, unknown>),
+					sharingMessageRateLimiter,
+				} as never,
 				async () => viewer,
 			)) as Response,
 		);
@@ -1039,7 +1042,10 @@ describe("POST work-sharing message limits", () => {
 		const result = await response(
 			(await handleSharingRoute(
 				json(messagePath, "POST", { messageText: "hello" }),
-				{ ...deps, sharingMessageRateLimiter } as never,
+				{
+					...(deps as Record<string, unknown>),
+					sharingMessageRateLimiter,
+				} as never,
 				async () => viewer,
 			)) as Response,
 		);
