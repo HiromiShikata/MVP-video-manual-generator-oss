@@ -1,0 +1,11 @@
+PRAGMA foreign_keys = ON;
+CREATE TABLE tenants (tenant_id TEXT PRIMARY KEY, tenant_name TEXT NOT NULL);
+CREATE TABLE organizations (organization_id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(tenant_id), organization_name TEXT NOT NULL);
+CREATE TABLE positions (position_id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(tenant_id), position_rank INTEGER NOT NULL);
+CREATE TABLE roles (role_id TEXT PRIMARY KEY, tenant_id TEXT REFERENCES tenants(tenant_id), role_kind TEXT NOT NULL, role_name TEXT NOT NULL, permission_codes TEXT NOT NULL);
+CREATE TABLE role_permissions (role_id TEXT NOT NULL REFERENCES roles(role_id), permission_code TEXT NOT NULL, PRIMARY KEY (role_id, permission_code));
+CREATE TABLE users (user_id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(tenant_id), display_name TEXT NOT NULL, login_email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, account_status TEXT NOT NULL);
+CREATE TABLE user_roles (user_id TEXT NOT NULL REFERENCES users(user_id), role_id TEXT NOT NULL REFERENCES roles(role_id), PRIMARY KEY (user_id, role_id));
+CREATE TABLE user_organization_positions (user_id TEXT NOT NULL REFERENCES users(user_id), organization_id TEXT NOT NULL REFERENCES organizations(organization_id), position_id TEXT NOT NULL REFERENCES positions(position_id), PRIMARY KEY (user_id, organization_id, position_id));
+CREATE TABLE sessions (session_token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(user_id), expires_at TEXT NOT NULL);
+CREATE TABLE usage_counts (user_id TEXT NOT NULL REFERENCES users(user_id), usage_day_jst TEXT NOT NULL, counted_operation_count INTEGER NOT NULL, daily_limit INTEGER NOT NULL, PRIMARY KEY (user_id, usage_day_jst));

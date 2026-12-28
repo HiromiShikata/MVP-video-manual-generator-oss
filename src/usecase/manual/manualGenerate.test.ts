@@ -1,0 +1,391 @@
+import { describe, expect, it, vi } from "vitest";
+import type { Manual } from "../../domain/manual/Manual";
+import type { ManualVersion } from "../../domain/manual/ManualVersion";
+import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
+import type { ManualId, RecordingId, UserId } from "../../domain/shared/ids";
+import type {
+	CountOperationResult,
+	UsageCount,
+} from "../../domain/usage/UsageCount";
+import {
+	type ManualGenerateDependencies,
+	manualGenerate,
+} from "./manualGenerate";
+import type {
+	ConsumeDailyOperation,
+	ManualSource,
+	ManualStepDraft,
+} from "./manualPorts";
+
+const USER_ID = "user-1" as UserId;
+const WORK_ID = "work-1";
+const RECORDING_ID = "recording-1" as RecordingId;
+const OTHER_RECORDING_ID = "recording-2" as RecordingId;
+const NOW = "2026-12-23T01:00:00.000Z" as UtcIso8601;
+const NEW_MANUAL_ID = "manual-new" as ManualId;
+const EXISTING_MANUAL_ID = "manual-existing" as ManualId;
+
+const request = { workId: WORK_ID, requestedByUserId: USER_ID };
+
+const existingManual: Manual = {
+	manualId: EXISTING_MANUAL_ID,
+	workId: WORK_ID,
+	voiceReuseAllowed: false,
+};
+
+const existingVersion: ManualVersion = {
+	manualId: EXISTING_MANUAL_ID,
+	manualVersionNumber: 1,
+	createdAt: NOW,
+	artifactKinds: [],
+};
+
+const validSource: ManualSource = {
+	messages: [{ speaker: "user", messageText: "Open the menu", spokenAt: NOW }],
+	occurrences: [
+		{ recordingId: RECORDING_ID, startOffsetSeconds: 10, endOffsetSeconds: 20 },
+	],
+};
+
+const defaultStep = {
+	instruction: "Open the menu",
+	sceneRecordingId: RECORDING_ID,
+	sceneRecordingOffsetSeconds: 15,
+};
+
+const createDraft = (
+	step: ManualStepDraft["steps"][number],
+): ManualStepDraft => ({
+	prerequisites: ["Signed in"],
+	completionCriteria: "The menu is open",
+	steps: [step],
+});
+
+const countedUsage: UsageCount = {
+	userId: USER_ID,
+	usageDayJst: "2026-12-23",
+	countedOperationCount: 1,
+	dailyLimit: 10,
+};
+
+const countedResult: CountOperationResult = {
+	status: "counted",
+	usageCount: countedUsage,
+};
+
+const limitReachedResult: CountOperationResult = {
+	status: "limitReached",
+	usageCount: { ...countedUsage, countedOperationCount: 10 },
+};
+
+type FakeOptions = {
+	source?: ManualSource;
+	draft?: ManualStepDraft;
+	drafts?: ManualStepDraft[];
+	existingManual?: Manual | null;
+	existingVersions?: ManualVersion[];
+	consumeResult?: CountOperationResult;
+	saveManualVersionError?: Error;
+};
+
+const createFakes = (options: FakeOptions = {}) => {
+	const writes: string[] = [];
+	const stepWriterCalls: ManualSource[] = [];
+	const drafts = [...(options.drafts ?? [])];
+	const consumeDailyOperation = vi.fn<ConsumeDailyOperation>(
+		async () => options.consumeResult ?? countedResult,
+	);
+	const dependencies: ManualGenerateDependencies = {
+		sourceReader: {
+			readManualSource: async () => options.source ?? validSource,
+		},
+		stepWriter: {
+			writeManualStepDraft: async (input) => {
+				stepWriterCalls.push(input);
+				return drafts.shift() ?? options.draft ?? createDraft(defaultStep);
+			},
+		},
+		manualRepository: {
+			findManualByWorkId: async () => options.existingManual ?? null,
+			saveManual: async () => {
+				writes.push("saveManual");
+			},
+			listManualVersionsByManualId: async () => options.existingVersions ?? [],
+			saveManualVersion: async () => {
+				writes.push("saveManualVersion");
+				if (options.saveManualVersionError !== undefined) {
+					throw options.saveManualVersionError;
+				}
+			},
+			listManualFeedbacksByVersion: async () => [],
+			saveManualFeedback: async () => {},
+			listVideoEditInstructionsByVersion: async () => [],
+			saveVideoEditInstruction: async () => {},
+			updateVoiceReuseAllowed: async () => {},
+		},
+		documentStore: {
+			saveManualDocument: async () => {
+				writes.push("saveManualDocument");
+			},
+			findManualDocument: async () => null,
+		},
+		consumeDailyOperation,
+		manualIdGenerator: { generateManualId: () => NEW_MANUAL_ID },
+		clock: { now: () => NOW },
+	};
+	return { dependencies, writes, consumeDailyOperation, stepWriterCalls };
+};
+
+describe("manualGenerate", () => {
+	describe("daily operation limit", () => {
+		it("does not consume a daily operation on a first generation", async () => {
+			const { dependencies, consumeDailyOperation } = createFakes({
+				existingManual: null,
+			});
+
+			await manualGenerate(dependencies)(request);
+
+			expect(consumeDailyOperation).not.toHaveBeenCalled();
+		});
+
+		it("consumes one regenerateManual operation at the clock time on a regeneration", async () => {
+			const { dependencies, consumeDailyOperation } = createFakes({
+				existingManual,
+				existingVersions: [existingVersion],
+			});
+
+			await manualGenerate(dependencies)(request);
+
+			expect(consumeDailyOperation).toHaveBeenCalledTimes(1);
+			expect(consumeDailyOperation).toHaveBeenCalledWith({
+				userId: USER_ID,
+				operation: "regenerateManual",
+				occurredAt: NOW,
+			});
+		});
+
+		it("returns dailyLimitReached and writes nothing when the limit is reached", async () => {
+			const { dependencies, writes } = createFakes({
+				existingManual,
+				existingVersions: [existingVersion],
+				consumeResult: limitReachedResult,
+			});
+
+			const result = await manualGenerate(dependencies)(request);
+
+			expect(result).toEqual({ status: "error", reason: "dailyLimitReached" });
+			expect(writes).toEqual([]);
+		});
+
+		it("returns the next version number when the regeneration is counted", async () => {
+			const { dependencies } = createFakes({
+				existingManual,
+				existingVersions: [existingVersion],
+				consumeResult: countedResult,
+			});
+
+			const result = await manualGenerate(dependencies)(request);
+
+			expect(result).toMatchObject({
+				status: "ok",
+				manualVersionNumber: 2,
+			});
+		});
+	});
+
+	describe("write order", () => {
+		it("writes the manual, then the version, then the document on a first generation", async () => {
+			const { dependencies, writes } = createFakes({ existingManual: null });
+
+			const result = await manualGenerate(dependencies)(request);
+
+			expect(result).toMatchObject({ status: "ok", manualVersionNumber: 1 });
+			expect(writes).toEqual([
+				"saveManual",
+				"saveManualVersion",
+				"saveManualDocument",
+			]);
+		});
+
+		it("does not save the manual again on a regeneration", async () => {
+			const { dependencies, writes } = createFakes({
+				existingManual,
+				existingVersions: [existingVersion],
+			});
+
+			await manualGenerate(dependencies)(request);
+
+			expect(writes).toEqual(["saveManualVersion", "saveManualDocument"]);
+		});
+	});
+
+	describe("version save failure", () => {
+		it.each([
+			{
+				label: "first generation",
+				existingManual: null,
+				existingVersions: [],
+			},
+			{
+				label: "regeneration",
+				existingManual,
+				existingVersions: [existingVersion],
+			},
+		])(
+			"does not write the document and propagates the error when saving the version fails on a $label",
+			async ({ existingManual: manual, existingVersions }) => {
+				const versionError = new Error("version write failed");
+				const { dependencies, writes } = createFakes({
+					existingManual: manual,
+					existingVersions,
+					saveManualVersionError: versionError,
+				});
+
+				await expect(manualGenerate(dependencies)(request)).rejects.toBe(
+					versionError,
+				);
+				expect(writes).not.toContain("saveManualDocument");
+			},
+		);
+	});
+
+	describe("step occurrence check", () => {
+		it("re-asks once with the rejected steps and accepts a corrected draft", async () => {
+			const rejectedStep = {
+				...defaultStep,
+				sceneRecordingOffsetSeconds: 21,
+			};
+			const { dependencies, writes, stepWriterCalls, consumeDailyOperation } =
+				createFakes({
+					existingManual,
+					existingVersions: [existingVersion],
+					drafts: [createDraft(rejectedStep), createDraft(defaultStep)],
+				});
+
+			const result = await manualGenerate(dependencies)(request);
+
+			expect(result).toMatchObject({ status: "ok", manualVersionNumber: 2 });
+			expect(stepWriterCalls).toHaveLength(2);
+			expect(stepWriterCalls[0]).not.toHaveProperty("rejectedSteps");
+			expect(stepWriterCalls[1]).toMatchObject({
+				messages: validSource.messages,
+				occurrences: validSource.occurrences,
+				feedbackTexts: [],
+				rejectedSteps: [rejectedStep],
+			});
+			expect(writes).toEqual(["saveManualVersion", "saveManualDocument"]);
+			expect(consumeDailyOperation).toHaveBeenCalledTimes(1);
+		});
+
+		it("returns stepOutsideOccurrence without writing after the one re-ask also fails", async () => {
+			const rejectedStep = {
+				...defaultStep,
+				sceneRecordingOffsetSeconds: 21,
+			};
+			const { dependencies, writes, stepWriterCalls } = createFakes({
+				drafts: [createDraft(rejectedStep), createDraft(rejectedStep)],
+			});
+
+			await expect(manualGenerate(dependencies)(request)).resolves.toEqual({
+				status: "error",
+				reason: "stepOutsideOccurrence",
+			});
+			expect(stepWriterCalls).toHaveLength(2);
+			expect(stepWriterCalls[1]).toMatchObject({
+				rejectedSteps: [rejectedStep],
+			});
+			expect(writes).toEqual([]);
+		});
+
+		it("returns stepOutsideOccurrence and writes nothing when the step recording is not an occurrence", async () => {
+			const { dependencies, writes } = createFakes({
+				draft: createDraft({
+					...defaultStep,
+					sceneRecordingId: OTHER_RECORDING_ID,
+				}),
+			});
+
+			const result = await manualGenerate(dependencies)(request);
+
+			expect(result).toEqual({
+				status: "error",
+				reason: "stepOutsideOccurrence",
+			});
+			expect(writes).toEqual([]);
+		});
+
+		it.each([{ offset: -1 }, { offset: 9.999 }, { offset: 20.001 }])(
+			"returns stepOutsideOccurrence and writes nothing when the step offset is $offset",
+			async ({ offset }) => {
+				const { dependencies, writes } = createFakes({
+					draft: createDraft({
+						...defaultStep,
+						sceneRecordingOffsetSeconds: offset,
+					}),
+				});
+
+				const result = await manualGenerate(dependencies)(request);
+
+				expect(result).toEqual({
+					status: "error",
+					reason: "stepOutsideOccurrence",
+				});
+				expect(writes).toEqual([]);
+			},
+		);
+
+		it.each([{ offset: 10 }, { offset: 20 }])(
+			"accepts a step offset of $offset on an occurrence boundary",
+			async ({ offset }) => {
+				const { dependencies, writes } = createFakes({
+					draft: createDraft({
+						...defaultStep,
+						sceneRecordingOffsetSeconds: offset,
+					}),
+				});
+
+				const result = await manualGenerate(dependencies)(request);
+
+				expect(result).toMatchObject({ status: "ok", manualVersionNumber: 1 });
+				expect(writes).toEqual([
+					"saveManual",
+					"saveManualVersion",
+					"saveManualDocument",
+				]);
+			},
+		);
+	});
+
+	describe("source and draft validation", () => {
+		it.each([
+			{
+				label: "no source messages",
+				source: { messages: [], occurrences: validSource.occurrences },
+				draft: createDraft(defaultStep),
+				reason: "noSourceMessages",
+			},
+			{
+				label: "no occurrences",
+				source: { messages: validSource.messages, occurrences: [] },
+				draft: createDraft(defaultStep),
+				reason: "noOccurrences",
+			},
+			{
+				label: "an empty instruction",
+				source: validSource,
+				draft: createDraft({ ...defaultStep, instruction: "" }),
+				reason: "document_emptyInstruction",
+			},
+		])(
+			"returns $reason and writes nothing for $label",
+			async ({ source, draft, reason }) => {
+				const { dependencies, writes } = createFakes({ source, draft });
+
+				const result = await manualGenerate(dependencies)(request);
+
+				expect(result).toEqual({ status: "error", reason });
+				expect(writes).toEqual([]);
+			},
+		);
+	});
+});

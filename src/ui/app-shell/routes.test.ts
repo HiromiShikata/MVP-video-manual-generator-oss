@@ -1,0 +1,95 @@
+import { describe, expect, it } from "vitest";
+import {
+	type RouteCode,
+	routeCodeOfPathname,
+	routeLabels,
+	routeOfPathname,
+	routePathOf,
+} from "./routes";
+
+describe("route codes", () => {
+	it.each<{ pathname: string; expected: RouteCode }>([
+		{ pathname: "/requests", expected: "requests" },
+		{ pathname: "/recordings", expected: "recordings" },
+		{ pathname: "/works", expected: "works" },
+		{ pathname: "/manuals", expected: "manuals" },
+		{ pathname: "/users", expected: "users" },
+		{ pathname: "/organizations", expected: "organizations" },
+		{ pathname: "/positions", expected: "positions" },
+		{ pathname: "/roles", expected: "roles" },
+		{ pathname: "/", expected: "requests" },
+		{ pathname: "/no-such-screen", expected: "requests" },
+		{ pathname: "/users/", expected: "requests" },
+		{ pathname: "/Users", expected: "requests" },
+	])("maps $pathname to $expected", ({ pathname, expected }) => {
+		expect(routeCodeOfPathname(pathname)).toBe(expected);
+	});
+
+	it.each<{ code: RouteCode; path: string; label: string }>([
+		{ code: "requests", path: "/requests", label: "依頼" },
+		{ code: "recordings", path: "/recordings", label: "録画" },
+		{ code: "works", path: "/works", label: "業務" },
+		{ code: "manuals", path: "/manuals", label: "マニュアル" },
+		{ code: "users", path: "/users", label: "ユーザー" },
+		{ code: "organizations", path: "/organizations", label: "組織" },
+		{ code: "positions", path: "/positions", label: "役職" },
+		{ code: "roles", path: "/roles", label: "ロール" },
+	])(
+		"gives $code the path $path and the label $label",
+		({ code, path, label }) => {
+			expect(routePathOf(code)).toBe(path);
+			expect(routeLabels[code]).toBe(label);
+			expect(routeCodeOfPathname(routePathOf(code))).toBe(code);
+		},
+	);
+
+	it.each<{
+		pathname: string;
+		expected: { code: RouteCode; detailId: string | null };
+	}>([
+		{
+			pathname: "/manuals/abc",
+			expected: { code: "manuals", detailId: "abc" },
+		},
+		{ pathname: "/requests/x", expected: { code: "requests", detailId: "x" } },
+		{
+			pathname: routePathOf("manuals", "slash/space %?"),
+			expected: { code: "manuals", detailId: "slash/space %?" },
+		},
+		{ pathname: "/manuals/", expected: { code: "requests", detailId: null } },
+		{ pathname: "/users/", expected: { code: "requests", detailId: null } },
+		{
+			pathname: "/manuals/a/b",
+			expected: { code: "requests", detailId: null },
+		},
+		{ pathname: "/no-such/x", expected: { code: "requests", detailId: null } },
+		{
+			pathname: "/manuals/%E0%A4%A",
+			expected: { code: "requests", detailId: null },
+		},
+	])("maps $pathname to an app route", ({ pathname, expected }) => {
+		expect(routeOfPathname(pathname)).toEqual(expected);
+	});
+
+	it.each<{
+		code: RouteCode;
+		detailId: string | null | undefined;
+		expected: string;
+	}>([
+		{ code: "manuals", detailId: "abc", expected: "/manuals/abc" },
+		{ code: "requests", detailId: "x", expected: "/requests/x" },
+		{
+			code: "manuals",
+			detailId: "slash/space %?",
+			expected: "/manuals/slash%2Fspace%20%25%3F",
+		},
+		{ code: "manuals", detailId: null, expected: "/manuals" },
+		{ code: "manuals", detailId: undefined, expected: "/manuals" },
+	])("builds $code detail path $expected", ({ code, detailId, expected }) => {
+		expect(routePathOf(code, detailId)).toBe(expected);
+		expect(routeOfPathname(expected)).toEqual({
+			code,
+			detailId: detailId ?? null,
+		});
+	});
+});

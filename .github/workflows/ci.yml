@@ -1,0 +1,200 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  ci:
+    name: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    permissions:
+      contents: read
+      pull-requests: read
+    concurrency:
+      group: ci-${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    steps:
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Determine code-change scope
+        id: scope
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          script="$RUNNER_TEMP/determine-code-change-scope.sh"
+          if git cat-file -e "$BASE_SHA:scripts/determine-code-change-scope.sh" 2>/dev/null; then
+            git show "$BASE_SHA:scripts/determine-code-change-scope.sh" > "$script"
+          else
+            script="scripts/determine-code-change-scope.sh"
+          fi
+          bash "$script" "$BASE_SHA" HEAD >> "$GITHUB_OUTPUT"
+      - name: Determine preview deploy scope
+        id: preview
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: bash scripts/determine-storybook-preview-scope.sh "$BASE_SHA" "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+      - name: Export base revision checks
+        id: base-revision-export
+        if: github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI == 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/base-revision"
+          rm -rf "$root"
+          mkdir -p "$root"
+          paths=(scripts .github/workflows/configs .gitleaks.toml)
+          if git cat-file -e "$BASE_SHA:.gitleaksignore" 2>/dev/null; then
+            paths+=(.gitleaksignore)
+          fi
+          git archive --format=tar "$BASE_SHA" "${paths[@]}" | tar -x -C "$root"
+          echo "root=$root" >> "$GITHUB_OUTPUT"
+      - name: Install commitlint in the background
+        if: github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI == 'true'
+        env:
+          CLI_VERSION: 21.3.0
+          CONFIG_VERSION: 21.3.0
+          COMMITLINT_RUN_DIR: ${{ runner.temp }}/commitlint-run
+        shell: bash
+        run: |
+          mkdir -p "$COMMITLINT_RUN_DIR"
+          nohup setsid bash -c 'cd "$COMMITLINT_RUN_DIR" && npm init -y && npm install --no-audit --no-fund --ignore-scripts --save-dev "@commitlint/cli@$CLI_VERSION" "@commitlint/config-conventional@$CONFIG_VERSION"; echo $? > install.status.tmp && mv install.status.tmp install.status' > "$COMMITLINT_RUN_DIR/install.log" 2>&1 &
+      - name: Check PR title follows conventional commit format
+        if: github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI == 'true'
+        env:
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+          ROOT: ${{ steps.base-revision-export.outputs.root }}
+        run: bash "$ROOT/scripts/pull-request-title-check.sh"
+      - name: Wait for commitlint install
+        if: github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI == 'true'
+        timeout-minutes: 3
+        env:
+          COMMITLINT_RUN_DIR: ${{ runner.temp }}/commitlint-run
+        shell: bash
+        run: |
+          until [ -f "$COMMITLINT_RUN_DIR/install.status" ]; do
+            sleep 1
+          done
+          cat "$COMMITLINT_RUN_DIR/install.log"
+          [ "$(cat "$COMMITLINT_RUN_DIR/install.status")" = "0" ]
+      - name: Lint commits
+        if: github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI == 'true'
+        env:
+          NODE_PATH: ${{ runner.temp }}/commitlint-run/node_modules
+          DEFAULT_BRANCH_REF: origin/${{ github.event.repository.default_branch }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          COMMITLINT_BIN: ${{ runner.temp }}/commitlint-run/node_modules/.bin/commitlint
+          COMMITLINT_CONFIG: ${{ steps.base-revision-export.outputs.root }}/.github/workflows/configs/commitlint.config.cjs
+          ROOT: ${{ steps.base-revision-export.outputs.root }}
+        run: bash "$ROOT/scripts/pull-request-commit-lint.sh"
+      - name: Download and verify gitleaks binary
+        if: github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI == 'true'
+        shell: bash
+        run: |
+          GITLEAKS_VERSION="8.30.1"
+          GITLEAKS_ARCHIVE="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSLf --retry 3 --retry-all-errors "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${GITLEAKS_ARCHIVE}" -o "${GITLEAKS_ARCHIVE}"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  ${GITLEAKS_ARCHIVE}" | sha256sum --check
+          tar -xzf "${GITLEAKS_ARCHIVE}" gitleaks
+          chmod +x gitleaks
+          ./gitleaks version
+      - name: Run gitleaks on pull request commits
+        if: github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI == 'true'
+        env:
+          GIT_AUTH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GITLEAKS_LOG: ${{ runner.temp }}/gitleaks.log
+          ROOT: ${{ steps.base-revision-export.outputs.root }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp "$ROOT/.gitleaks.toml" "$GITHUB_WORKSPACE/.gitleaks.toml"
+          if [ -f "$ROOT/.gitleaksignore" ]; then
+            cp "$ROOT/.gitleaksignore" "$GITHUB_WORKSPACE/.gitleaksignore"
+          else
+            rm -f "$GITHUB_WORKSPACE/.gitleaksignore"
+          fi
+          bash "$ROOT/scripts/pull-request-gitleaks.sh"
+      - name: Check for merge-blocking marker
+        if: github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI == 'true'
+        env:
+          ROOT: ${{ steps.base-revision-export.outputs.root }}
+        run: bash "$ROOT/scripts/check-dont-merge-marker.sh" "$GITHUB_WORKSPACE"
+      - name: Generate linked-issues app token
+        id: linked-issues-app-token
+        if: github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI == 'true' && github.actor != 'dependabot[bot]' && github.actor != 'renovate[bot]' && github.actor != 'app/dependabot' && github.event.pull_request.user.login != 'dependabot[bot]' && github.event.pull_request.user.login != 'app/dependabot' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.HS_BOT_GH_AP_CLIENT_ID }}
+          private-key: ${{ secrets.HS_BOT_GH_AP_PRIVATE_KEY }}
+          owner: HiromiShikata
+          permission-contents: read
+          permission-issues: read
+      - name: Check linked issues in pull request description
+        if: github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI == 'true' && github.actor != 'dependabot[bot]' && github.actor != 'renovate[bot]' && github.actor != 'app/dependabot' && github.event.pull_request.user.login != 'dependabot[bot]' && github.event.pull_request.user.login != 'app/dependabot' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ steps.linked-issues-app-token.outputs.token }}
+          ACCOUNT_OWNER: HiromiShikata
+          ROOT: ${{ steps.base-revision-export.outputs.root }}
+        run: bash "$ROOT/scripts/check-pull-request-linked-issues-runner.sh"
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        if: ${{ !cancelled() && (github.event_name != 'pull_request' || steps.scope.outputs.code == 'true' || steps.preview.outputs.storybook == 'true') }}
+        with:
+          version: 9
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: ${{ !cancelled() && (github.event_name != 'pull_request' || steps.scope.outputs.code == 'true' || steps.preview.outputs.storybook == 'true') }}
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        id: install
+        if: ${{ !cancelled() && (github.event_name != 'pull_request' || steps.scope.outputs.code == 'true' || steps.preview.outputs.storybook == 'true') }}
+        run: pnpm install --frozen-lockfile
+      - parallel:
+          - name: Lint
+            if: github.event_name != 'pull_request' || steps.scope.outputs.code == 'true'
+            run: pnpm run lint
+          - name: Typecheck
+            if: github.event_name != 'pull_request' || steps.scope.outputs.code == 'true'
+            run: pnpm run typecheck
+          - name: Contract
+            if: github.event_name != 'pull_request' || steps.scope.outputs.code == 'true'
+            run: pnpm run build && pnpm run contract
+          - name: Storybook build
+            id: storybook-build
+            if: ${{ !cancelled() && steps.install.outcome == 'success' && (github.event_name != 'pull_request' || steps.scope.outputs.code == 'true' || steps.preview.outputs.storybook == 'true') }}
+            run: pnpm run build-storybook -- --output-dir storybook-static
+          - name: Test
+            if: github.event_name != 'pull_request' || steps.scope.outputs.code == 'true'
+            shell: bash
+            run: |
+              if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+                pnpm exec vitest run --changed origin/main
+              else
+                pnpm exec vitest run --changed HEAD~1
+              fi
+      - name: Deploy Storybook preview
+        id: storybook-preview
+        if: ${{ !cancelled() && steps.storybook-build.outcome == 'success' && steps.preview.outputs.storybook == 'true' }}
+        uses: ./.github/actions/deploy-storybook-preview
+        with:
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

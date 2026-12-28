@@ -1,0 +1,34 @@
+name: Deploy Storybook preview
+description: Deploy the Storybook build produced by the CI job
+inputs:
+  cloudflare-api-token:
+    required: true
+  cloudflare-account-id:
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Verify Cloudflare credentials
+      env:
+        CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare-api-token }}
+        CLOUDFLARE_ACCOUNT_ID: ${{ inputs.cloudflare-account-id }}
+      shell: bash
+      run: |
+        if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+          echo "CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets are required."
+          exit 1
+        fi
+    - name: Render Storybook preview config
+      shell: bash
+      run: |
+        mkdir -p .wrangler-generated
+        node --import tsx scripts/storybook/render-preview-config.ts "${{ github.event.pull_request.number }}" ../storybook-static > .wrangler-generated/storybook-preview.toml
+    - env:
+        CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare-api-token }}
+        CLOUDFLARE_ACCOUNT_ID: ${{ inputs.cloudflare-account-id }}
+      shell: bash
+      run: pnpm exec wrangler deploy --config .wrangler-generated/storybook-preview.toml
+    - name: Record Storybook preview URL
+      shell: bash
+      run: |
+        echo "https://mvp-vmg-storybook-pr${{ github.event.pull_request.number }}.web-proxy-script.workers.dev" >> "$GITHUB_STEP_SUMMARY"

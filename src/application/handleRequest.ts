@@ -1,0 +1,408 @@
+import { verifyPassword } from "../domain/account/hashPassword";
+import { hashPassword } from "../domain/account/passwordHashing";
+import { createTenantDefinedRole } from "../domain/role/Role";
+import type { Role } from "../domain/role/Role";
+import type { UtcIso8601 } from "../domain/shared/UtcIso8601";
+import type { TenantId, UserId } from "../domain/shared/ids";
+import type { User } from "../domain/user/User";
+import type { ApplicationDependencies } from "./ApplicationDependencies";
+import { tokenFrom, tokenHash } from "./sessionToken";
+
+const json = (body: unknown, status = 200): Response =>
+	Response.json(body, { status });
+const randomHex = (length: number): string =>
+	Array.from(crypto.getRandomValues(new Uint8Array(length)), (byte) =>
+		byte.toString(16).padStart(2, "0"),
+	).join("");
+const rolesFor = (user: User, roles: Role[]): Role[] =>
+	roles.filter(
+		(role) => role.roleId !== undefined && user.roleIds.includes(role.roleId),
+	);
+const isSuper = (roles: Role[]): boolean =>
+	roles.some((role) => role.roleKind === "superUser");
+const canManage = (roles: Role[]): boolean =>
+	roles.some(
+		(role) =>
+			role.roleKind === "tenantAdministrator" ||
+			role.permissionCodes.includes("registerUser"),
+	);
+const parse = async (
+	request: Request,
+): Promise<Record<string, unknown> | null> => {
+	try {
+		const value: unknown = await request.json();
+		return typeof value === "object" && value !== null
+			? (value as Record<string, unknown>)
+			: null;
+	} catch {
+		return null;
+	}
+};
+const publicUser = (user: User): Record<string, unknown> => ({
+	userId: user.userId,
+	displayName: user.displayName,
+	tenantId: user.tenantId,
+});
+const roleKindRank: Record<Role["roleKind"], number> = {
+	tenantDefined: 0,
+	tenantAdministrator: 1,
+	superUser: 2,
+};
+const currentUserShape = async (
+	user: User,
+	dependencies: ApplicationDependencies,
+): Promise<Record<string, unknown>> => {
+	const [roles, tenant, organizations, positions] = await Promise.all([
+		dependencies.roleRepository.listRoles({ tenantId: null }),
+		dependencies.tenantRepository.findTenantById(user.tenantId),
+		dependencies.organizationRepository.listOrganizations({
+			tenantId: user.tenantId,
+		}),
+		dependencies.positionRepository.listPositions({ tenantId: user.tenantId }),
+	]);
+	const userRoles = roles.filter(
+		(role) => role.roleId !== undefined && user.roleIds.includes(role.roleId),
+	);
+	const highestRole = userRoles.reduce<Role["roleKind"]>(
+		(highest, role) =>
+			roleKindRank[role.roleKind] > roleKindRank[highest]
+				? role.roleKind
+				: highest,
+		"tenantDefined",
+	);
+	return {
+		userId: user.userId,
+		displayName: user.displayName,
+		tenantId: user.tenantId,
+		tenantName: tenant?.tenantName ?? "",
+		organizationNames: user.userOrganizationPositions
+			.map(
+				(assignment) =>
+					organizations.find(
+						(organization) =>
+							organization.organizationId === assignment.organizationId,
+					)?.organizationName,
+			)
+			.filter((name): name is string => name !== undefined),
+		positionNames: user.userOrganizationPositions
+			.map(
+				(assignment) =>
+					positions.find(
+						(position) => position.positionId === assignment.positionId,
+					)?.positionName,
+			)
+			.filter((name): name is string => name !== undefined),
+		roleKind: highestRole,
+		permissionCodes: [
+			...new Set(userRoles.flatMap((role) => role.permissionCodes)),
+		],
+	};
+};
+const usageDayJst = (now: UtcIso8601): string =>
+	new Date(Date.parse(now) + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+export const handleRequest = async (
+	request: Request,
+	dependencies: ApplicationDependencies,
+): Promise<Response> => {
+	const url = new URL(request.url);
+	if (request.method === "GET" && url.pathname === "/api/health")
+		return json({ status: "ok" });
+	if (request.method === "POST" && url.pathname === "/api/sessions") {
+		const body = await parse(request);
+		if (
+			body === null ||
+			typeof body.loginEmail !== "string" ||
+			typeof body.password !== "string"
+		)
+			return json({ error: "invalidRequest" }, 400);
+		const credential =
+			await dependencies.userRepository.findCredentialByLoginEmail(
+				body.loginEmail,
+			);
+		if (
+			credential === null ||
+			credential.user.accountStatus !== "active" ||
+			body.password.length === 0 ||
+			!(await verifyPassword({
+				password: body.password,
+				passwordHash: credential.passwordHash,
+			}))
+		)
+			return json({ error: "invalidCredentials" }, 401);
+		const token = randomHex(32);
+		const expiresAt = new Date(
+			Date.parse(dependencies.now()) + 7 * 24 * 60 * 60 * 1000,
+		).toISOString() as UtcIso8601;
+		await dependencies.sessionRepository.saveSession({
+			sessionTokenHash: await tokenHash(token),
+			userId: credential.user.userId,
+			expiresAt,
+		});
+		return new Response(
+			JSON.stringify({
+				user: await currentUserShape(credential.user, dependencies),
+			}),
+			{
+				status: 201,
+				headers: {
+					"content-type": "application/json",
+					"set-cookie": `session=${token}; HttpOnly; SameSite=Lax; Path=/; Secure; Max-Age=604800`,
+				},
+			},
+		);
+	}
+	const managedPaths = [
+		"/api/users",
+		"/api/roles",
+		"/api/organizations",
+		"/api/positions",
+	];
+	const tenantPaths = [...managedPaths, "/api/tenants"];
+	const rawToken = tokenFrom(request);
+	let currentUser: User | null = null;
+	let currentRoles: Role[] = [];
+	if (rawToken !== null) {
+		const hashedToken = await tokenHash(rawToken);
+		const userId =
+			await dependencies.sessionRepository.findUserIdBySessionTokenHash({
+				sessionTokenHash: hashedToken,
+			});
+		if (userId !== null) {
+			currentUser = await dependencies.userRepository.findUserById(userId);
+			currentRoles = currentUser
+				? rolesFor(
+						currentUser,
+						await dependencies.roleRepository.listRoles({ tenantId: null }),
+					)
+				: [];
+		}
+	}
+	if (request.method === "DELETE" && url.pathname === "/api/sessions") {
+		if (rawToken !== null) {
+			const hashedToken = await tokenHash(rawToken);
+			await dependencies.sessionRepository.deleteSession(hashedToken);
+			if (!/^[0-9a-f]{64}$/i.test(rawToken))
+				await dependencies.sessionRepository.deleteSession(rawToken);
+		}
+		return new Response(null, { status: 204 });
+	}
+	if (!["/api/me", "/api/sessions", ...tenantPaths].includes(url.pathname))
+		return json({ error: "notFound" }, 404);
+	if (currentUser === null || currentUser.accountStatus !== "active")
+		return json({ error: "unauthenticated" }, 401);
+	if (request.method === "GET" && url.pathname === "/api/me")
+		return json({ user: await currentUserShape(currentUser, dependencies) });
+	if (request.method === "GET" && url.pathname === "/api/tenants") {
+		if (!isSuper(currentRoles)) return json({ error: "forbidden" }, 403);
+		return json({ tenants: await dependencies.tenantRepository.listTenants() });
+	}
+	if (!managedPaths.includes(url.pathname))
+		return json({ error: "notFound" }, 404);
+	const superUser = isSuper(currentRoles);
+	if (!canManage(currentRoles)) return json({ error: "forbidden" }, 403);
+	const tenantId = superUser ? null : currentUser.tenantId;
+	if (request.method === "GET") {
+		if (url.pathname === "/api/users") {
+			const users = (
+				await dependencies.userRepository.listUsers({ tenantId })
+			).filter((user) => tenantId === null || user.tenantId === tenantId);
+			const day = usageDayJst(dependencies.now());
+			const todayUsageCounts = await Promise.all(
+				users.map(async (user) => ({
+					userId: user.userId,
+					countedOperationCount:
+						(
+							await dependencies.usageCountRepository.findUsageCount?.({
+								userId: user.userId,
+								usageDayJst: day,
+							})
+						)?.countedOperationCount ?? 0,
+				})),
+			);
+			return json({
+				users: users.map((user) => ({
+					...publicUser(user),
+					loginEmail: user.loginEmail,
+					accountStatus: user.accountStatus,
+					roleIds: user.roleIds,
+					userOrganizationPositions: user.userOrganizationPositions,
+				})),
+				...(todayUsageCounts.some(
+					({ countedOperationCount }) => countedOperationCount > 0,
+				)
+					? { todayUsageCounts }
+					: {}),
+			});
+		}
+		if (url.pathname === "/api/roles")
+			return json({
+				roles: await dependencies.roleRepository.listRoles({ tenantId }),
+			});
+		if (url.pathname === "/api/organizations")
+			return json({
+				organizations: (
+					await dependencies.organizationRepository.listOrganizations({
+						tenantId,
+					})
+				).filter(
+					(organization) =>
+						tenantId === null || organization.tenantId === tenantId,
+				),
+			});
+		return json({
+			positions: (
+				await dependencies.positionRepository.listPositions({ tenantId })
+			).filter(
+				(position) => tenantId === null || position.tenantId === tenantId,
+			),
+		});
+	}
+	if (request.method !== "POST") return json({ error: "notFound" }, 404);
+	const body = await parse(request);
+	if (body === null) return json({ error: "invalidRequest" }, 400);
+	const requestedTenantId =
+		typeof body.tenantId === "string" ? (body.tenantId as TenantId) : null;
+	if (superUser && requestedTenantId === null)
+		return json({ error: "invalidRequest" }, 400);
+	if (
+		!superUser &&
+		requestedTenantId !== null &&
+		requestedTenantId !== tenantId
+	)
+		return json({ error: "forbidden" }, 403);
+	const targetTenantId = superUser ? requestedTenantId : tenantId;
+	if (url.pathname === "/api/users") {
+		if (
+			typeof body.tenantId !== "string" ||
+			typeof body.displayName !== "string" ||
+			typeof body.loginEmail !== "string" ||
+			typeof body.password !== "string" ||
+			body.password.length < 8 ||
+			!Array.isArray(body.roleIds) ||
+			!body.roleIds.every(
+				(roleId): roleId is string => typeof roleId === "string",
+			)
+		)
+			return json({ error: "invalidRequest" }, 400);
+		if (tenantId !== null && body.tenantId !== tenantId)
+			return json({ error: "forbidden" }, 403);
+		if (
+			(await dependencies.userRepository.findCredentialByLoginEmail(
+				body.loginEmail,
+			)) !== null
+		)
+			return json({ error: "loginEmailAlreadyUsed" }, 409);
+		const requestedRoleIds = body.roleIds as string[];
+		const availableRoles = await dependencies.roleRepository.listRoles({
+			tenantId,
+		});
+		const requestedRoles = availableRoles.filter(
+			(role) =>
+				role.roleId !== undefined &&
+				requestedRoleIds.includes(role.roleId) &&
+				(tenantId === null ||
+					role.tenantId === tenantId ||
+					(role.tenantId === null && role.roleKind !== "superUser")),
+		);
+		if (
+			requestedRoles.length !== requestedRoleIds.length ||
+			(!superUser &&
+				requestedRoles.some((role) => role.roleKind === "superUser"))
+		)
+			return json({ error: "forbidden" }, 403);
+		const assignments = Array.isArray(body.userOrganizationPositions)
+			? body.userOrganizationPositions
+			: [];
+		if (
+			!assignments.every(
+				(assignment) =>
+					typeof assignment === "object" &&
+					assignment !== null &&
+					typeof (assignment as Record<string, unknown>).organizationId ===
+						"string" &&
+					typeof (assignment as Record<string, unknown>).positionId ===
+						"string",
+			)
+		)
+			return json({ error: "invalidRequest" }, 400);
+		const [organizations, positions] = await Promise.all([
+			dependencies.organizationRepository.listOrganizations({
+				tenantId: targetTenantId,
+			}),
+			dependencies.positionRepository.listPositions({
+				tenantId: targetTenantId,
+			}),
+		]);
+		if (
+			assignments.some(
+				(assignment) =>
+					!organizations.some(
+						(organization) =>
+							organization.organizationId ===
+							(assignment as Record<string, string>).organizationId,
+					) ||
+					!positions.some(
+						(position) =>
+							position.positionId ===
+							(assignment as Record<string, string>).positionId,
+					),
+			)
+		)
+			return json({ error: "forbidden" }, 403);
+		const user: User = {
+			userId: randomHex(12) as UserId,
+			tenantId: body.tenantId as TenantId,
+			displayName: body.displayName,
+			loginEmail: body.loginEmail,
+			roleIds: body.roleIds as string[],
+			userOrganizationPositions:
+				assignments as User["userOrganizationPositions"],
+			accountStatus: "active",
+		};
+		await dependencies.userRepository.saveUser({
+			user,
+			passwordHash: await hashPassword(body.password),
+		});
+		return json({ user: publicUser(user) }, 201);
+	}
+	if (url.pathname === "/api/roles") {
+		if (typeof body.roleName !== "string" || body.roleName.trim() === "")
+			return json({ error: "invalidRequest" }, 400);
+		if (targetTenantId === null) return json({ error: "invalidRequest" }, 400);
+		const result = createTenantDefinedRole({
+			tenantId: targetTenantId,
+			roleName: body.roleName,
+			permissionCodes: Array.isArray(body.permissionCodes)
+				? [...(body.permissionCodes as Role["permissionCodes"])]
+				: [],
+		});
+		if (result.status === "error")
+			return json({ error: "invalidRequest" }, 400);
+		result.role.roleId = crypto.randomUUID();
+		await dependencies.roleRepository.saveRole(result.role);
+		return json({ role: result.role }, 201);
+	}
+	if (url.pathname === "/api/organizations") {
+		if (typeof body.organizationName !== "string" || targetTenantId === null)
+			return json({ error: "invalidRequest" }, 400);
+		const organization = {
+			organizationId: randomHex(12),
+			tenantId: targetTenantId,
+			organizationName: body.organizationName,
+		};
+		await dependencies.organizationRepository.saveOrganization(organization);
+		return json({ organization }, 201);
+	}
+	if (targetTenantId === null || typeof body.positionRank !== "number")
+		return json({ error: "invalidRequest" }, 400);
+	const position = {
+		positionId: randomHex(12),
+		tenantId: targetTenantId,
+		positionRank: body.positionRank,
+		positionName:
+			typeof body.positionName === "string" ? body.positionName : "",
+	};
+	await dependencies.positionRepository.savePosition(position);
+	return json({ position }, 201);
+};

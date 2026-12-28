@@ -1,0 +1,96 @@
+import { expect, test } from "@playwright/test";
+import {
+	e2eDisplayName,
+	e2eLoginEmail,
+	e2eLoginPassword,
+	e2eTenantName,
+} from "../../e2e/loginFixture";
+
+test("manual route follows the manual feature flag", async ({ page }) => {
+	await page.goto("/");
+	await page.getByLabel("メールアドレス").fill(e2eLoginEmail);
+	await page.getByLabel("パスワード").fill(e2eLoginPassword);
+	await page.getByRole("button", { name: "ログイン" }).click();
+	await expect(page.getByRole("banner")).toContainText(e2eTenantName);
+	await expect(page.getByRole("banner")).toContainText(e2eDisplayName);
+	await page.getByRole("link", { name: "マニュアル" }).click();
+
+	const manualEnabled = (process.env.E2E_FEATURE_FLAGS ?? "")
+		.split(",")
+		.map((flag) => flag.trim())
+		.includes("manual");
+	if (!manualEnabled) {
+		await expect(
+			page.getByRole("heading", { name: "マニュアル" }),
+		).toBeVisible();
+		await expect(
+			page.getByRole("navigation", { name: "マニュアル一覧" }),
+		).toHaveCount(0);
+		return;
+	}
+
+	const manualList = page.getByRole("navigation", { name: "マニュアル一覧" });
+	await expect(manualList).toBeVisible();
+	await manualList.getByRole("button").first().click();
+	await expect(page.getByRole("heading", { name: "E2E 業務" })).toBeVisible();
+	await expect(page.getByRole("heading", { name: "操作手順" })).toBeVisible();
+	await expect(page).toHaveURL(/\/manuals\/manual-e2e$/);
+	const stepImage = page.getByRole("img", { name: "操作手順" });
+	await expect(stepImage).toBeVisible();
+	await expect
+		.poll(() =>
+			stepImage.evaluate((image) => (image as HTMLImageElement).naturalWidth),
+		)
+		.toBeGreaterThan(0);
+	const voicePermission = page.getByRole("button", { name: "本人の声" });
+	await voicePermission.click();
+	await expect(voicePermission).toHaveAttribute("aria-pressed", "true");
+	await page.reload();
+	await expect(page.getByRole("heading", { name: "E2E 業務" })).toBeVisible();
+	await expect(page.getByRole("button", { name: "本人の声" })).toHaveAttribute(
+		"aria-pressed",
+		"true",
+	);
+	await expect(manualList.getByRole("button").first()).toHaveAttribute(
+		"aria-pressed",
+		"true",
+	);
+	const recordingMetadataResponse = page.waitForResponse(
+		(response) =>
+			response.request().method() === "GET" &&
+			response.url().endsWith("/api/recordings/recording-e2e/video"),
+	);
+	await page.goto(new URL("/manuals/manual-e2e", page.url()).toString());
+	await expect(page.getByRole("heading", { name: "E2E 業務" })).toBeVisible();
+	await page.getByLabel("開始").fill("00:01");
+	await page.getByLabel("終了").fill("00:02");
+	await recordingMetadataResponse;
+	await page.getByRole("button", { name: "黒塗り" }).click();
+	await page.getByRole("button", { name: "指示する" }).click();
+	await expect(page.getByText("1版 00:01–00:02 黒塗り")).toBeVisible();
+	const editedVideoUploadResponse = page.waitForResponse(
+		(response) =>
+			response.request().method() === "POST" &&
+			response
+				.url()
+				.endsWith(
+					"/api/manuals/manual-e2e/versions/1/edited-video?voiceIncluded=true",
+				),
+	);
+	await page.getByRole("button", { name: "編集した動画を作る" }).click();
+	const uploadResponse = await editedVideoUploadResponse;
+	expect(uploadResponse.status()).toBe(201);
+	const editedVideo = page.getByLabel("手順の動画");
+	await expect(editedVideo).toHaveAttribute(
+		"src",
+		"/api/manuals/manual-e2e/versions/2/video",
+	);
+	await expect
+		.poll(() =>
+			editedVideo.evaluate((video) => (video as HTMLVideoElement).readyState),
+		)
+		.toBeGreaterThanOrEqual(1);
+	await page.goBack();
+	await expect(page).toHaveURL(/\/manuals$/);
+	await expect(page.getByRole("heading", { name: "E2E 業務" })).toHaveCount(0);
+});

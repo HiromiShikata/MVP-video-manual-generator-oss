@@ -1,0 +1,8 @@
+pre-push:
+  commands:
+    typecheck:
+      run: pnpm run typecheck
+    lint:
+      run: pnpm run lint
+    test:
+      run: pnpm exec vitest run --changed origin/main

@@ -1,0 +1,1 @@
+ALTER TABLE recordings ADD COLUMN interrupted INTEGER NOT NULL DEFAULT 0;

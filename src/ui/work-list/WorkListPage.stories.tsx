@@ -1,0 +1,48 @@
+import type { Meta, StoryObj } from "@storybook/react";
+import type { WorkListGetResult } from "../../usecase/workList/WorkListGetUseCase";
+import { WorkListPage } from "./WorkListPage";
+
+const analyzedData: Extract<WorkListGetResult, { status: "analyzed" }> = {
+	status: "analyzed",
+	analyzedAt: "2026-01-15T00:30:00.000Z",
+	analyzedRecordingDayCount: 3,
+	recorderCount: 2,
+	rows: [
+		{
+			workId: "work-expense-review",
+			workName: "経費精算の内容確認",
+			dailyOccurrenceCount: 6.1,
+			dailyTimeSpentSeconds: 3480,
+			userStatistics: [
+				{
+					userId: "user-yamamoto",
+					userDisplayName: "架空 利用者",
+					dailyOccurrenceCount: 6.1,
+					dailyTimeSpentSeconds: 3480,
+					workingTimeSharePercent: 12,
+				},
+			],
+			manualStatus: "creating",
+		},
+	],
+};
+
+const workListPageMeta = {
+	title: "Work List/WorkListPage",
+	component: WorkListPage,
+} satisfies Meta<typeof WorkListPage>;
+
+export default workListPageMeta;
+type WorkListPageStory = StoryObj<typeof workListPageMeta>;
+
+export const Screen04Analyzed: WorkListPageStory = {
+	args: { loading: false, error: null, data: analyzedData },
+};
+
+export const Screen05BeforeAnalysis: WorkListPageStory = {
+	args: {
+		loading: false,
+		error: null,
+		data: { status: "pending", recordedDayCount: 2, requiredDayCount: 3 },
+	},
+};

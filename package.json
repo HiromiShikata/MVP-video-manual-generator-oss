@@ -1,0 +1,58 @@
+{
+	"name": "mvp-video-manual-generator",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"typecheck": "tsc --noEmit",
+		"lint": "biome check src .storybook vite.config.ts playwright.config.ts scripts/e2e tailwind.config.ts postcss.config.cjs package.json tsconfig.json",
+		"test": "vitest run",
+		"build": "vite build",
+		"e2e": "pnpm run build && playwright test --grep-invert @flag-on && E2E_FEATURE_FLAGS=e2e-base,recording,manual,work-sharing,work-list playwright test --grep-invert @flag-off",
+		"build-storybook": "storybook build",
+		"storybook": "storybook dev -p 6006",
+		"contract": "node scripts/contract-health.mjs",
+		"prepare": "lefthook install",
+		"dev": "vite",
+		"deploy:ensure-resources": "tsx scripts/cloudflare/ensure-resources.ts"
+	},
+	"dependencies": {
+		"@radix-ui/react-slot": "^1.5.4",
+		"@vitejs/plugin-react": "^4.4.1",
+		"class-variance-authority": "^0.7.1",
+		"clsx": "^2.1.1",
+		"lucide-react": "^1.95.0",
+		"react": "^19.0.0",
+		"react-dom": "^19.0.0",
+		"tailwind-merge": "^3.0.2",
+		"vite": "^6.1.0"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^1.9.4",
+		"@playwright/test": "1.66.1",
+		"@storybook/react": "^8.6.12",
+		"@storybook/react-vite": "^8.6.12",
+		"@testing-library/jest-dom": "^6.6.3",
+		"@testing-library/react": "^16.1.0",
+		"@types/node": "^22.13.4",
+		"@types/react": "^19.0.8",
+		"@types/react-dom": "^19.0.3",
+		"autoprefixer": "^10.4.20",
+		"jsdom": "^27.1.0",
+		"lefthook": "^2.3.3",
+		"postcss": "^8.5.3",
+		"smol-toml": "^1.3.1",
+		"storybook": "^8.6.12",
+		"tailwindcss": "^3.4.17",
+		"tsx": "^4.23.16",
+		"typescript": "^5.7.3",
+		"vitest": "^4.1.12",
+		"wrangler": "^4.177.0",
+		"yaml": "^2.9.1"
+	},
+	"pnpm": {
+		"overrides": {
+			"glob@<14.0.6": "14.0.6",
+			"minimatch@<11.0.10": "11.0.10"
+		}
+	}
+}

@@ -1,0 +1,101 @@
+name: Deploy staging
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - ".github/workflows/deploy-production.yml"
+      - ".github/workflows/deploy-staging.yml"
+      - ".github/workflows/cleanup-staging.yml"
+      - "migrations/**"
+      - "scripts/cloudflare/**"
+      - "scripts/post-deploy-check.mjs"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "wrangler.toml"
+      - "src/**"
+      - "index.html"
+      - "vite.config.ts"
+      - "tsconfig.json"
+      - "components.json"
+      - "tailwind.config.ts"
+      - "postcss.config.cjs"
+
+concurrency:
+  group: deploy-staging-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 9
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
+      - name: Verify Cloudflare credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets are required."
+            exit 1
+          fi
+      - name: Record recording baseline
+        env:
+          DEPLOY_CHECK_LOGIN_EMAIL: ${{ secrets.DEPLOY_CHECK_LOGIN_EMAIL }}
+          DEPLOY_CHECK_LOGIN_PASSWORD: ${{ secrets.DEPLOY_CHECK_LOGIN_PASSWORD }}
+        run: node scripts/post-deploy-check.mjs snapshot "https://mvp-vmg-staging-pr${{ github.event.pull_request.number }}.web-proxy-script.workers.dev" .wrangler-generated/recording-baseline.json
+      - env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm run deploy:ensure-resources staging
+      - env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm exec tsx scripts/cloudflare/preview-environment.ts prepare "${{ github.event.pull_request.number }}"
+      - env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm exec wrangler d1 migrations apply DB --remote --config .wrangler-generated/wrangler.preview.toml
+      - env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm exec tsx scripts/cloudflare/preview-environment.ts seed "${{ github.event.pull_request.number }}" .wrangler-generated/wrangler.staging.toml
+      - env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm exec wrangler deploy --config .wrangler-generated/wrangler.preview.toml
+      - name: Set OpenAI Worker secret
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          if [ -z "$OPENAI_API_KEY" ]; then
+            echo "OPENAI_API_KEY repository secret is required before setting the Worker secret."
+            exit 1
+          fi
+          printf '%s' "$OPENAI_API_KEY" | pnpm exec wrangler secret put OPENAI_API_KEY --config .wrangler-generated/wrangler.preview.toml
+      - name: Check deployed bundle
+        run: node scripts/post-deploy-check.mjs bundle "https://mvp-vmg-staging-pr${{ github.event.pull_request.number }}.web-proxy-script.workers.dev" dist/index.html
+      - name: Check deployed APIs and recordings
+        env:
+          DEPLOY_CHECK_LOGIN_EMAIL: ${{ secrets.DEPLOY_CHECK_LOGIN_EMAIL }}
+          DEPLOY_CHECK_LOGIN_PASSWORD: ${{ secrets.DEPLOY_CHECK_LOGIN_PASSWORD }}
+        run: node scripts/post-deploy-check.mjs check "https://mvp-vmg-staging-pr${{ github.event.pull_request.number }}.web-proxy-script.workers.dev" .wrangler-generated/recording-baseline.json
+      - name: Write staging URL
+        run: |
+          echo "Staging URL: https://mvp-vmg-staging-pr${{ github.event.pull_request.number }}.web-proxy-script.workers.dev" >> "$GITHUB_STEP_SUMMARY"

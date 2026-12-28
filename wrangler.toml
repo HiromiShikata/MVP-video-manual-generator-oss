@@ -1,0 +1,63 @@
+name = "mvp-video-manual-generator-staging"
+main = "src/worker/index.ts"
+compatibility_date = "2025-02-01"
+
+[vars]
+FEATURE_FLAGS = "manual,recording,work-list,work-sharing"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+[triggers]
+crons = ["0 20 * * *"]
+
+[env.staging]
+name = "mvp-video-manual-generator-staging"
+
+[env.staging.vars]
+# Every feature flag name is enabled permanently on staging and on production.
+FEATURE_FLAGS = "manual,recording,work-list,work-sharing"
+
+[env.staging.triggers]
+crons = ["0 20 * * *"]
+
+[env.staging.assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "mvp-video-manual-generator-staging-v2"
+database_id = "c25f7d60-501f-4bb2-b92b-a7adc7e3cc84"
+migrations_dir = "migrations"
+
+[[env.staging.r2_buckets]]
+binding = "RECORDINGS"
+bucket_name = "mvp-vmg-v2-staging-recordings"
+
+[env.production]
+name = "mvp-video-manual-generator"
+
+[env.production.vars]
+FEATURE_FLAGS = "manual,recording,work-list,work-sharing"
+
+[env.production.triggers]
+crons = ["0 20 * * *"]
+
+[env.production.assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "mvp-video-manual-generator-production-v2"
+database_id = "PENDING-CREATION"
+migrations_dir = "migrations"
+
+[[env.production.r2_buckets]]
+binding = "RECORDINGS"
+bucket_name = "mvp-vmg-v2-production-recordings"
