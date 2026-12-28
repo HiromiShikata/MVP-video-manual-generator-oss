@@ -869,3 +869,93 @@ describe("handleRecordingRequest", () => {
 		expect(await json(response)).toEqual({ error: "invalidSegmentCount" });
 	});
 });
+
+describe("handleRecordingRequest upload size limits", () => {
+	const uploadByteLimits = { videoSegment: 10, audioSegment: 8, frame: 6 };
+	const dependenciesWithLimits = () => ({
+		...dependencies(),
+		uploadByteLimits,
+	});
+	const uploads = [
+		{
+			name: "segment",
+			path: "/api/recordings/recording/segments/1?durationSeconds=12",
+			method: "PUT",
+			limit: uploadByteLimits.videoSegment,
+		},
+		{
+			name: "audio",
+			path: "/api/recordings/recording/audio/1",
+			method: "PUT",
+			limit: uploadByteLimits.audioSegment,
+		},
+		{
+			name: "frame",
+			path: "/api/recordings/recording/frames/0",
+			method: "PUT",
+			limit: uploadByteLimits.frame,
+		},
+	];
+	const storageCalls = (
+		deps: ReturnType<typeof dependenciesWithLimits>,
+	): number[] => [
+		deps.recordingSegmentStorage.putSegmentBytes.mock.calls.length,
+		deps.recordingCaptureStorage.putAudioSegment.mock.calls.length,
+		deps.recordingCaptureStorage.putFrame.mock.calls.length,
+	];
+
+	it.each(uploads)(
+		"rejects a $name body whose declared length is over the limit before reading it",
+		async ({ path, method, limit }) => {
+			const deps = dependenciesWithLimits();
+			const request = new Request(`https://example.test${path}`, {
+				method,
+				body: new Uint8Array(limit + 1),
+			});
+			const response = await handleRecordingRequest(request, deps);
+			expect(response?.status).toBe(413);
+			expect(await json(response as Response)).toEqual({
+				error: "payloadTooLarge",
+			});
+			expect(request.bodyUsed).toBe(false);
+			expect(storageCalls(deps)).toEqual([0, 0, 0]);
+		},
+	);
+
+	it.each(uploads)(
+		"rejects a $name body that grows past the limit without a declared length",
+		async ({ path, method, limit }) => {
+			const deps = dependenciesWithLimits();
+			const response = await handleRecordingRequest(
+				new Request(`https://example.test${path}`, {
+					method,
+					body: new ReadableStream<Uint8Array>({
+						start(controller) {
+							controller.enqueue(new Uint8Array(limit));
+							controller.enqueue(new Uint8Array(1));
+							controller.close();
+						},
+					}),
+					duplex: "half",
+				}),
+				deps,
+			);
+			expect(response?.status).toBe(413);
+			expect(storageCalls(deps)).toEqual([0, 0, 0]);
+		},
+	);
+
+	it.each(uploads)(
+		"does not reject a $name body at exactly the limit",
+		async ({ path, method, limit }) => {
+			const response = await handleRecordingRequest(
+				new Request(`https://example.test${path}`, {
+					method,
+					body: new Uint8Array(limit),
+				}),
+				dependenciesWithLimits(),
+			);
+			expect(response?.status).not.toBe(413);
+		},
+	);
+});

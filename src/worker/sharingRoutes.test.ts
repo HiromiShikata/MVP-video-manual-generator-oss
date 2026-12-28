@@ -979,3 +979,75 @@ describe("encoded sharing route IDs", () => {
 		expect(cases[row.mock]).not.toHaveBeenCalled();
 	});
 });
+
+describe("POST work-sharing message limits", () => {
+	const messagePath = "/api/work-sharing-sessions/session-1/messages";
+	const limiter = (allowed: boolean) => ({
+		isWithinLimit: vi.fn(async (_key: string) => allowed),
+	});
+	beforeEach(() => {
+		vi.clearAllMocks();
+		cases.createMessage.mockResolvedValue({
+			status: "created",
+			message: { speaker: "user", messageText: "hello" },
+		});
+		cases.aiReply.mockResolvedValue({ status: "notChatSession" });
+	});
+
+	it.each([
+		{ name: "accepts 2000 characters", text: "a".repeat(2000), status: 201 },
+		{
+			name: "counts each emoji as one character and accepts 2000 of them",
+			text: "😀".repeat(2000),
+			status: 201,
+		},
+		{
+			name: "rejects 2001 characters before saving or asking the AI",
+			text: "a".repeat(2001),
+			status: 413,
+			error: "messageTooLong",
+		},
+		{
+			name: "rejects 2001 emoji characters before saving or asking the AI",
+			text: "😀".repeat(2001),
+			status: 413,
+			error: "messageTooLong",
+		},
+	])("$name", async ({ text, status, error }) => {
+		const sharingMessageRateLimiter = limiter(true);
+		const result = await response(
+			(await handleSharingRoute(
+				json(messagePath, "POST", { messageText: text }),
+				{ ...deps, sharingMessageRateLimiter } as never,
+				async () => viewer,
+			)) as Response,
+		);
+		expect(result.status).toBe(status);
+		if (status === 201) {
+			expect(cases.createMessage).toHaveBeenCalledTimes(1);
+			expect(cases.aiReply).toHaveBeenCalledTimes(1);
+		} else {
+			expect(result.body).toEqual({ error });
+			expect(sharingMessageRateLimiter.isWithinLimit).not.toHaveBeenCalled();
+			expect(cases.createMessage).not.toHaveBeenCalled();
+			expect(cases.aiReply).not.toHaveBeenCalled();
+		}
+	});
+
+	it("rejects a message over the user's per-minute limit before saving or asking the AI", async () => {
+		const sharingMessageRateLimiter = limiter(false);
+		const result = await response(
+			(await handleSharingRoute(
+				json(messagePath, "POST", { messageText: "hello" }),
+				{ ...deps, sharingMessageRateLimiter } as never,
+				async () => viewer,
+			)) as Response,
+		);
+		expect(result).toEqual({ status: 429, body: { error: "rateLimited" } });
+		expect(sharingMessageRateLimiter.isWithinLimit).toHaveBeenCalledWith(
+			`user:${viewer.userId}`,
+		);
+		expect(cases.createMessage).not.toHaveBeenCalled();
+		expect(cases.aiReply).not.toHaveBeenCalled();
+	});
+});
