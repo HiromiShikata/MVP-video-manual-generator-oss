@@ -17,5 +17,5 @@ export type WorkerEnvironment = {
 	LOGIN_ATTEMPT_BY_ADDRESS_AND_EMAIL_RATE_LIMIT?: CloudflareRateLimitBinding;
 	LOGIN_ATTEMPT_BY_ADDRESS_RATE_LIMIT?: CloudflareRateLimitBinding;
 	SHARING_MESSAGE_RATE_LIMIT?: CloudflareRateLimitBinding;
-	RATE_LIMIT_REQUIRED?: string;
+	RATE_LIMITS_DISABLED_FOR_DEVELOPMENT?: string;
 };

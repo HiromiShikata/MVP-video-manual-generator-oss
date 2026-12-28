@@ -10,6 +10,7 @@ type WranglerRateLimit = {
 const wranglerConfig = parse(
 	readFileSync(new URL("../../wrangler.toml", import.meta.url), "utf8"),
 ) as unknown as {
+	vars?: Record<string, string>;
 	env: Record<
 		string,
 		{ ratelimits?: WranglerRateLimit[]; vars?: Record<string, string> }
@@ -17,12 +18,19 @@ const wranglerConfig = parse(
 };
 
 describe("wrangler rate limit bindings", () => {
+	it("opts out of the attempt limits only in the local development config", () => {
+		expect(wranglerConfig.vars?.RATE_LIMITS_DISABLED_FOR_DEVELOPMENT).toBe(
+			"true",
+		);
+	});
+
 	it.each(["staging", "production"])(
-		"requires the attempt limit bindings in the %s environment",
+		"does not opt out of the attempt limits in the %s environment",
 		(environment) => {
-			expect(wranglerConfig.env[environment].vars?.RATE_LIMIT_REQUIRED).toBe(
-				"true",
-			);
+			expect(
+				wranglerConfig.env[environment].vars
+					?.RATE_LIMITS_DISABLED_FOR_DEVELOPMENT,
+			).toBeUndefined();
 		},
 	);
 

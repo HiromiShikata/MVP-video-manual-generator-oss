@@ -27,12 +27,7 @@ export const loginAttemptRateLimitersFrom = (
 			byAddress: RequestRateLimiter;
 	  }
 	| undefined => {
-	const isRequired = environment.RATE_LIMIT_REQUIRED === "true";
-	if (
-		!isRequired &&
-		environment.LOGIN_ATTEMPT_BY_ADDRESS_AND_EMAIL_RATE_LIMIT === undefined &&
-		environment.LOGIN_ATTEMPT_BY_ADDRESS_RATE_LIMIT === undefined
-	)
+	if (environment.RATE_LIMITS_DISABLED_FOR_DEVELOPMENT === "true")
 		return undefined;
 	return {
 		byAddressAndEmail: configuredOrUnconfigured(
@@ -49,10 +44,7 @@ export const loginAttemptRateLimitersFrom = (
 export const sharingMessageRateLimiterFrom = (
 	environment: WorkerEnvironment,
 ): RequestRateLimiter | undefined => {
-	if (
-		environment.RATE_LIMIT_REQUIRED !== "true" &&
-		environment.SHARING_MESSAGE_RATE_LIMIT === undefined
-	)
+	if (environment.RATE_LIMITS_DISABLED_FOR_DEVELOPMENT === "true")
 		return undefined;
 	return configuredOrUnconfigured(
 		"SHARING_MESSAGE_RATE_LIMIT",

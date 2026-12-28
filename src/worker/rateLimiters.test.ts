@@ -13,59 +13,79 @@ const rejectingBinding = () => ({
 });
 
 describe("loginAttemptRateLimitersFrom", () => {
+	it("returns no limiters when the development opt-out is set", () => {
+		expect(
+			loginAttemptRateLimitersFrom({
+				RATE_LIMITS_DISABLED_FOR_DEVELOPMENT: "true",
+			} as WorkerEnvironment),
+		).toBeUndefined();
+	});
+
 	it.each([
 		{
-			name: "returns no limiters outside required mode when no binding is declared",
-			environment: {} as WorkerEnvironment,
-			configured: false,
-		},
-		{
-			name: "returns limiters forwarding to both bindings when both are declared",
+			name: "forwards each attempt key to its own binding when both are declared",
 			environment: {
 				LOGIN_ATTEMPT_BY_ADDRESS_AND_EMAIL_RATE_LIMIT: allowingBinding(),
 				LOGIN_ATTEMPT_BY_ADDRESS_RATE_LIMIT: rejectingBinding(),
-			} as WorkerEnvironment,
-			configured: true,
+			},
+			pairKey: "203.0.113.7|a@example.com",
+			pairAllowed: true,
+			addressAllowed: false,
+		},
+	])("$name", async ({ environment, pairKey, pairAllowed, addressAllowed }) => {
+		const limiters = loginAttemptRateLimitersFrom(
+			environment as WorkerEnvironment,
+		);
+		expect(await limiters?.byAddressAndEmail.isWithinLimit(pairKey)).toBe(
+			pairAllowed,
+		);
+		expect(await limiters?.byAddress.isWithinLimit("203.0.113.7")).toBe(
+			addressAllowed,
+		);
+		expect(
+			environment.LOGIN_ATTEMPT_BY_ADDRESS_AND_EMAIL_RATE_LIMIT.limit,
+		).toHaveBeenCalledWith({ key: pairKey });
+	});
+
+	it.each([
+		{
+			name: "fails closed when no binding is declared",
+			environment: {} as WorkerEnvironment,
+			failing: [
+				"LOGIN_ATTEMPT_BY_ADDRESS_AND_EMAIL_RATE_LIMIT",
+				"LOGIN_ATTEMPT_BY_ADDRESS_RATE_LIMIT",
+			],
 		},
 		{
-			name: "returns limiters that fail closed when only one binding is declared",
+			name: "fails closed for the pair limit when only the address binding is declared",
 			environment: {
 				LOGIN_ATTEMPT_BY_ADDRESS_RATE_LIMIT: allowingBinding(),
 			} as WorkerEnvironment,
-			configured: true,
+			failing: ["LOGIN_ATTEMPT_BY_ADDRESS_AND_EMAIL_RATE_LIMIT"],
 		},
-	])("$name", async ({ environment, configured }) => {
+	])("$name", async ({ environment, failing }) => {
 		const limiters = loginAttemptRateLimitersFrom(environment);
-		expect(limiters !== undefined).toBe(configured);
-		if (limiters === undefined) return;
-		const pairBinding =
-			environment.LOGIN_ATTEMPT_BY_ADDRESS_AND_EMAIL_RATE_LIMIT;
-		if (pairBinding === undefined)
+		if (failing.includes("LOGIN_ATTEMPT_BY_ADDRESS_AND_EMAIL_RATE_LIMIT"))
 			await expect(
-				limiters.byAddressAndEmail.isWithinLimit("203.0.113.7|a@example.com"),
-			).rejects.toThrow("LOGIN_ATTEMPT_BY_ADDRESS_AND_EMAIL_RATE_LIMIT");
-		else
-			expect(
-				await limiters.byAddressAndEmail.isWithinLimit(
-					"203.0.113.7|a@example.com",
-				),
-			).toBe(true);
-	});
-
-	it("fails closed in required mode when no binding is declared", async () => {
-		const limiters = loginAttemptRateLimitersFrom({
-			RATE_LIMIT_REQUIRED: "true",
-		} as WorkerEnvironment);
-		await expect(
-			limiters?.byAddress.isWithinLimit("203.0.113.7"),
-		).rejects.toThrow("LOGIN_ATTEMPT_BY_ADDRESS_RATE_LIMIT is not configured");
+				limiters?.byAddressAndEmail.isWithinLimit("203.0.113.7|a@example.com"),
+			).rejects.toThrow(
+				"LOGIN_ATTEMPT_BY_ADDRESS_AND_EMAIL_RATE_LIMIT is not configured",
+			);
+		if (failing.includes("LOGIN_ATTEMPT_BY_ADDRESS_RATE_LIMIT"))
+			await expect(
+				limiters?.byAddress.isWithinLimit("203.0.113.7"),
+			).rejects.toThrow(
+				"LOGIN_ATTEMPT_BY_ADDRESS_RATE_LIMIT is not configured",
+			);
 	});
 });
 
 describe("sharingMessageRateLimiterFrom", () => {
-	it("returns no limiter outside required mode when no binding is declared", () => {
+	it("returns no limiter when the development opt-out is set", () => {
 		expect(
-			sharingMessageRateLimiterFrom({} as WorkerEnvironment),
+			sharingMessageRateLimiterFrom({
+				RATE_LIMITS_DISABLED_FOR_DEVELOPMENT: "true",
+			} as WorkerEnvironment),
 		).toBeUndefined();
 	});
 
@@ -78,10 +98,8 @@ describe("sharingMessageRateLimiterFrom", () => {
 		expect(binding.limit).toHaveBeenCalledWith({ key: "user:1" });
 	});
 
-	it("fails closed in required mode when no binding is declared", async () => {
-		const limiter = sharingMessageRateLimiterFrom({
-			RATE_LIMIT_REQUIRED: "true",
-		} as WorkerEnvironment);
+	it("fails closed when no binding is declared and the opt-out is absent", async () => {
+		const limiter = sharingMessageRateLimiterFrom({} as WorkerEnvironment);
 		await expect(limiter?.isWithinLimit("user:1")).rejects.toThrow(
 			"SHARING_MESSAGE_RATE_LIMIT is not configured",
 		);
