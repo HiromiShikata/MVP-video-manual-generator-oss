@@ -17,7 +17,6 @@ import { handleRecordingRequest } from "../adapter/endpoint/recording/recordingE
 import { handleWorkListRequest } from "../adapter/endpoint/workList/workListEndpoint";
 import { OpenAiGptLiveGateway } from "../adapter/openai/OpenAiGptLiveGateway";
 import { OpenAiSharingTextReplyWriter } from "../adapter/openai/OpenAiSharingTextReplyWriter";
-import { createCloudflareRequestRateLimiter } from "../adapter/ratelimit/CloudflareRateLimitBinding";
 import { createD1RecordingRepository } from "../adapter/repository/D1RecordingRepository";
 import { createR2RecordingCaptureStorage } from "../adapter/storage/R2RecordingCaptureStorage";
 import { createR2RecordingSegmentStorage } from "../adapter/storage/R2RecordingSegmentStorage";
@@ -35,6 +34,10 @@ import { runDailyWorkAnalysis } from "./dailyWorkAnalysis";
 import type { WorkerEnvironment } from "./environment";
 import { isFeatureFlagEnabled, parseFeatureFlags } from "./featureFlags";
 import { createManualEndpointDependencies } from "./manualEndpointDependencies";
+import {
+	loginAttemptRateLimitersFrom,
+	sharingMessageRateLimiterFrom,
+} from "./rateLimiters";
 import { createSharingEndManualGeneration } from "./sharingEndManualGeneration";
 import { handleSharingRoute } from "./sharingRoutes";
 
@@ -145,12 +148,7 @@ const worker = {
 						else void task;
 					},
 					now: () => new Date().toISOString() as UtcIso8601,
-					sharingMessageRateLimiter:
-						environment.SHARING_MESSAGE_RATE_LIMIT === undefined
-							? undefined
-							: createCloudflareRequestRateLimiter(
-									environment.SHARING_MESSAGE_RATE_LIMIT,
-								),
+					sharingMessageRateLimiter: sharingMessageRateLimiterFrom(environment),
 					onWorkSharingSessionEnded: isFeatureFlagEnabled(
 						featureFlags,
 						MANUAL_FEATURE_FLAG,
@@ -199,19 +197,7 @@ const worker = {
 			userRepository: new D1UserRepository(environment.DB),
 			sessionRepository: new D1SessionRepository(environment.DB),
 			usageCountRepository: new D1UsageCountRepository(environment.DB),
-			loginAttemptRateLimiters:
-				environment.LOGIN_ATTEMPT_BY_ADDRESS_AND_EMAIL_RATE_LIMIT !==
-					undefined &&
-				environment.LOGIN_ATTEMPT_BY_ADDRESS_RATE_LIMIT !== undefined
-					? {
-							byAddressAndEmail: createCloudflareRequestRateLimiter(
-								environment.LOGIN_ATTEMPT_BY_ADDRESS_AND_EMAIL_RATE_LIMIT,
-							),
-							byAddress: createCloudflareRequestRateLimiter(
-								environment.LOGIN_ATTEMPT_BY_ADDRESS_RATE_LIMIT,
-							),
-						}
-					: undefined,
+			loginAttemptRateLimiters: loginAttemptRateLimitersFrom(environment),
 			organizationRepository: new D1OrganizationRepository(environment.DB),
 			positionRepository: new D1PositionRepository(environment.DB),
 			roleRepository: new D1RoleRepository(environment.DB),

@@ -19,6 +19,7 @@ name = "mvp-video-manual-generator-staging"
 [env.staging.vars]
 # Every feature flag name is enabled permanently on staging and on production.
 FEATURE_FLAGS = "manual,recording,work-list,work-sharing"
+RATE_LIMIT_REQUIRED = "true"
 
 [env.staging.triggers]
 crons = ["0 20 * * *"]
@@ -64,6 +65,7 @@ name = "mvp-video-manual-generator"
 
 [env.production.vars]
 FEATURE_FLAGS = "manual,recording,work-list,work-sharing"
+RATE_LIMIT_REQUIRED = "true"
 
 [env.production.triggers]
 crons = ["0 20 * * *"]

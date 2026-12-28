@@ -1,24 +1,28 @@
+import { recordingEncoding } from "../../../domain/recording/recordingEncoding";
+
 export type RecordingUploadByteLimits = {
 	videoSegment: number;
 	audioSegment: number;
 	frame: number;
 };
 
-const maximumSegmentSeconds = 360;
-const maximumVideoSegmentBitsPerSecond = 2_500_000;
-const clientAudioSegmentBitsPerSecond = 24_000;
-const audioSegmentMargin = 2;
-const frameMaximumWidthPixels = 1280;
+const timerDelayAllowanceSeconds = 60;
 const frameMaximumHeightPixels = 2560;
 const frameBytesPerPixel = 3;
+const maximumSegmentSeconds =
+	recordingEncoding.segmentRotationMilliseconds / 1000 +
+	timerDelayAllowanceSeconds;
 
 export const defaultRecordingUploadByteLimits: RecordingUploadByteLimits = {
-	videoSegment: (maximumVideoSegmentBitsPerSecond * maximumSegmentSeconds) / 8,
-	audioSegment:
-		(audioSegmentMargin *
-			clientAudioSegmentBitsPerSecond *
+	videoSegment:
+		((recordingEncoding.videoBitsPerSecond +
+			recordingEncoding.mixedAudioBitsPerSecond) *
 			maximumSegmentSeconds) /
 		8,
+	audioSegment:
+		(recordingEncoding.analysisAudioBitsPerSecond * maximumSegmentSeconds) / 8,
 	frame:
-		frameMaximumWidthPixels * frameMaximumHeightPixels * frameBytesPerPixel,
+		recordingEncoding.frameMaximumWidthPixels *
+		frameMaximumHeightPixels *
+		frameBytesPerPixel,
 };

@@ -10,10 +10,22 @@ type WranglerRateLimit = {
 const wranglerConfig = parse(
 	readFileSync(new URL("../../wrangler.toml", import.meta.url), "utf8"),
 ) as unknown as {
-	env: Record<string, { ratelimits?: WranglerRateLimit[] }>;
+	env: Record<
+		string,
+		{ ratelimits?: WranglerRateLimit[]; vars?: Record<string, string> }
+	>;
 };
 
 describe("wrangler rate limit bindings", () => {
+	it.each(["staging", "production"])(
+		"requires the attempt limit bindings in the %s environment",
+		(environment) => {
+			expect(wranglerConfig.env[environment].vars?.RATE_LIMIT_REQUIRED).toBe(
+				"true",
+			);
+		},
+	);
+
 	it.each(["staging", "production"])(
 		"declares the attempt limits for the %s environment",
 		(environment) => {

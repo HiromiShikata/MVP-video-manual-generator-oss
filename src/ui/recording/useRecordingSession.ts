@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { recordingEncoding } from "../../domain/recording/recordingEncoding";
 import { isRecordingBrowser } from "./recordingBrowserSupport";
 import {
 	type RecordingChunkStore,
@@ -224,10 +225,13 @@ export function useRecordingSession(
 			const createRecorder = () => {
 				periodNumber += 1;
 				const audioSequenceNumber = periodNumber;
-				const recorder = new MediaRecorder(mixedStream);
+				const recorder = new MediaRecorder(mixedStream, {
+					videoBitsPerSecond: recordingEncoding.videoBitsPerSecond,
+					audioBitsPerSecond: recordingEncoding.mixedAudioBitsPerSecond,
+				});
 				const analysisRecorder = new MediaRecorder(analysisAudioStream, {
 					mimeType: "audio/webm",
-					audioBitsPerSecond: 24000,
+					audioBitsPerSecond: recordingEncoding.analysisAudioBitsPerSecond,
 				});
 				const stopped = new Promise<void>((resolve) => {
 					recorder.onstop = () => resolve();
@@ -332,7 +336,10 @@ export function useRecordingSession(
 				const next = createRecorder();
 				mediaRecorderReference.current = next.recorder;
 				analysisRecorderReference.current = next.analysisRecorder;
-				rotationTimerReference.current = setTimeout(rotateRecorder, 300000);
+				rotationTimerReference.current = setTimeout(
+					rotateRecorder,
+					recordingEncoding.segmentRotationMilliseconds,
+				);
 				if (previous.state !== "inactive") previous.stop();
 				if (previousAnalysisRecorder?.state !== "inactive")
 					previousAnalysisRecorder?.stop();
@@ -340,7 +347,10 @@ export function useRecordingSession(
 			const first = createRecorder();
 			mediaRecorderReference.current = first.recorder;
 			analysisRecorderReference.current = first.analysisRecorder;
-			rotationTimerReference.current = setTimeout(rotateRecorder, 300000);
+			rotationTimerReference.current = setTimeout(
+				rotateRecorder,
+				recordingEncoding.segmentRotationMilliseconds,
+			);
 			setStatus("recording");
 		} catch (error) {
 			recordingActiveReference.current = false;
