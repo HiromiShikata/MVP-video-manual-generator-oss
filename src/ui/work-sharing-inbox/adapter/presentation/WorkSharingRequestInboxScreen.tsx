@@ -1,4 +1,5 @@
 import { Inbox } from "lucide-react";
+import { EmptyListLine } from "../../../EmptyListLine";
 import type {
 	WorkSharingRequestDetail,
 	WorkSharingRequestInboxItem,
@@ -8,6 +9,7 @@ import { WorkSharingRequestListItem } from "./WorkSharingRequestListItem";
 
 export interface WorkSharingRequestInboxScreenProps {
 	items: WorkSharingRequestInboxItem[];
+	loaded?: boolean;
 	selectedDetail: WorkSharingRequestDetail | null;
 	unreadWorkSharingRequestIds: string[];
 	replyText: string;
@@ -20,6 +22,7 @@ export interface WorkSharingRequestInboxScreenProps {
 
 export const WorkSharingRequestInboxScreen = ({
 	items,
+	loaded = true,
 	selectedDetail,
 	unreadWorkSharingRequestIds,
 	replyText,
@@ -34,6 +37,7 @@ export const WorkSharingRequestInboxScreen = ({
 			<Inbox aria-hidden="true" className="h-6 w-6" />
 			依頼
 		</h1>
+		{loaded && items.length === 0 ? <EmptyListLine objectName="依頼" /> : null}
 		<div className="grid min-w-0 min-h-[480px] grid-cols-1 rounded-lg border border-neutral-200 bg-white md:grid-cols-[360px_minmax(0,1fr)]">
 			<ul className="border-b border-neutral-200 md:border-b-0 md:border-r">
 				{items.map((item) => (

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { EmptyListLine } from "../EmptyListLine";
 import type { TenantOption } from "../users/UsersPage";
 export type OrganizationRow = {
 	organizationId: string;
@@ -6,11 +7,13 @@ export type OrganizationRow = {
 };
 export function OrganizationsPage({
 	organizations,
+	loaded = true,
 	tenants,
 	errorMessage,
 	onCreateOrganization,
 }: {
 	organizations: OrganizationRow[];
+	loaded?: boolean;
 	tenants?: TenantOption[];
 	errorMessage?: string;
 	onCreateOrganization?: (input: {
@@ -73,6 +76,9 @@ export function OrganizationsPage({
 					</label>
 					<button type="submit">保存</button>
 				</form>
+			) : null}
+			{loaded && organizations.length === 0 ? (
+				<EmptyListLine objectName="組織" />
 			) : null}
 			<table className="w-full text-left text-sm">
 				<thead>

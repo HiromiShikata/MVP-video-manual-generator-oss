@@ -20,6 +20,7 @@ export function UsersPageContainer({
 	const [roles, setRoles] = useState<RoleOption[]>([]);
 	const [tenants, setTenants] = useState<TenantOption[] | undefined>(undefined);
 	const [errorMessage, setErrorMessage] = useState<string>();
+	const [loaded, setLoaded] = useState(false);
 	const load = useCallback(async () => {
 		const [userResponse, organizationResponse, positionResponse, roleResponse] =
 			await Promise.all([
@@ -96,6 +97,7 @@ export function UsersPageContainer({
 				todayUsageCounts: userBody.todayUsageCounts ?? [],
 			}),
 		);
+		setLoaded(true);
 	}, [currentUser.roleKind]);
 	useEffect(() => {
 		void load();
@@ -131,6 +133,7 @@ export function UsersPageContainer({
 	return (
 		<UsersPage
 			users={users}
+			loaded={loaded}
 			organizations={organizations}
 			positions={positions}
 			roles={roles}

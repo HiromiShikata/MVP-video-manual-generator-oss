@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { EmptyListLine } from "../EmptyListLine";
 import type { RecordingApiValue } from "./recordingApiClient";
 
 type RecordingListPageProperties = {
@@ -78,6 +79,7 @@ export function RecordingListPage({
 	return (
 		<div className="flex min-w-0 max-w-full flex-col gap-6 p-6">
 			<h1 className="text-xl font-semibold text-neutral-950">録画</h1>
+			{recordings.length === 0 ? <EmptyListLine objectName="録画" /> : null}
 			<div className="flex min-w-0 max-w-full flex-col items-stretch gap-3 text-sm text-neutral-600 sm:flex-row sm:items-center sm:gap-4">
 				<label className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
 					期間

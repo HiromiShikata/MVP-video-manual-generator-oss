@@ -10,6 +10,7 @@ export function OrganizationsPageContainer({
 	const [organizations, setOrganizations] = useState<OrganizationRow[]>([]);
 	const [tenants, setTenants] = useState<TenantOption[] | undefined>();
 	const [errorMessage, setErrorMessage] = useState<string>();
+	const [loaded, setLoaded] = useState(false);
 	const load = useCallback(async () => {
 		const response = await fetch("/api/organizations");
 		const body = (await response.json()) as {
@@ -22,6 +23,7 @@ export function OrganizationsPageContainer({
 				((await tenantResponse.json()) as { tenants: TenantOption[] }).tenants,
 			);
 		}
+		setLoaded(true);
 	}, [currentUser.roleKind]);
 	useEffect(() => {
 		void load();
@@ -29,6 +31,7 @@ export function OrganizationsPageContainer({
 	return (
 		<OrganizationsPage
 			organizations={organizations}
+			loaded={loaded}
 			onCreateOrganization={async (input) => {
 				const response = await fetch("/api/organizations", {
 					method: "POST",

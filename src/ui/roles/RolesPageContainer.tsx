@@ -10,6 +10,7 @@ export function RolesPageContainer({
 	const [roles, setRoles] = useState<RoleRow[]>([]);
 	const [tenants, setTenants] = useState<TenantOption[] | undefined>();
 	const [errorMessage, setErrorMessage] = useState<string>();
+	const [loaded, setLoaded] = useState(false);
 	const load = useCallback(async () => {
 		const response = await fetch("/api/roles");
 		const body = (await response.json()) as { roles: RoleRow[] };
@@ -20,6 +21,7 @@ export function RolesPageContainer({
 				((await tenantResponse.json()) as { tenants: TenantOption[] }).tenants,
 			);
 		}
+		setLoaded(true);
 	}, [currentUser.roleKind]);
 	useEffect(() => {
 		void load();
@@ -27,6 +29,7 @@ export function RolesPageContainer({
 	return (
 		<RolesPage
 			roles={roles}
+			loaded={loaded}
 			onCreateRole={async (input) => {
 				const response = await fetch("/api/roles", {
 					method: "POST",

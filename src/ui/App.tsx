@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
 	BRAND_FEATURE_FLAG,
+	EMPTY_STATE_FEATURE_FLAG,
 	MANUAL_FEATURE_FLAG,
 	RECORDING_FEATURE_FLAG,
 	WORK_LIST_FEATURE_FLAG,
@@ -13,6 +14,7 @@ import { adminRouteCodes, routeLabels } from "./app-shell/routes";
 import { productNameFor } from "./brand/brand";
 import { useBrandTheme } from "./brand/useBrandTheme";
 import type { CurrentUser } from "./currentUser";
+import { EmptyStateFlagProvider } from "./EmptyListLine";
 import { LoginPage } from "./login/LoginPage";
 import { ManualPage } from "./manual";
 import { OrganizationsPageContainer } from "./organizations/OrganizationsPageContainer";
@@ -100,63 +102,67 @@ export function App({
 		!showsManualPage &&
 		!recordingScreenShown;
 	return (
-		<AppShell
-			currentUser={user}
-			activeRoute={activeRoute}
-			productName={productNameFor(brandEnabled)}
-			onNavigate={(code) => {
-				navigateTo(code);
-			}}
-			recordingControlSlot={
-				recordingFeatureEnabled ? (
-					<RecordingControlContainer currentUserId={user.userId} />
-				) : null
-			}
+		<EmptyStateFlagProvider
+			enabled={enabledFeatureFlags.includes(EMPTY_STATE_FEATURE_FLAG)}
 		>
-			{activeRoute === "users" ? (
-				<UsersPageContainer currentUser={user} />
-			) : null}
-			{activeRoute === "organizations" ? (
-				<OrganizationsPageContainer currentUser={user} />
-			) : null}
-			{activeRoute === "positions" ? (
-				<PositionsPageContainer currentUser={user} />
-			) : null}
-			{activeRoute === "roles" ? (
-				<RolesPageContainer currentUser={user} />
-			) : null}
-			{showsWorkSharingInbox ? (
-				<WorkSharingRequestInboxPage
-					selectedWorkSharingRequestId={activeDetailId}
-					onSelectWorkSharingRequest={(workSharingRequestId) =>
-						navigateTo("requests", workSharingRequestId)
-					}
-				/>
-			) : null}
-			{showsWorkList ? <WorkListPageContainer /> : null}
-			{recordingScreenShown && activeDetailId === null ? (
-				<RecordingListPageContainer
-					onSelectRecording={(recordingId) =>
-						navigateTo("recordings", recordingId)
-					}
-				/>
-			) : null}
-			{recordingScreenShown && activeDetailId !== null ? (
-				<RecordingDetailPageContainer
-					key={activeDetailId}
-					recordingId={activeDetailId}
-					onNavigateToList={() => navigateTo("recordings")}
-				/>
-			) : null}
-			{showsManualPage ? (
-				<ManualPage
-					selectedManualId={activeDetailId}
-					onSelectManual={(manualId) => navigateTo("manuals", manualId)}
-				/>
-			) : null}
-			{showsPlaceholder ? (
-				<h1 className="text-2xl font-semibold">{routeLabels[activeRoute]}</h1>
-			) : null}
-		</AppShell>
+			<AppShell
+				currentUser={user}
+				activeRoute={activeRoute}
+				productName={productNameFor(brandEnabled)}
+				onNavigate={(code) => {
+					navigateTo(code);
+				}}
+				recordingControlSlot={
+					recordingFeatureEnabled ? (
+						<RecordingControlContainer currentUserId={user.userId} />
+					) : null
+				}
+			>
+				{activeRoute === "users" ? (
+					<UsersPageContainer currentUser={user} />
+				) : null}
+				{activeRoute === "organizations" ? (
+					<OrganizationsPageContainer currentUser={user} />
+				) : null}
+				{activeRoute === "positions" ? (
+					<PositionsPageContainer currentUser={user} />
+				) : null}
+				{activeRoute === "roles" ? (
+					<RolesPageContainer currentUser={user} />
+				) : null}
+				{showsWorkSharingInbox ? (
+					<WorkSharingRequestInboxPage
+						selectedWorkSharingRequestId={activeDetailId}
+						onSelectWorkSharingRequest={(workSharingRequestId) =>
+							navigateTo("requests", workSharingRequestId)
+						}
+					/>
+				) : null}
+				{showsWorkList ? <WorkListPageContainer /> : null}
+				{recordingScreenShown && activeDetailId === null ? (
+					<RecordingListPageContainer
+						onSelectRecording={(recordingId) =>
+							navigateTo("recordings", recordingId)
+						}
+					/>
+				) : null}
+				{recordingScreenShown && activeDetailId !== null ? (
+					<RecordingDetailPageContainer
+						key={activeDetailId}
+						recordingId={activeDetailId}
+						onNavigateToList={() => navigateTo("recordings")}
+					/>
+				) : null}
+				{showsManualPage ? (
+					<ManualPage
+						selectedManualId={activeDetailId}
+						onSelectManual={(manualId) => navigateTo("manuals", manualId)}
+					/>
+				) : null}
+				{showsPlaceholder ? (
+					<h1 className="text-2xl font-semibold">{routeLabels[activeRoute]}</h1>
+				) : null}
+			</AppShell>
+		</EmptyStateFlagProvider>
 	);
 }

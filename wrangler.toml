@@ -17,7 +17,9 @@ crons = ["0 20 * * *"]
 name = "mvp-video-manual-generator-staging"
 
 [env.staging.vars]
-FEATURE_FLAGS = "manual,recording,work-list,work-sharing,brand"
+# Every feature flag name except empty-state is enabled permanently on staging and on production.
+# empty-state is enabled on staging only until the owner approves its screen images.
+FEATURE_FLAGS = "manual,recording,work-list,work-sharing,brand,empty-state"
 
 [env.staging.triggers]
 crons = ["0 20 * * *"]

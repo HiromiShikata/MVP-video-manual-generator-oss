@@ -10,6 +10,7 @@ export function PositionsPageContainer({
 	const [positions, setPositions] = useState<PositionRow[]>([]);
 	const [tenants, setTenants] = useState<TenantOption[] | undefined>();
 	const [errorMessage, setErrorMessage] = useState<string>();
+	const [loaded, setLoaded] = useState(false);
 	const load = useCallback(async () => {
 		const response = await fetch("/api/positions");
 		const body = (await response.json()) as {
@@ -42,6 +43,7 @@ export function PositionsPageContainer({
 				((await tenantResponse.json()) as { tenants: TenantOption[] }).tenants,
 			);
 		}
+		setLoaded(true);
 	}, [currentUser.roleKind]);
 	useEffect(() => {
 		void load();
@@ -49,6 +51,7 @@ export function PositionsPageContainer({
 	return (
 		<PositionsPage
 			positions={positions}
+			loaded={loaded}
 			onCreatePosition={async (input) => {
 				const response = await fetch("/api/positions", {
 					method: "POST",

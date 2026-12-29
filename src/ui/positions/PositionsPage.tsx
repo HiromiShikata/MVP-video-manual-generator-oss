@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { EmptyListLine } from "../EmptyListLine";
 import type { TenantOption } from "../users/UsersPage";
 export type PositionRow = {
 	positionId: string;
@@ -7,11 +8,13 @@ export type PositionRow = {
 };
 export function PositionsPage({
 	positions,
+	loaded = true,
 	tenants,
 	errorMessage,
 	onCreatePosition,
 }: {
 	positions: PositionRow[];
+	loaded?: boolean;
 	tenants?: TenantOption[];
 	errorMessage?: string;
 	onCreatePosition?: (input: {
@@ -87,6 +90,9 @@ export function PositionsPage({
 					</label>
 					<button type="submit">保存</button>
 				</form>
+			) : null}
+			{loaded && positions.length === 0 ? (
+				<EmptyListLine objectName="役職" />
 			) : null}
 			<table className="w-full text-left text-sm">
 				<thead>

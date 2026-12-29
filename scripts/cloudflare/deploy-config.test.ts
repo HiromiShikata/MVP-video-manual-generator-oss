@@ -3,10 +3,10 @@ import { join } from "node:path/posix";
 import { parse } from "smol-toml";
 import { describe, expect, it } from "vitest";
 import {
-	type WranglerConfig,
 	parseEnvironmentName,
 	parseWranglerConfig,
 	resourceNamesFor,
+	type WranglerConfig,
 	withAssetsDirectoryRelativeTo,
 	withD1DatabaseId,
 	withEntryRelativeTo,
@@ -81,7 +81,7 @@ describe("parseEnvironmentName", () => {
 });
 
 describe("FEATURE_FLAGS deployment declarations", () => {
-	it("enables every released feature in staging and in production", () => {
+	it("enables every released feature in production and in the default environment", () => {
 		const expectedFeatureFlags = "manual,recording,work-list,work-sharing";
 
 		expect(declaredWranglerConfig.vars?.FEATURE_FLAGS).toBe(
@@ -92,13 +92,16 @@ describe("FEATURE_FLAGS deployment declarations", () => {
 		);
 	});
 
-	it("enables the brand flag in staging and pull request environments only", () => {
+	it("enables the brand and empty-state flags in staging only", () => {
 		expect(declaredWranglerConfig.env.staging.vars?.FEATURE_FLAGS).toBe(
-			"manual,recording,work-list,work-sharing,brand",
+			"manual,recording,work-list,work-sharing,brand,empty-state",
 		);
 		expect(
 			declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS,
 		).not.toContain("brand");
+		expect(
+			declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS,
+		).not.toContain("empty-state");
 	});
 });
 

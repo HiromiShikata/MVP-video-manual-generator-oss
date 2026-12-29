@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { EmptyListLine } from "../EmptyListLine";
 import type { TenantOption } from "../users/UsersPage";
 export type PermissionCode =
 	"shareKnowledge" | "registerUser" | "viewAcrossOrganizations";
@@ -15,11 +16,13 @@ const permissions: [string, PermissionCode][] = [
 ];
 export function RolesPage({
 	roles,
+	loaded = true,
 	tenants,
 	errorMessage,
 	onCreateRole,
 }: {
 	roles: RoleRow[];
+	loaded?: boolean;
 	tenants?: TenantOption[];
 	errorMessage?: string;
 	onCreateRole?: (input: {
@@ -102,6 +105,9 @@ export function RolesPage({
 					))}
 					<button type="submit">保存</button>
 				</form>
+			) : null}
+			{loaded && roles.length === 0 ? (
+				<EmptyListLine objectName="ロール" />
 			) : null}
 			<table className="w-full text-left text-sm">
 				<thead>

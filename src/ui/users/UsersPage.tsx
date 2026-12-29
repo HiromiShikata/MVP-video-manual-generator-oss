@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { EmptyListLine } from "../EmptyListLine";
 export type UserRow = {
 	displayName: string;
 	loginEmail: string;
@@ -26,6 +27,7 @@ export type CreateUserInput = {
 };
 export function UsersPage({
 	users,
+	loaded = true,
 	organizations = [],
 	positions = [],
 	roles = [],
@@ -34,6 +36,7 @@ export function UsersPage({
 	errorMessage,
 }: {
 	users: UserRow[];
+	loaded?: boolean;
 	organizations?: OrganizationOption[];
 	positions?: PositionOption[];
 	roles?: RoleOption[];
@@ -188,6 +191,9 @@ export function UsersPage({
 						保存
 					</button>
 				</form>
+			) : null}
+			{loaded && users.length === 0 ? (
+				<EmptyListLine objectName="ユーザー" />
 			) : null}
 			<div className="overflow-x-auto rounded-lg border border-neutral-200 bg-white">
 				<table className="block w-full text-left text-sm md:table">
