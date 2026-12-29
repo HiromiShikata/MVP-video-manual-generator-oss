@@ -178,20 +178,30 @@ describe("createManualDocument step headings", () => {
 			},
 		},
 		{
-			name: "an empty heading",
+			name: "an empty heading is stored as no heading",
 			input: {
 				...validInput,
 				steps: [{ ...validInput.steps[0], heading: "" }],
 			},
-			expected: { status: "error", reason: "emptyHeading" },
+			expected: {
+				status: "ok",
+				document: expect.objectContaining({
+					steps: [expect.objectContaining({ heading: null })],
+				}),
+			},
 		},
 		{
-			name: "a whitespace-only heading",
+			name: "a whitespace-only heading is stored as no heading",
 			input: {
 				...validInput,
 				steps: [{ ...validInput.steps[0], heading: " \t" }],
 			},
-			expected: { status: "error", reason: "emptyHeading" },
+			expected: {
+				status: "ok",
+				document: expect.objectContaining({
+					steps: [expect.objectContaining({ heading: null })],
+				}),
+			},
 		},
 	])("returns the expected result when $name", ({ input, expected }) => {
 		expect(createManualDocument(input)).toEqual(expected);

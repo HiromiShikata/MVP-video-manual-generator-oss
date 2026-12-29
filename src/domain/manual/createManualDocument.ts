@@ -33,7 +33,6 @@ export type ManualDocument = {
 export type ManualDocumentErrorReason =
 	| "noSteps"
 	| "emptyInstruction"
-	| "emptyHeading"
 	| "negativeSceneOffset"
 	| "emptyCompletionCriteria"
 	| "emptyPrerequisite";
@@ -41,6 +40,11 @@ export type ManualDocumentErrorReason =
 type ManualDocumentResult =
 	| { status: "ok"; document: ManualDocument }
 	| { status: "error"; reason: ManualDocumentErrorReason };
+
+const toStepHeading = (heading: string): string | null => {
+	const stripped = stripLeadingListNumber(heading);
+	return stripped.trim().length === 0 ? null : stripped;
+};
 
 export const createManualDocument = (
 	input: ManualDocumentInput,
@@ -53,15 +57,11 @@ export const createManualDocument = (
 		...step,
 		instruction: stripLeadingListNumber(step.instruction),
 		...(step.heading !== undefined
-			? { heading: stripLeadingListNumber(step.heading) }
+			? { heading: toStepHeading(step.heading) }
 			: {}),
 	}));
 	if (steps.some((step) => step.instruction.trim().length === 0)) {
 		return { status: "error", reason: "emptyInstruction" };
-	}
-
-	if (steps.some((step) => step.heading?.trim().length === 0)) {
-		return { status: "error", reason: "emptyHeading" };
 	}
 
 	if (

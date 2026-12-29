@@ -114,6 +114,7 @@ type FakeOptions = {
 	}[];
 	recordingAudioSegments?: RecordingSegmentAudio[];
 	transcriptionErrors?: number[];
+	audioReadError?: boolean;
 };
 
 const createFakes = (options: FakeOptions = {}) => {
@@ -209,8 +210,12 @@ const createFakes = (options: FakeOptions = {}) => {
 			listSegments: async () => recordingSegments,
 		},
 		recordingAudioSource: {
-			readRecordingSegments: async (_recordingId: string) =>
-				recordingAudioSegments,
+			readRecordingSegments: async (_recordingId: string) => {
+				if (options.audioReadError === true) {
+					throw new Error("audio store unavailable");
+				}
+				return recordingAudioSegments;
+			},
 		} satisfies RecordingAudioSource,
 		recordingSegmentTranscriber: { transcribeRecordingSegment },
 		logError,
@@ -536,6 +541,73 @@ describe("manualGenerate", () => {
 					expect.objectContaining({ offsetSeconds: 15 }),
 				]),
 			);
+		});
+
+		it("logs each overlapping segment, transcribes none, and continues when the audio cannot be read", async () => {
+			const {
+				dependencies,
+				transcribeRecordingSegment,
+				logError,
+				stepWriterCalls,
+			} = createFakes({
+				audioReadError: true,
+				source: {
+					...validSource,
+					occurrences: [
+						{
+							recordingId: RECORDING_ID,
+							startOffsetSeconds: 5,
+							endOffsetSeconds: 25,
+						},
+					],
+				},
+			});
+
+			const result = await manualGenerate(dependencies)(request);
+
+			expect(result).toMatchObject({ status: "ok" });
+			expect(transcribeRecordingSegment).not.toHaveBeenCalled();
+			expect(logError).toHaveBeenCalledTimes(3);
+			expect(stepWriterCalls[0]?.transcripts).toEqual([]);
+		});
+
+		it("logs a segment whose audio is missing and keeps the transcripts of the other segments", async () => {
+			const { dependencies, logError, stepWriterCalls } = createFakes({
+				recordingAudioSegments: [
+					{
+						recordingId: RECORDING_ID,
+						segmentSequenceNumber: 1,
+						audioBytes: new Uint8Array([1]),
+						audioMimeType: "audio/webm",
+					},
+					{
+						recordingId: RECORDING_ID,
+						segmentSequenceNumber: 3,
+						audioBytes: new Uint8Array([3]),
+						audioMimeType: "audio/webm",
+					},
+				],
+				source: {
+					...validSource,
+					occurrences: [
+						{
+							recordingId: RECORDING_ID,
+							startOffsetSeconds: 5,
+							endOffsetSeconds: 25,
+						},
+					],
+				},
+			});
+
+			await manualGenerate(dependencies)(request);
+
+			expect(logError).toHaveBeenCalledWith(
+				expect.stringContaining("segment 2"),
+			);
+			expect(stepWriterCalls[0]?.transcripts?.map((t) => t.text)).toEqual([
+				"transcript-1",
+				"transcript-3",
+			]);
 		});
 
 		it("does not transcribe segments after a segment without duration", async () => {
