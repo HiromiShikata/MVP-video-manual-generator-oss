@@ -97,19 +97,22 @@ export const handleAuditLogRequest = async (
 		});
 	}
 	const listUsers =
-		dependencies.userDirectory.listUsersByTenantId ??
-		(
-			dependencies.userDirectory as UserDirectory & {
-				listUsers?: (tenantId: User["tenantId"]) => Promise<User[]>;
-			}
-		).listUsers;
+		dependencies.userDirectory.listUsersByTenantId !== undefined
+			? (tenantId: User["tenantId"]) =>
+					dependencies.userDirectory.listUsersByTenantId(tenantId)
+			: (tenantId: User["tenantId"]) =>
+					(
+						dependencies.userDirectory as UserDirectory & {
+							listUsers?: (tenantId: User["tenantId"]) => Promise<User[]>;
+						}
+					).listUsers?.(tenantId) ?? Promise.resolve([]);
 	const [entries, operations, actors] = await Promise.all([
 		dependencies.auditLogEntryRepository.listAuditLogEntries(filter),
 		dependencies.auditLogEntryRepository.listAuditLogOperations(
 			viewer.tenantId,
 			includeUnassigned,
 		),
-		listUsers === undefined ? [] : listUsers(viewer.tenantId),
+		listUsers(viewer.tenantId),
 	]);
 	const names = new Map(
 		actors.map((actor) => [actor.userId, actor.displayName]),
