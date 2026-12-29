@@ -15,6 +15,11 @@ export const useAppRoute = (): {
 		routeOfPathname(window.location.pathname),
 	);
 	useEffect(() => {
+		if (
+			window.location.pathname === "/password-reset" ||
+			window.location.pathname === "/password-reset/confirm"
+		)
+			return;
 		const canonicalPath = routePathOf(
 			activeAppRoute.code,
 			activeAppRoute.detailId,

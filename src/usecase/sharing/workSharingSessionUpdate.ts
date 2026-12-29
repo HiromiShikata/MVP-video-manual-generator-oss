@@ -4,8 +4,15 @@ import type { WorkSharingSession } from "../../domain/sharing/WorkSharingSession
 import { canViewSharingConversation } from "../../domain/sharing/canViewSharingConversation";
 import type { User } from "../../domain/user/User";
 import type { SharingUseCaseDependencies } from "./sharingPorts";
+
+type WorkSharingSessionUpdateDependencies = SharingUseCaseDependencies & {
+	reportOperatorError?: (input: {
+		kind: "work-sharing-session-update";
+		occurredAt: Date;
+	}) => Promise<void>;
+};
 export const workSharingSessionUpdate = async (
-	deps: SharingUseCaseDependencies,
+	deps: WorkSharingSessionUpdateDependencies,
 	input: { viewer: User; workSharingSessionId: string },
 ): Promise<
 	| { status: "ended"; session: WorkSharingSession }
@@ -40,6 +47,10 @@ export const workSharingSessionUpdate = async (
 				console.error(
 					`Manual generation after session ${session.workSharingSessionId} ended failed: ${message}`,
 				);
+				void deps.reportOperatorError?.({
+					kind: "work-sharing-session-update",
+					occurredAt: new Date(),
+				});
 			}),
 		);
 	}

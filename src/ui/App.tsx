@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
 	MANUAL_FEATURE_FLAG,
+	PASSWORD_RESET_FEATURE_FLAG,
 	RECORDING_FEATURE_FLAG,
 	WORK_LIST_FEATURE_FLAG,
 	WORK_SHARING_FEATURE_FLAG,
@@ -13,6 +14,8 @@ import type { CurrentUser } from "./currentUser";
 import { LoginPage } from "./login/LoginPage";
 import { ManualPage } from "./manual";
 import { OrganizationsPageContainer } from "./organizations/OrganizationsPageContainer";
+import { PasswordResetConfirmPage } from "./passwordReset/PasswordResetConfirmPage";
+import { PasswordResetRequestPage } from "./passwordReset/PasswordResetRequestPage";
 import { PositionsPageContainer } from "./positions/PositionsPageContainer";
 import { RecordingControlContainer } from "./recording/RecordingControlContainer";
 import { RecordingDetailPageContainer } from "./recording/RecordingDetailPageContainer";
@@ -40,7 +43,6 @@ export function App({
 	>(null);
 	useEffect(() => {
 		if (
-			user === null ||
 			workSharingEnabled !== undefined ||
 			manualEnabled !== undefined ||
 			recordingEnabled !== undefined
@@ -65,10 +67,26 @@ export function App({
 		return () => {
 			active = false;
 		};
-	}, [manualEnabled, recordingEnabled, user, workSharingEnabled]);
+	}, [manualEnabled, recordingEnabled, workSharingEnabled]);
 	if (!loaded) return null;
-	if (user === null) return <LoginPage onLoggedIn={setUser} />;
 	const enabledFeatureFlags = loadedFeatureFlags ?? [];
+	const passwordResetEnabled = enabledFeatureFlags.includes(
+		PASSWORD_RESET_FEATURE_FLAG,
+	);
+	if (passwordResetEnabled && window.location.pathname === "/password-reset")
+		return <PasswordResetRequestPage />;
+	if (
+		passwordResetEnabled &&
+		window.location.pathname === "/password-reset/confirm"
+	)
+		return <PasswordResetConfirmPage />;
+	if (user === null)
+		return (
+			<LoginPage
+				onLoggedIn={setUser}
+				enabledFeatureFlags={enabledFeatureFlags}
+			/>
+		);
 	const showsWorkSharingInbox =
 		(workSharingEnabled ??
 			enabledFeatureFlags.includes(WORK_SHARING_FEATURE_FLAG)) &&

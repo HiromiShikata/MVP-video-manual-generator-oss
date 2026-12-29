@@ -3,7 +3,7 @@ main = "src/worker/index.ts"
 compatibility_date = "2025-02-01"
 
 [vars]
-FEATURE_FLAGS = "manual,recording,work-list,work-sharing"
+FEATURE_FLAGS = "manual,recording,work-list,work-sharing,password-reset,error-notification"
 
 [assets]
 directory = "./dist"
@@ -17,8 +17,8 @@ crons = ["0 20 * * *"]
 name = "mvp-video-manual-generator-staging"
 
 [env.staging.vars]
-# Every feature flag name is enabled permanently on staging and on production.
-FEATURE_FLAGS = "manual,recording,work-list,work-sharing"
+# Every feature flag name is enabled permanently on staging. Production enables only the released flags.
+FEATURE_FLAGS = "manual,recording,work-list,work-sharing,password-reset,error-notification"
 
 [env.staging.triggers]
 crons = ["0 20 * * *"]

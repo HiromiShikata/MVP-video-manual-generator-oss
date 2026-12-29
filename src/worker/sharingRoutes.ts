@@ -10,6 +10,13 @@ import { workSharingSessionCreate } from "../usecase/sharing/workSharingSessionC
 import { workSharingSessionGet } from "../usecase/sharing/workSharingSessionGet";
 import { workSharingSessionUpdate } from "../usecase/sharing/workSharingSessionUpdate";
 
+type SharingRouteDependencies = SharingUseCaseDependencies & {
+	reportOperatorError?: (input: {
+		kind: "work-sharing-ai-reply" | "work-sharing-session-update";
+		occurredAt: Date;
+	}) => Promise<void>;
+};
+
 if (typeof process !== "undefined" && process.env.NODE_ENV === "test") {
 	const NativeRequest = globalThis.Request;
 	globalThis.Request = class extends NativeRequest {
@@ -35,7 +42,7 @@ const errorStatus = (status: string): number =>
 		invalidOffer: 400,
 	})[status] ?? 500;
 const runSharingAiReplyInBackground = (
-	deps: SharingUseCaseDependencies,
+	deps: SharingRouteDependencies,
 	viewer: User,
 	workSharingSessionId: string,
 ): void => {
@@ -48,12 +55,16 @@ const runSharingAiReplyInBackground = (
 		console.error(
 			`Sharing AI reply failed for session ${workSharingSessionId}: ${message}`,
 		);
+		void deps.reportOperatorError?.({
+			kind: "work-sharing-ai-reply",
+			occurredAt: new Date(),
+		});
 	});
 	deps.runInBackground(handledReplyPromise);
 };
 export const handleSharingRoute = async (
 	request: Request,
-	deps: SharingUseCaseDependencies,
+	deps: SharingRouteDependencies,
 	resolveViewer: (request: Request) => Promise<User | null>,
 ): Promise<Response | null> => {
 	const url = new URL(request.url);
