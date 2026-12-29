@@ -1,4 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
+import { userCsvColumns } from "../../application/bulkImport/userCsv";
+import {
+	type BulkImportReply,
+	type BulkImportResponse,
+	BulkUploadPanel,
+} from "../bulk-upload/BulkUploadPanel";
+import { bulkDisplayColumns } from "../bulk-upload/bulkDisplayColumns";
+import { canManageBulkUpload } from "../bulk-upload/canManageBulkUpload";
 import type { CurrentUser } from "../currentUser";
 import { toUserEditForm } from "./toUserEditForm";
 import { toUserRows, type UserResponseItem } from "./toUserRows";
@@ -11,13 +19,28 @@ import {
 	type UpdateUserInput,
 	UsersPage,
 } from "./UsersPage";
-
+export const sendBulkImport = async (
+	endpoint: string,
+	csvText: string,
+	commit: boolean,
+	tenantId?: string,
+): Promise<BulkImportReply> => {
+	const response = await fetch(endpoint, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ csvText, commit, tenantId }),
+	});
+	const body = (await response.json().catch(() => ({}))) as BulkImportResponse;
+	return { status: response.status, body };
+};
 export function UsersPageContainer({
 	currentUser,
 	userEditEnabled = false,
+	bulkUploadEnabled = false,
 }: {
 	currentUser: CurrentUser;
 	userEditEnabled?: boolean;
+	bulkUploadEnabled?: boolean;
 }) {
 	const [users, setUsers] = useState<ReturnType<typeof toUserRows>>([]);
 	const [organizations, setOrganizations] = useState<OrganizationOption[]>([]);
@@ -180,18 +203,36 @@ export function UsersPageContainer({
 		await load();
 		return undefined;
 	};
+	const importTenantId =
+		currentUser.roleKind === "superUser" ? currentUser.tenantId : undefined;
 	return (
-		<UsersPage
-			users={users}
-			organizations={organizations}
-			positions={positions}
-			roles={roles}
-			onCreateUser={create}
-			tenants={tenants}
-			errorMessage={errorMessage}
-			userEditEnabled={userEditEnabled}
-			canEditUsers={canEditUsers}
-			onUpdateUser={update}
-		/>
+		<>
+			{bulkUploadEnabled && canManageBulkUpload(currentUser) ? (
+				<BulkUploadPanel
+					resource="users"
+					displayColumns={bulkDisplayColumns.users}
+					columns={userCsvColumns}
+					onValidate={(csvText) =>
+						sendBulkImport("/api/users/import", csvText, false, importTenantId)
+					}
+					onRegister={(csvText) =>
+						sendBulkImport("/api/users/import", csvText, true, importTenantId)
+					}
+					onRegistered={() => void load()}
+				/>
+			) : null}
+			<UsersPage
+				users={users}
+				organizations={organizations}
+				positions={positions}
+				roles={roles}
+				onCreateUser={create}
+				tenants={tenants}
+				errorMessage={errorMessage}
+				userEditEnabled={userEditEnabled}
+				canEditUsers={canEditUsers}
+				onUpdateUser={update}
+			/>
+		</>
 	);
 }

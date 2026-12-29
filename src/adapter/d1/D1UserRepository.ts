@@ -1,7 +1,7 @@
 import type { TenantId, UserId } from "../../domain/shared/ids";
 import type { User } from "../../domain/user/User";
 import type { UserRepository } from "../../domain/user/UserRepository";
-import type { D1Database } from "./D1Database";
+import { type D1Database, type D1Statement, runBatch } from "./D1Database";
 
 const map = (row: Record<string, unknown>): User => ({
 	userId: row.user_id as UserId,
@@ -176,5 +176,43 @@ export class D1UserRepository implements UserRepository {
 			.prepare("UPDATE users SET password_hash = ? WHERE user_id = ?")
 			.bind(input.passwordHash, input.userId)
 			.run();
+	}
+	async saveUsers(entries: { user: User; passwordHash: string }[]) {
+		const statements: D1Statement[] = [];
+		for (const input of entries) {
+			statements.push(
+				this.database
+					.prepare(
+						"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
+					)
+					.bind(
+						input.user.userId,
+						input.user.tenantId,
+						input.user.displayName,
+						input.user.loginEmail,
+						input.passwordHash,
+						input.user.accountStatus,
+					),
+			);
+			for (const roleId of input.user.roleIds)
+				statements.push(
+					this.database
+						.prepare("INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)")
+						.bind(input.user.userId, roleId),
+				);
+			for (const assignment of input.user.userOrganizationPositions)
+				statements.push(
+					this.database
+						.prepare(
+							"INSERT INTO user_organization_positions (user_id, organization_id, position_id) VALUES (?, ?, ?)",
+						)
+						.bind(
+							input.user.userId,
+							assignment.organizationId,
+							assignment.positionId,
+						),
+				);
+		}
+		await runBatch(this.database, statements);
 	}
 }

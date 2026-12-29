@@ -26,6 +26,7 @@ import type { RecordingId } from "../domain/shared/ids";
 import type { UtcIso8601 } from "../domain/shared/UtcIso8601";
 import { consumeDailyOperation } from "../domain/usage/consumeDailyOperation";
 import {
+	BULK_UPLOAD_FEATURE_FLAG,
 	MANUAL_FEATURE_FLAG,
 	RECORDING_FEATURE_FLAG,
 	SETTINGS_FEATURE_FLAG,
@@ -53,6 +54,15 @@ const worker = {
 	): Promise<Response> {
 		const requestUrl = new URL(request.url);
 		const featureFlags = parseFeatureFlags(environment.FEATURE_FLAGS);
+		if (
+			[
+				"/api/users/import",
+				"/api/organizations/import",
+				"/api/positions/import",
+			].includes(requestUrl.pathname) &&
+			!isFeatureFlagEnabled(featureFlags, BULK_UPLOAD_FEATURE_FLAG)
+		)
+			return Response.json({ error: "notFound" }, { status: 404 });
 
 		if (request.method === "GET" && requestUrl.pathname === "/api/health")
 			return Response.json({ status: "ok" });
@@ -224,8 +234,17 @@ const worker = {
 			return new Response(null, { status: 404 });
 		}
 
-		if (environment.DB === undefined)
+		if (environment.DB === undefined) {
+			if (
+				[
+					"/api/users/import",
+					"/api/organizations/import",
+					"/api/positions/import",
+				].includes(requestUrl.pathname)
+			)
+				return Response.json({ error: "unavailable" }, { status: 503 });
 			return new Response(null, { status: 404 });
+		}
 		return handleRequest(request, {
 			userRepository: new D1UserRepository(environment.DB),
 			sessionRepository: new D1SessionRepository(environment.DB),

@@ -2,11 +2,21 @@ import { verifyPassword } from "../domain/account/hashPassword";
 import { hashPassword } from "../domain/account/passwordHashing";
 import type { Role } from "../domain/role/Role";
 import { createTenantDefinedRole } from "../domain/role/Role";
-import type { TenantId, UserId } from "../domain/shared/ids";
+import type {
+	PositionId,
+	RoleId,
+	TenantId,
+	UserId,
+} from "../domain/shared/ids";
 import type { UtcIso8601 } from "../domain/shared/UtcIso8601";
 import type { User } from "../domain/user/User";
 import { USER_EDIT_FEATURE_FLAG } from "../featureFlags";
 import type { ApplicationDependencies } from "./ApplicationDependencies";
+import type { BulkValidationOutcome } from "./bulkImport/bulkImportTypes";
+import { validateOrganizationCsv } from "./bulkImport/organizationCsv";
+import { validatePositionCsv } from "./bulkImport/positionCsv";
+import { userCsvColumns, validateUserCsv } from "./bulkImport/userCsv";
+import { validateRows } from "./bulkImport/validation";
 import { tokenFrom, tokenHash } from "./sessionToken";
 
 const json = (body: unknown, status = 200): Response =>
@@ -187,6 +197,11 @@ export const handleRequest = async (
 		"/api/positions",
 	];
 	const tenantPaths = [...managedPaths, "/api/tenants"];
+	const importPaths = [
+		"/api/users/import",
+		"/api/organizations/import",
+		"/api/positions/import",
+	];
 	const rawToken = tokenFrom(request);
 	let currentUser: User | null = null;
 	let currentRoles: Role[] = [];
@@ -217,12 +232,21 @@ export const handleRequest = async (
 	}
 	const userPatch = url.pathname.match(/^\/api\/users\/([^/]+)$/);
 	if (
-		!["/api/me", "/api/sessions", ...tenantPaths].includes(url.pathname) &&
+		!["/api/me", "/api/sessions", ...tenantPaths, ...importPaths].includes(
+			url.pathname,
+		) &&
 		userPatch === null
 	)
 		return json({ error: "notFound" }, 404);
 	if (currentUser === null || currentUser.accountStatus !== "active")
-		return json({ error: "unauthenticated" }, 401);
+		return json(
+			{
+				error: importPaths.includes(url.pathname)
+					? "unauthorized"
+					: "unauthenticated",
+			},
+			401,
+		);
 	if (request.method === "GET" && url.pathname === "/api/me")
 		return json({ user: await currentUserShape(currentUser, dependencies) });
 	if (userPatch !== null && request.method === "PATCH") {
@@ -426,11 +450,201 @@ export const handleRequest = async (
 		if (!isSuper(currentRoles)) return json({ error: "forbidden" }, 403);
 		return json({ tenants: await dependencies.tenantRepository.listTenants() });
 	}
-	if (!managedPaths.includes(url.pathname))
+	if (
+		!managedPaths.includes(url.pathname) &&
+		!importPaths.includes(url.pathname)
+	)
 		return json({ error: "notFound" }, 404);
 	const superUser = isSuper(currentRoles);
 	if (!canManage(currentRoles)) return json({ error: "forbidden" }, 403);
 	const tenantId = superUser ? null : currentUser.tenantId;
+	if (importPaths.includes(url.pathname)) {
+		if (request.method !== "POST")
+			return json({ error: "methodNotAllowed" }, 405);
+		const body = await parse(request);
+		if (
+			body === null ||
+			typeof body.csvText !== "string" ||
+			typeof body.commit !== "boolean"
+		)
+			return json({ error: "invalidRequest" }, 400);
+		const csvText = body.csvText;
+		const commit = body.commit;
+		const requestedTenantId =
+			typeof body.tenantId === "string" ? (body.tenantId as TenantId) : null;
+		if (superUser && requestedTenantId === null)
+			return json({ error: "invalidRequest" }, 400);
+		if (
+			!superUser &&
+			requestedTenantId !== null &&
+			requestedTenantId !== tenantId
+		)
+			return json({ error: "forbidden" }, 403);
+		const targetTenantId = (
+			superUser ? requestedTenantId : tenantId
+		) as TenantId;
+		const [organizations, positions, roles, users] = await Promise.all([
+			dependencies.organizationRepository.listOrganizations({
+				tenantId: targetTenantId,
+			}),
+			dependencies.positionRepository.listPositions({
+				tenantId: targetTenantId,
+			}),
+			dependencies.roleRepository.listRoles({ tenantId: targetTenantId }),
+			dependencies.userRepository.listUsers({ tenantId: targetTenantId }),
+		]);
+		const respond = (
+			outcome: BulkValidationOutcome<unknown>,
+			registered: boolean,
+			status: number,
+		) =>
+			json(
+				{ fileErrors: outcome.fileErrors, rows: outcome.rows, registered },
+				status,
+			);
+		const register = async (
+			outcome: BulkValidationOutcome<unknown>,
+			write: () => Promise<void>,
+		) => {
+			if (
+				outcome.fileErrors.length > 0 ||
+				outcome.rows.some((row) => row.status === "error")
+			)
+				return respond(outcome, false, 422);
+			if (!commit) return respond(outcome, false, 200);
+			if (outcome.records.length > 0) {
+				try {
+					await write();
+				} catch (error) {
+					const message =
+						error instanceof Error ? error.message : String(error);
+					if (/unique constraint/i.test(message))
+						return json({ error: "conflict", registered: false }, 409);
+					console.error("bulk import could not be saved", message);
+					return json(
+						{ error: "internalError", registered: false, rows: outcome.rows },
+						500,
+					);
+				}
+			}
+			return respond(outcome, true, 201);
+		};
+		if (url.pathname === "/api/organizations/import") {
+			const outcome = validateOrganizationCsv({
+				csvText,
+				existingOrganizationNames: organizations.map(
+					(organization) => organization.organizationName,
+				),
+			});
+			const repository = dependencies.organizationRepository;
+			const saveOrganizations = repository.saveOrganizations.bind(repository);
+			return register(outcome, () =>
+				saveOrganizations(
+					outcome.records.map((record) => ({
+						...record,
+						organizationId: randomHex(12),
+						tenantId: targetTenantId,
+					})),
+				),
+			);
+		}
+		if (url.pathname === "/api/positions/import") {
+			const outcome = validatePositionCsv({
+				csvText,
+				existingPositionNames: positions.map(
+					(position) => position.positionName ?? "",
+				),
+			});
+			const repository = dependencies.positionRepository;
+			const savePositions = repository.savePositions.bind(repository);
+			return register(outcome, () =>
+				savePositions(
+					outcome.records.map((record) => ({
+						...record,
+						positionId: randomHex(12) as PositionId,
+						tenantId: targetTenantId,
+					})),
+				),
+			);
+		}
+		const assignableRoles = roles.flatMap((role) =>
+			role.roleId !== undefined &&
+			(role.tenantId === targetTenantId ||
+				(role.tenantId === null && role.roleKind !== "superUser")) &&
+			(superUser || role.roleKind !== "superUser")
+				? [{ roleId: role.roleId, roleName: role.roleName }]
+				: [],
+		);
+		const csvLoginEmails = validateRows(
+			csvText,
+			userCsvColumns,
+			(values) => ({
+				record: values.loginEmail.trim(),
+				errors: [],
+			}),
+			[],
+		).records;
+		const globalLoginEmails = await Promise.all(
+			[...new Set(csvLoginEmails)]
+				.filter(Boolean)
+				.map(async (loginEmail) =>
+					(await dependencies.userRepository.findCredentialByLoginEmail(
+						loginEmail,
+					)) === null
+						? []
+						: [loginEmail],
+				),
+		);
+		const outcome = validateUserCsv({
+			csvText,
+			existingLoginEmails: [
+				...users.map((user) => user.loginEmail),
+				...globalLoginEmails.flat(),
+			],
+			roles: assignableRoles,
+			tenantRoleNames: roles.flatMap((role) =>
+				role.roleName !== undefined ? [role.roleName] : [],
+			),
+			organizations: organizations.map((organization) => ({
+				organizationId: organization.organizationId,
+				organizationName: organization.organizationName,
+			})),
+			positions: positions.flatMap((position) =>
+				position.positionId !== undefined && position.positionName !== undefined
+					? [
+							{
+								positionId: position.positionId,
+								positionName: position.positionName,
+							},
+						]
+					: [],
+			),
+		});
+		const repository = dependencies.userRepository;
+		const saveUsers = repository.saveUsers.bind(repository);
+		return register(outcome, async () => {
+			const entries = await Promise.all(
+				outcome.records.map(async (record) => {
+					const userId = randomHex(12) as UserId;
+					return {
+						user: {
+							userId,
+							tenantId: targetTenantId,
+							displayName: record.displayName,
+							loginEmail: record.loginEmail,
+							roleIds: [record.roleId as RoleId],
+							userOrganizationPositions: record.memberships.map(
+								(membership) => ({ userId, ...membership }),
+							),
+							accountStatus: "active" as const,
+						},
+						passwordHash: await hashPassword(record.password),
+					};
+				}),
+			);
+			await saveUsers(entries);
+		});
+	}
 	if (request.method === "GET") {
 		if (url.pathname === "/api/users") {
 			const users = (
