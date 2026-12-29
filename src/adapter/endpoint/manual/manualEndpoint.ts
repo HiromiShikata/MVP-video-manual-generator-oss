@@ -177,43 +177,46 @@ const handleManualGet = async (
 ): Promise<Response> => {
 	const access = await checkManualAccess(deps.manualLookup, viewer, manualId);
 	if (access !== "ok") return accessFailureResponse(access);
-	const manual = await deps.manualLookup.findManualById({ manualId });
+	const [manual, unsortedVersions, voiceOwnerId] = await Promise.all([
+		deps.manualLookup.findManualById({ manualId }),
+		deps.manualRepository.listManualVersionsByManualId({ manualId }),
+		deps.manualVoiceOwnerReader.findVoiceOwnerUserId({ manualId }),
+	]);
 	if (manual === null) return json({ error: "notFound" }, 404);
-	const versions = [
-		...(await deps.manualRepository.listManualVersionsByManualId({ manualId })),
-	].sort(
+	const versions = [...unsortedVersions].sort(
 		(first, second) => first.manualVersionNumber - second.manualVersionNumber,
 	);
-	const feedbacksByVersion = await Promise.all(
-		versions.map((version) =>
-			deps.manualRepository.listManualFeedbacksByVersion({
-				manualId,
-				manualVersionNumber: version.manualVersionNumber,
-			}),
-		),
-	);
 	const latest = versions[versions.length - 1];
-	const document =
+	const [
+		feedbacksByVersion,
+		document,
+		sourceRecordingIds,
+		videoEditInstructions,
+	] = await Promise.all([
+		Promise.all(
+			versions.map((version) =>
+				deps.manualRepository.listManualFeedbacksByVersion({
+					manualId,
+					manualVersionNumber: version.manualVersionNumber,
+				}),
+			),
+		),
 		latest === undefined
 			? null
-			: await deps.manualDocumentStore.findManualDocument({
+			: deps.manualDocumentStore.findManualDocument({
 					manualId,
 					manualVersionNumber: latest.manualVersionNumber,
-				});
-	const sourceRecordingIds =
-		await deps.manualRecordingIndex.listRecordingIdsByWorkId({
+				}),
+		deps.manualRecordingIndex.listRecordingIdsByWorkId({
 			workId: manual.workId,
-		});
-	const videoEditInstructions =
+		}),
 		latest === undefined
 			? []
-			: await deps.manualRepository.listVideoEditInstructionsByVersion({
+			: deps.manualRepository.listVideoEditInstructionsByVersion({
 					manualId,
 					manualVersionNumber: latest.manualVersionNumber,
-				});
-	const voiceOwnerId = await deps.manualVoiceOwnerReader.findVoiceOwnerUserId({
-		manualId,
-	});
+				}),
+	]);
 	const documentWithImages =
 		document === null
 			? null

@@ -10,9 +10,10 @@ export const checkManualAccess = async (
 	viewer: User,
 	manualId: ManualId,
 ): Promise<ManualAccessResult> => {
-	const manual = await manualLookup.findManualById({ manualId });
-	if (manual === null) return "notFound";
-	const manualTenantId = await manualLookup.findManualTenantId({ manualId });
-	if (manualTenantId === null) return "notFound";
+	const [manual, manualTenantId] = await Promise.all([
+		manualLookup.findManualById({ manualId }),
+		manualLookup.findManualTenantId({ manualId }),
+	]);
+	if (manual === null || manualTenantId === null) return "notFound";
 	return canViewManual({ viewer, manualTenantId }) ? "ok" : "notAllowed";
 };

@@ -102,4 +102,77 @@ describe("ManualPage", () => {
 			).toHaveLength(2),
 		);
 	});
+
+	const monthlyReportSummary = [
+		{
+			manualId: "manual-1",
+			workId: "work-1",
+			workName: "Monthly report",
+		},
+	];
+
+	const manualDetailBody = (voiceReuseAllowed: boolean) => ({
+		manualId: "manual-1",
+		workId: "work-1",
+		voiceReuseAllowed,
+		canChangeVoiceReuse: true,
+		sourceRecordingIds: ["recording-1"],
+		videoEditInstructions: [],
+		versions: [
+			{
+				manualVersionNumber: 2,
+				createdAt: "2026-12-24T00:00:00Z",
+				artifactKinds: ["document", "video"],
+				feedbacks: [],
+			},
+		],
+		document: {
+			prerequisites: [],
+			completionCriteria: "Done",
+			steps: [
+				{
+					stepNumber: 1,
+					instruction: "Open the report",
+					sceneRecordingOffsetSeconds: 10,
+					sceneImageUrl: "/scene/report.png",
+				},
+			],
+		},
+	});
+
+	it("shows the manual heading and no error while the detail request is pending", async () => {
+		let resolveDetail: (response: Response) => void = () => undefined;
+		const detailResponse = new Promise<Response>((resolve) => {
+			resolveDetail = resolve;
+		});
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			const requestUrl = input instanceof Request ? input.url : String(input);
+			if (requestUrl.endsWith("/api/manuals"))
+				return Response.json(monthlyReportSummary);
+			if (requestUrl.endsWith("/api/manuals/manual-1")) return detailResponse;
+			throw new Error(`unexpected request ${requestUrl}`);
+		});
+		render(<ManualPage />);
+		await waitFor(() =>
+			expect(
+				screen.getByRole("button", { name: "Monthly report" }),
+			).toBeInTheDocument(),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Monthly report" }));
+		await waitFor(() =>
+			expect(
+				screen.getByRole("heading", { name: "Monthly report" }),
+			).toBeInTheDocument(),
+		);
+		expect(screen.queryByRole("alert")).toBeNull();
+		resolveDetail(Response.json(manualDetailBody(false)));
+		await waitFor(() =>
+			expect(
+				screen.getByRole("heading", { name: "フィードバック" }),
+			).toBeInTheDocument(),
+		);
+		expect(
+			screen.getByRole("img", { name: "Open the report" }),
+		).toHaveAttribute("src", "/scene/report.png");
+	});
 });

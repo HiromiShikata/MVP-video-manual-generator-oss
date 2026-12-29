@@ -237,6 +237,43 @@ describe("RecordingControlContainer", () => {
 		});
 	});
 
+	it("stops showing 録画中 at once when 停止 is clicked, while the last segment upload is still pending", async () => {
+		installMediaFakes();
+		let releaseSegmentUpload: () => void = () => undefined;
+		const segmentUploadReleased = new Promise<void>((resolve) => {
+			releaseSegmentUpload = resolve;
+		});
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+			if (input === "/api/recordings" && init?.method === "POST")
+				return new Response(JSON.stringify({ recordingId: "recording-1" }), {
+					status: 201,
+				});
+			if (String(input).includes("/segments/")) {
+				await segmentUploadReleased;
+				return new Response(JSON.stringify({}), { status: 201 });
+			}
+			return new Response(JSON.stringify({}), { status: 200 });
+		});
+		render(<RecordingControlContainer />);
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "録画を開始" }));
+			await flushMicrotasks();
+		});
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "停止" }));
+			await flushMicrotasks();
+		});
+		expect(screen.queryByText("録画中")).toBeNull();
+		expect(screen.getByRole("button", { name: "録画を開始" })).toBeDisabled();
+		await act(async () => {
+			releaseSegmentUpload();
+			await flushMicrotasks();
+		});
+		await waitFor(() => {
+			expect(screen.getByRole("button", { name: "録画を開始" })).toBeEnabled();
+		});
+	});
+
 	it("dispatches recording-updated when the browser ends screen sharing", async () => {
 		const { displayTrack } = installMediaFakes();
 		vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {

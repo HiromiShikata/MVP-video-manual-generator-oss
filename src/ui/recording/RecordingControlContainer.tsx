@@ -32,6 +32,7 @@ export function RecordingControlContainer({
 	const [openRecording, setOpenRecording] = useState<OpenRecording>();
 	const [elapsedSeconds, setElapsedSeconds] = useState(0);
 	const [errorMessage, setErrorMessage] = useState<string>();
+	const [saving, setSaving] = useState(false);
 	const discardedRecoveryIdsReference = useRef(new Set<string>());
 	const session = useRecordingSession({
 		startRecording: recordingApiClient.start,
@@ -259,6 +260,7 @@ export function RecordingControlContainer({
 	};
 	const stop = async () => {
 		setErrorMessage(undefined);
+		setSaving(true);
 		try {
 			if (session.status === "recording") await session.stop();
 			else if (openRecording !== undefined)
@@ -272,12 +274,15 @@ export function RecordingControlContainer({
 			setErrorMessage(
 				error instanceof Error ? error.message : "録画を保存できませんでした",
 			);
+		} finally {
+			setSaving(false);
 		}
 	};
 	return (
 		<div className="flex items-center gap-2">
 			<RecordingControl
-				status={isRecording ? "recording" : session.status}
+				status={saving ? "idle" : isRecording ? "recording" : session.status}
+				saving={saving}
 				startedAtIso={recordingStartedAtIso}
 				elapsedSeconds={elapsedSeconds}
 				microphoneOn={session.status === "recording"}
