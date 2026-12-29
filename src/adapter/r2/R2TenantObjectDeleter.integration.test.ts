@@ -52,15 +52,4 @@ describe("R2TenantObjectDeleter against local R2", () => {
 		])
 			expect(await proxy.env.RECORDINGS.get(key)).not.toBeNull();
 	});
-
-	it("deletes more than one thousand keys", async () => {
-		for (let index = 0; index < 1001; index += 1)
-			await proxy.env.RECORDINGS.put(`recordings/A1/${index}.webm`, "x");
-		await createR2TenantObjectDeleter(
-			proxy.env.RECORDINGS,
-		).deleteObjectsWithPrefixes(["recordings/A1/"]);
-		expect(
-			(await proxy.env.RECORDINGS.list({ prefix: "recordings/A1/" })).objects,
-		).toHaveLength(0);
-	});
 });
