@@ -30,6 +30,35 @@ const entry = (id: string): AuditLogEntry => ({
 	clientIpAddress: "203.0.113.1",
 });
 type ViewerResolver = (request: Request) => Promise<User | null>;
+class ClassUserDirectory implements UserDirectory {
+	private readonly users: User[];
+
+	constructor(users: User[]) {
+		this.users = users;
+	}
+
+	findUserById(): Promise<User | null> {
+		return Promise.resolve(null);
+	}
+
+	listUsersByTenantId(tenantId: User["tenantId"]): Promise<User[]> {
+		return Promise.resolve(
+			this.users.filter((user) => user.tenantId === tenantId),
+		);
+	}
+
+	listPositionsByTenantId(): Promise<never[]> {
+		return Promise.resolve([]);
+	}
+
+	listRolesByTenantId(): Promise<never[]> {
+		return Promise.resolve([]);
+	}
+
+	listSuperUserRoles(): Promise<never[]> {
+		return Promise.resolve([]);
+	}
+}
 const dependencies = (
 	entries = [entry("e1")],
 	permissions: PermissionCode[] = ["viewAuditLog"],
@@ -152,6 +181,35 @@ describe("handleAuditLogRequest", () => {
 		expect(
 			deps.auditLogEntryRepository.listAuditLogOperations,
 		).toHaveBeenCalledWith("tenant-1", false);
+	});
+	it("maps actor names from a class-based user directory", async () => {
+		const deps = dependencies([entry("e1")]);
+		deps.userDirectory = new ClassUserDirectory([
+			{
+				userId: "user-1" as User["userId"],
+				tenantId: "tenant-1" as User["tenantId"],
+				displayName: "Class User",
+				loginEmail: "class-user@example.com",
+				roleIds: [],
+				userOrganizationPositions: [],
+				accountStatus: "active",
+			},
+		]);
+
+		const response = await handleAuditLogRequest(
+			request("/api/audit-logs"),
+			deps,
+		);
+		expect(response?.status).toBe(200);
+		const body = (await response?.json()) as {
+			entries: Array<{ actorDisplayName: string | null }>;
+			actors: Array<{ userId: string; displayName: string }>;
+		};
+		expect(body.entries[0]?.actorDisplayName).toBe("Class User");
+		expect(body.actors).toContainEqual({
+			userId: "user-1",
+			displayName: "Class User",
+		});
 	});
 	it.each([
 		["from", "from=no-date"],
