@@ -124,6 +124,7 @@ export function RecordingControlContainer({
 								if (lock === null) return;
 								const chunks =
 									await recordingChunkStore.listChunks(recordingId);
+								if (!active) return;
 								const videoSegments = new Map<number, typeof chunks>();
 								const audioSegments = new Map<number, typeof chunks>();
 								for (const chunk of chunks) {
@@ -161,6 +162,7 @@ export function RecordingControlContainer({
 									...videoSegments,
 								].sort(([left], [right]) => left - right)) {
 									const bytes = await concatenateChunks(segment);
+									if (!active) return;
 									const durationSeconds = Math.max(
 										0,
 										...segment.map((chunk) => chunk.durationSeconds ?? 0),
@@ -182,10 +184,12 @@ export function RecordingControlContainer({
 								for (const [segmentSequenceNumber, segment] of [
 									...audioSegments,
 								].sort(([left], [right]) => left - right)) {
+									const bytes = await concatenateChunks(segment);
+									if (!active) return;
 									await recordingApiClient.uploadAudioSegment(
 										recordingId,
 										segmentSequenceNumber,
-										await concatenateChunks(segment),
+										bytes,
 									);
 								}
 								if (!active) return;
