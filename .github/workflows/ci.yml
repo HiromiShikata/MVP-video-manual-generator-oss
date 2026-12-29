@@ -191,9 +191,17 @@ jobs:
               else
                 pnpm exec vitest run --changed HEAD~1
               fi
+      - name: Decide Cloudflare deployment mode
+        id: cloudflare
+        if: ${{ !cancelled() && steps.preview.outputs.storybook == 'true' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        shell: bash
+        run: bash scripts/cloudflare/credentials-mode.sh "$GITHUB_OUTPUT"
       - name: Deploy Storybook preview
         id: storybook-preview
-        if: ${{ !cancelled() && steps.storybook-build.outcome == 'success' && steps.preview.outputs.storybook == 'true' }}
+        if: ${{ !cancelled() && steps.storybook-build.outcome == 'success' && steps.preview.outputs.storybook == 'true' && steps.cloudflare.outputs.mode == 'deploy' }}
         uses: ./.github/actions/deploy-storybook-preview
         with:
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}

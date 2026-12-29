@@ -173,6 +173,7 @@ function stateWith(overrides: State = {}): State {
 			preview: { outputs: { staging: "true", storybook: "true" } },
 			install: { outcome: "success" },
 			"storybook-build": { outcome: "success" },
+			cloudflare: { outputs: { mode: "deploy" } },
 			...(stepOverrides as Record<string, unknown>),
 			...(preview ? { preview } : {}),
 			...(install ? { install } : {}),
@@ -219,6 +220,11 @@ describe("ci workflow conditions", () => {
 			evaluateStep("preview", pushToMain),
 		).toBe(false);
 		expect(evaluateStep("storybook-preview", pushToMain)).toBe(false);
+	});
+
+	it("skips the Storybook preview deploy when Cloudflare credentials are absent", () => {
+		const state = stateWith({ steps: { cloudflare: { outputs: { mode: "skip" } } } });
+		expect(evaluateStep("storybook-preview", state)).toBe(false);
 	});
 
 	it("stops the Storybook preview after its prerequisite fails", () => {
