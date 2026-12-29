@@ -51,7 +51,7 @@ export function RecordingControl({
 			<span className="flex items-center gap-2 font-medium">
 				<span
 					aria-hidden="true"
-					className="h-2.5 w-2.5 rounded-full bg-red-600"
+					className="h-2.5 w-2.5 rounded-full bg-recording"
 				/>
 				録画中
 			</span>

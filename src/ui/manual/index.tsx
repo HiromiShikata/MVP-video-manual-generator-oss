@@ -325,7 +325,7 @@ export function ManualPage({
 					</div>
 				) : null}
 				{actionErrorMessage !== null && renderStatus !== "failed" ? (
-					<p className="text-sm text-red-700" role="alert">
+					<p className="text-sm text-error" role="alert">
 						{actionErrorMessage}
 					</p>
 				) : null}

@@ -19,7 +19,10 @@ const declarationsOf = (selector: string): Record<string, string> => {
 };
 
 const flagOff = declarationsOf(":root");
-const flagOn = declarationsOf(':root[data-brand="on"]');
+const flagOn = {
+	...flagOff,
+	...declarationsOf(':root[data-brand="on"]'),
+};
 
 const shades = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950] as const;
 
@@ -63,7 +66,19 @@ describe("brand palette variables", () => {
 		expect(flagOff["--color-sidebar-active"]).toBe("transparent");
 	});
 
+	it("keeps the status and page colours equal to the values used before the flag", () => {
+		expect(flagOff["--color-error"].toLowerCase()).toBe("#b91c1c");
+		expect(flagOff["--color-recording"].toLowerCase()).toBe("#dc2626");
+		expect(flagOff["--color-selected"].toLowerCase()).toBe("#000000");
+		expect(flagOff["--color-page"].toLowerCase()).toBe("#ffffff");
+	});
+
 	it("maps the brand values from the approved palette when the flag is on", () => {
+		expect(hexOf(flagOn["--color-page"])).toBe("FBFAF7");
+		expect(hexOf(flagOn["--color-selected"])).toBe("1D4E89");
+		expect(hexOf(flagOn["--color-error"])).toBe("B91C1C");
+		expect(hexOf(flagOn["--color-recording"])).toBe("DC2626");
+		expect(hexOf(flagOn["--color-success"])).toBe("166534");
 		expect(hexOf(flagOn["--color-neutral-50"])).toBe("FBFAF7");
 		expect(hexOf(flagOn["--color-neutral-200"])).toBe("D9D7D1");
 		expect(hexOf(flagOn["--color-neutral-500"])).toBe("596579");
@@ -92,6 +107,9 @@ describe("brand palette variables", () => {
 			[flagOn["--color-sidebar-ink"], flagOn["--color-sidebar-active"]],
 			[flagOn["--color-sidebar-muted"], flagOn["--color-sidebar"]],
 			["#B91C1C", "#FFFFFF"],
+			["#B91C1C", flagOn["--color-page"]],
+			["#166534", "#FFFFFF"],
+			["#FFFFFF", flagOn["--color-selected"]],
 		];
 		for (const [foreground, background] of pairs)
 			expect(

@@ -41,3 +41,34 @@ describe("brand flag on the login page", () => {
 		expect(document.title).toBe("AIマニュアル自動作成");
 	});
 });
+
+describe("brand flag after login", () => {
+	const signedInUser = {
+		displayName: "Test User",
+		tenantName: "Test Tenant",
+		organizationNames: [],
+		positionNames: [],
+		roleKind: "tenantDefined" as const,
+		permissionCodes: [],
+	};
+
+	it.each([
+		{
+			name: "shows the branded name in the header and title when the flag is on",
+			flags: ["brand"],
+			productName: "業務手順書メーカー",
+		},
+		{
+			name: "shows the current name in the header and title when the flag is off",
+			flags: [],
+			productName: "AIマニュアル自動作成",
+		},
+	])("$name", async ({ flags, productName }) => {
+		mockFlags(flags);
+		render(<App initialUser={signedInUser} />);
+		await waitFor(() =>
+			expect(screen.getByText(productName)).toBeInTheDocument(),
+		);
+		expect(document.title).toBe(productName);
+	});
+});

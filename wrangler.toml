@@ -17,8 +17,6 @@ crons = ["0 20 * * *"]
 name = "mvp-video-manual-generator-staging"
 
 [env.staging.vars]
-# Every released feature flag name is enabled permanently on staging and on production.
-# The brand flag is on for staging and pull request environments only, until the owner approves production.
 FEATURE_FLAGS = "manual,recording,work-list,work-sharing,brand"
 
 [env.staging.triggers]
