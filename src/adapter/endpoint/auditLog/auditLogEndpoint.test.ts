@@ -258,7 +258,7 @@ describe("handleAuditLogRequest", () => {
 		expect(await response?.text()).toContain("'=unsafe");
 	});
 	it.each([
-		["super user", "superUser", true],
+		["super user", "superUser", false],
 		["tenant administrator", "tenantAdministrator", false],
 		["tenant-defined role", "tenantDefined", false],
 	] as const)(

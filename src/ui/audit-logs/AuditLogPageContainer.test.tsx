@@ -3,6 +3,22 @@ import { describe, expect, it, vi } from "vitest";
 import { AuditLogPageContainer } from "./AuditLogPageContainer";
 
 describe("AuditLogPageContainer", () => {
+	it("renders no entries and an error when the list request is forbidden", async () => {
+		vi.spyOn(globalThis, "fetch").mockResolvedValue(
+			new Response(
+				JSON.stringify({ entries: [], operations: [], actors: [] }),
+				{ status: 403 },
+			),
+		);
+
+		render(<AuditLogPageContainer />);
+
+		await waitFor(() =>
+			expect(screen.getByText("監査ログを表示できません")).toBeInTheDocument(),
+		);
+		expect(screen.queryByText("POST /api/users")).not.toBeInTheDocument();
+	});
+
 	it.each([
 		{ label: "開始", value: "2026-12-28T10:30" },
 		{ label: "終了", value: "2026-12-28T11:30" },

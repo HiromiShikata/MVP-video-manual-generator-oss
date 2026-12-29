@@ -145,6 +145,18 @@ describe("D1AuditLogEntryRepository", () => {
 		});
 		expect(trace[0].values).toEqual(["tenant-a", 1, 0]);
 	});
+	it("uses tenant-only SQL without unassigned rows", async () => {
+		const { database, trace } = databaseWithTrace([]);
+		await new D1AuditLogEntryRepository(database).listAuditLogEntries({
+			tenantId: "tenant-a" as never,
+			includeUnassigned: false,
+			limit: 50,
+			offset: 0,
+		});
+
+		expect(trace[0].query).toContain("tenant_id = ?");
+		expect(trace[0].query).not.toContain("IS NULL");
+	});
 	it.each([
 		{
 			includeUnassigned: false,
