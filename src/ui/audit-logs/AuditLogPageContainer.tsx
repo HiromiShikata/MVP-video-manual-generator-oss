@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { AuditLogPage, type AuditLogPageEntry } from "./AuditLogPage";
 
+const AUDIT_LOG_PAGE_SIZE = 50;
+
 const auditLogParamsOf = (filters: {
 	from: string;
 	to: string;
@@ -25,8 +27,11 @@ export function AuditLogPageContainer() {
 	const [to, setTo] = useState("");
 	const [actorUserId, setActorUserId] = useState("");
 	const [operation, setOperation] = useState("");
+	const [pageOffset, setPageOffset] = useState(0);
 	const load = useCallback(async () => {
 		const params = auditLogParamsOf({ from, to, actorUserId, operation });
+		params.set("limit", String(AUDIT_LOG_PAGE_SIZE));
+		params.set("offset", String(pageOffset));
 		const response = await fetch(`/api/audit-logs?${params}`);
 		const body = (await response.json()) as {
 			entries: AuditLogPageEntry[];
@@ -36,7 +41,7 @@ export function AuditLogPageContainer() {
 		setEntries(body.entries);
 		setOperations(body.operations);
 		setActors(body.actors);
-	}, [actorUserId, from, operation, to]);
+	}, [actorUserId, from, operation, pageOffset, to]);
 	useEffect(() => {
 		void load();
 	}, [load]);
@@ -60,13 +65,28 @@ export function AuditLogPageContainer() {
 			to={to}
 			actorUserId={actorUserId}
 			operation={operation}
-			onFromChange={setFrom}
-			onToChange={setTo}
-			onActorUserIdChange={setActorUserId}
-			onOperationChange={setOperation}
+			onFromChange={(value) => {
+				setFrom(value);
+				setPageOffset(0);
+			}}
+			onToChange={(value) => {
+				setTo(value);
+				setPageOffset(0);
+			}}
+			onActorUserIdChange={(value) => {
+				setActorUserId(value);
+				setPageOffset(0);
+			}}
+			onOperationChange={(value) => {
+				setOperation(value);
+				setPageOffset(0);
+			}}
 			onDownloadCsv={() => {
 				void download();
 			}}
+			pageOffset={pageOffset}
+			hasNextPage={entries.length === AUDIT_LOG_PAGE_SIZE}
+			onPageOffsetChange={setPageOffset}
 		/>
 	);
 }

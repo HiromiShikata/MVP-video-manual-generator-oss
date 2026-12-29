@@ -17,7 +17,7 @@ crons = ["0 20 * * *"]
 name = "mvp-video-manual-generator-staging"
 
 [env.staging.vars]
-# Every feature flag name is enabled permanently on staging and on production.
+# Every feature flag name is enabled permanently on staging; production enables only the flags listed in [env.production.vars].
 FEATURE_FLAGS = "manual,recording,work-list,work-sharing,audit-log"
 
 [env.staging.triggers]

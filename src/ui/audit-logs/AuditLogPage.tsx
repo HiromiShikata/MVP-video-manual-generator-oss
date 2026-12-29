@@ -22,6 +22,9 @@ export type AuditLogPageProps = {
 	onActorUserIdChange: (value: string) => void;
 	onOperationChange: (value: string) => void;
 	onDownloadCsv: () => void;
+	pageOffset: number;
+	hasNextPage: boolean;
+	onPageOffsetChange: (offset: number) => void;
 };
 export function AuditLogPage(props: AuditLogPageProps) {
 	return (
@@ -80,6 +83,24 @@ export function AuditLogPage(props: AuditLogPageProps) {
 			<button type="button" onClick={props.onDownloadCsv}>
 				CSVをダウンロード
 			</button>
+			<div>
+				<button
+					type="button"
+					disabled={props.pageOffset === 0}
+					onClick={() =>
+						props.onPageOffsetChange(Math.max(0, props.pageOffset - 50))
+					}
+				>
+					前のページ
+				</button>
+				<button
+					type="button"
+					disabled={!props.hasNextPage}
+					onClick={() => props.onPageOffsetChange(props.pageOffset + 50)}
+				>
+					次のページ
+				</button>
+			</div>
 			<table>
 				<thead>
 					<tr>

@@ -14,5 +14,8 @@ export const Default = {
 		onActorUserIdChange: () => {},
 		onOperationChange: () => {},
 		onDownloadCsv: () => {},
+		pageOffset: 0,
+		hasNextPage: false,
+		onPageOffsetChange: () => {},
 	},
 };
