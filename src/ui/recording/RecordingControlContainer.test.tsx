@@ -926,6 +926,10 @@ describe("RecordingControlContainer recovery after unmount", () => {
 
 	it("sends no upload or stop for a reloaded recording once the container unmounts during recovery", async () => {
 		installLocks();
+		let releaseChunkData: () => void = () => {};
+		const chunkDataReleased = new Promise<void>((resolve) => {
+			releaseChunkData = resolve;
+		});
 		vi.spyOn(recordingChunkStore, "listRecordingIds").mockResolvedValue([
 			"rec-open",
 		]);
@@ -933,10 +937,7 @@ describe("RecordingControlContainer recovery after unmount", () => {
 			const data = new Blob(["chunk"]);
 			Object.defineProperty(data, "arrayBuffer", {
 				configurable: true,
-				value: () =>
-					new Promise<ArrayBuffer>((resolve) =>
-						setTimeout(() => resolve(new Uint8Array([1]).buffer), 100),
-					),
+				value: () => chunkDataReleased.then(() => new Uint8Array([1]).buffer),
 			});
 			return [{ sequence: 1, data }];
 		});
@@ -966,10 +967,10 @@ describe("RecordingControlContainer recovery after unmount", () => {
 			expect(recordingChunkStore.listChunks).toHaveBeenCalled(),
 		);
 		unmount();
-		const uploadsAtUnmount = uploadSegment.mock.calls.length;
-		await new Promise((resolve) => setTimeout(resolve, 400));
+		releaseChunkData();
+		await new Promise((resolve) => setTimeout(resolve, 100));
 
-		expect(uploadSegment.mock.calls.length).toBe(uploadsAtUnmount);
+		expect(uploadSegment).not.toHaveBeenCalled();
 		expect(stop).not.toHaveBeenCalled();
 	});
 });
