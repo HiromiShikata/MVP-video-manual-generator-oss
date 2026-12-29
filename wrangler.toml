@@ -4,7 +4,6 @@ compatibility_date = "2025-02-01"
 
 [vars]
 FEATURE_FLAGS = "manual,recording,work-list,work-sharing"
-RATE_LIMITS_DISABLED_FOR_DEVELOPMENT = "true"
 
 [assets]
 directory = "./dist"

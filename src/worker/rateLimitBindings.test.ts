@@ -18,10 +18,10 @@ const wranglerConfig = parse(
 };
 
 describe("wrangler rate limit bindings", () => {
-	it("opts out of the attempt limits only in the local development config", () => {
-		expect(wranglerConfig.vars?.RATE_LIMITS_DISABLED_FOR_DEVELOPMENT).toBe(
-			"true",
-		);
+	it("does not opt out of the attempt limits in the Git-tracked top-level config", () => {
+		expect(
+			wranglerConfig.vars?.RATE_LIMITS_DISABLED_FOR_DEVELOPMENT,
+		).toBeUndefined();
 	});
 
 	it.each(["staging", "production"])(
