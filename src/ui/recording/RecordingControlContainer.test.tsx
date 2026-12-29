@@ -962,7 +962,9 @@ describe("RecordingControlContainer recovery after unmount", () => {
 		const { unmount } = render(
 			<RecordingControlContainer currentUserId="user-1" />,
 		);
-		await waitFor(() => expect(recordingChunkStore.listChunks).toHaveBeenCalled());
+		await waitFor(() =>
+			expect(recordingChunkStore.listChunks).toHaveBeenCalled(),
+		);
 		unmount();
 		const uploadsAtUnmount = uploadSegment.mock.calls.length;
 		await new Promise((resolve) => setTimeout(resolve, 400));
