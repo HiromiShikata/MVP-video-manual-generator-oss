@@ -187,6 +187,7 @@ export function RecordingControlContainer({
 										await concatenateChunks(segment),
 									);
 								}
+								if (!active) return;
 								await recordingApiClient.stop(
 									recordingId,
 									videoSegments.size,
@@ -196,6 +197,7 @@ export function RecordingControlContainer({
 										hasCapturedChunk: chunks.length > 0,
 									},
 								);
+								if (!active) return;
 								await recordingChunkStore.deleteRecording(recordingId);
 								discardedRecoveryIdsReference.current.add(recordingId);
 								setOpenRecording((current) =>
@@ -209,6 +211,7 @@ export function RecordingControlContainer({
 							if (error.status !== 409) throw error;
 						} else throw error;
 						discardedRecoveryIdsReference.current.add(recordingId);
+						if (!active) return;
 						await recordingChunkStore.deleteRecording(recordingId);
 						setStartedAtIso(undefined);
 						setOpenRecording((current) =>

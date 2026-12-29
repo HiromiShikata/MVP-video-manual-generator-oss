@@ -30,6 +30,18 @@ const makeStream = (tracks: FakeTrack[]) => ({
 	getAudioTracks: () => tracks,
 });
 
+const blobWithBytes = (content: string | number[]) => {
+	const bytes =
+		typeof content === "string"
+			? new TextEncoder().encode(content)
+			: new Uint8Array(content);
+	const blob = new Blob([bytes.buffer]);
+	Object.defineProperty(blob, "arrayBuffer", {
+		value: async () => bytes.slice().buffer,
+	});
+	return blob;
+};
+
 class FakeMediaRecorder {
 	static instances: FakeMediaRecorder[] = [];
 	state = "inactive";
@@ -46,7 +58,7 @@ class FakeMediaRecorder {
 
 	stop() {
 		this.state = "inactive";
-		this.ondataavailable?.({ data: new Blob(["segment"]) });
+		this.ondataavailable?.({ data: blobWithBytes("segment") });
 		this.onstop?.();
 	}
 }
@@ -342,11 +354,7 @@ describe("RecordingControlContainer open recording of this user", () => {
 		const listChunks = vi
 			.spyOn(recordingChunkStore, "listChunks")
 			.mockImplementation(async () => {
-				const data = new Blob(["chunk"]);
-				Object.defineProperty(data, "arrayBuffer", {
-					configurable: true,
-					value: vi.fn().mockResolvedValue(new Uint8Array([1]).buffer),
-				});
+				const data = blobWithBytes("chunk");
 				return [{ sequence: 1, data }];
 			});
 		const deleteRecording = vi.spyOn(recordingChunkStore, "deleteRecording");
@@ -422,6 +430,50 @@ describe("RecordingControlContainer open recording of this user", () => {
 		expect(stop).toHaveBeenCalledOnce();
 	});
 
+	it("does not stop a recovery recording after unmount while upload is pending", async () => {
+		installLocks();
+		const recovery = prepareRecovery();
+		let resolveUpload: (() => void) | undefined;
+		recovery.uploadSegment.mockImplementation(
+			() =>
+				new Promise<void>((resolve) => {
+					resolveUpload = () => resolve();
+				}) as never,
+		);
+
+		const view = render(<RecordingControlContainer currentUserId="user-1" />);
+		await waitFor(() => expect(recovery.uploadSegment).toHaveBeenCalled());
+		view.unmount();
+		await act(async () => {
+			resolveUpload?.();
+			await flushMicrotasks();
+		});
+
+		expect(recovery.stop).not.toHaveBeenCalled();
+	});
+
+	it("does not delete recovery data after unmount while upload is pending", async () => {
+		installLocks();
+		const recovery = prepareRecovery();
+		let resolveUpload: (() => void) | undefined;
+		recovery.uploadSegment.mockImplementation(
+			() =>
+				new Promise<void>((resolve) => {
+					resolveUpload = () => resolve();
+				}) as never,
+		);
+
+		const view = render(<RecordingControlContainer currentUserId="user-1" />);
+		await waitFor(() => expect(recovery.uploadSegment).toHaveBeenCalled());
+		view.unmount();
+		await act(async () => {
+			resolveUpload?.();
+			await flushMicrotasks();
+		});
+
+		expect(recovery.deleteRecording).not.toHaveBeenCalled();
+	});
+
 	it("keeps another user's recovery data after a 403 and recovers it for its owner", async () => {
 		installLocks();
 		const recovery = prepareRecovery();
@@ -465,11 +517,7 @@ describe("RecordingControlContainer open recording of this user", () => {
 	it("uploads recovery segments with their recorded duration", async () => {
 		installLocks();
 		const recovery = prepareRecovery();
-		const data = new Blob(["chunk"]);
-		Object.defineProperty(data, "arrayBuffer", {
-			configurable: true,
-			value: vi.fn().mockResolvedValue(new Uint8Array([1]).buffer),
-		});
+		const data = blobWithBytes("chunk");
 		recovery.listChunks.mockResolvedValue([
 			{ sequence: 1, data, durationSeconds: 25 } as never,
 		]);
@@ -486,8 +534,8 @@ describe("RecordingControlContainer open recording of this user", () => {
 	it("recovers persisted audio chunks in sequence order per period", async () => {
 		installLocks();
 		const recovery = prepareRecovery();
-		const firstChunk = new Blob([new Uint8Array([3, 4])]);
-		const secondChunk = new Blob([new Uint8Array([1, 2])]);
+		const firstChunk = blobWithBytes([3, 4]);
+		const secondChunk = blobWithBytes([1, 2]);
 		recovery.listChunks.mockResolvedValue([
 			{
 				sequence: 8,
