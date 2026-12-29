@@ -13,8 +13,13 @@ test("@flag-on Owner can navigate to audit logs, see sign-in, and download CSV",
 }) => {
 	await signIn(page);
 	await page.getByRole("link", { name: /監査ログ/ }).click();
-	await expect(page.getByRole("heading", { name: /監査ログ/ })).toBeVisible();
-	await expect(page.getByText(/ログイン|POST/)).toBeVisible();
+	const auditLogSection = page.locator("section");
+	await expect(
+		auditLogSection.getByRole("heading", { name: "監査ログ" }),
+	).toBeVisible();
+	await expect(
+		auditLogSection.getByRole("cell", { name: /ログイン|POST/ }),
+	).toBeVisible();
 	const download = page.waitForEvent("download");
 	await page.getByRole("button", { name: /CSV/ }).click();
 	await expect((await download).suggestedFilename()).toBe("audit-logs.csv");
