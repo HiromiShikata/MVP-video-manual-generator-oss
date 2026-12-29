@@ -320,11 +320,16 @@ export const handleRequest = async (
 		const requestedKeepsTenantAdministrator = requestedRoles.some(
 			(role) => role.roleKind === "tenantAdministrator",
 		);
+		const roleSetChanges =
+			[...roleIds].sort().join("\n") !==
+			[...user.roleIds].map(String).sort().join("\n");
 		if (
 			requestedRoles.length !== roleIds.length ||
 			requestedRoles.some((role) => role.roleKind === "superUser") ||
 			(!callerIsTenantAdministrator &&
-				(requestedKeepsTenantAdministrator || targetHoldsTenantAdministrator))
+				(targetHoldsTenantAdministrator ||
+					roleSetChanges ||
+					requestedKeepsTenantAdministrator))
 		)
 			return json({ error: "forbidden" }, 403);
 		const organizationIds = organizations.map(

@@ -646,6 +646,32 @@ describe("authorization and management", () => {
 		expect(dependencies.updatedUsers).toHaveLength(0);
 	});
 
+	it("refuses a registerUser caller that grants a role to itself", async () => {
+		const registrarRole: Role = {
+			roleId: "registrar",
+			roleKind: "tenantDefined",
+			tenantId: tenantOne,
+			roleName: "Registrar",
+			permissionCodes: ["registerUser"],
+		};
+		const crossOrganizationRole: Role = {
+			roleId: "cross-organization",
+			roleKind: "tenantDefined",
+			tenantId: tenantOne,
+			roleName: "Cross organization",
+			permissionCodes: ["viewAcrossOrganizations"],
+		};
+		const dependencies = authenticated(registrarRole);
+		dependencies.roles = [registrarRole, crossOrganizationRole];
+		const response = await patchUser(dependencies, `/api/users/${userId}`, {
+			roleIds: ["registrar", "cross-organization"],
+			userOrganizationPositions: [],
+			userOrganizations: [],
+		});
+		expect(response.status).toBe(403);
+		expect(dependencies.updatedUsers).toHaveLength(0);
+	});
+
 	it.each([
 		{
 			name: "an unknown user",
@@ -733,7 +759,7 @@ describe("authorization and management", () => {
 				permissionCodes,
 			});
 			const response = await patchUser(dependencies, `/api/users/${userId}`, {
-				roleIds: [],
+				roleIds: ["editor"],
 				userOrganizationPositions: [],
 				userOrganizations: [],
 			});
