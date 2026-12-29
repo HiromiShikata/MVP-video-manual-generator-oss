@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
+import type { UtcIso8601 } from "../domain/shared/UtcIso8601";
+import type { SharingMessage } from "../domain/sharing/SharingMessage";
 import type { WorkSharingRequest } from "../domain/sharing/WorkSharingRequest";
 import type { WorkSharingSession } from "../domain/sharing/WorkSharingSession";
 import type { User } from "../domain/user/User";
-import type {
-	SharingMessage,
-	SharingUseCaseDependencies,
-} from "../usecase/sharing/sharingPorts";
+import type { SharingUseCaseDependencies } from "../usecase/sharing/sharingPorts";
 import { handleSharingRoute } from "./sharingRoutes";
 
 const requestId = "work-1:worker-a:2026-12-24T00:00:00Z";
@@ -96,15 +95,26 @@ const createDeps = () => {
 	const deps: SharingUseCaseDependencies = {
 		workSharingRequestRepository,
 		workSharingRequestDetailReader: {
-			readWorkSharingRequestDetail: async () => ({}),
+			readWorkSharingRequestDetail: async () => ({
+				workStatistics: null,
+				recordingClips: [],
+			}),
 		},
 		workSharingSessionRepository,
 		sharingMessageRepository,
-		consumeDailyOperation: async () => ({ status: "ok", count: 1 }),
+		consumeDailyOperation: async () => ({
+			status: "counted",
+			usageCount: {
+				userId: recipient.userId,
+				usageDayJst: "2026-12-24",
+				countedOperationCount: 1,
+				dailyLimit: 10,
+			},
+		}),
 		gptLiveGateway: { createConnection: async () => ({ answerSdp: "answer" }) },
 		sharingTextReplyWriter: { writeReply: async () => "reply" },
 		runInBackground: () => {},
-		now: () => "2026-12-24T01:00:00Z",
+		now: () => "2026-12-24T01:00:00Z" as UtcIso8601,
 	};
 	return deps;
 };
