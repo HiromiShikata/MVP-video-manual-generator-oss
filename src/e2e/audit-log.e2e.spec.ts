@@ -2,6 +2,7 @@ import { type Page, expect, test } from "@playwright/test";
 import { e2eLoginEmail, e2eLoginPassword } from "./loginFixture";
 
 const signIn = async (page: Page) => {
+	await page.goto("/");
 	await page.getByLabel("メールアドレス").fill(e2eLoginEmail);
 	await page.getByLabel("パスワード").fill(e2eLoginPassword);
 	await page.getByRole("button", { name: "ログイン" }).click();
