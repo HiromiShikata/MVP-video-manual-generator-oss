@@ -5,6 +5,7 @@ import { createTenantDefinedRole } from "../domain/role/Role";
 import type { TenantId, UserId } from "../domain/shared/ids";
 import type { UtcIso8601 } from "../domain/shared/UtcIso8601";
 import type { User } from "../domain/user/User";
+import { USER_EDIT_FEATURE_FLAG } from "../featureFlags";
 import type { ApplicationDependencies } from "./ApplicationDependencies";
 import { tokenFrom, tokenHash } from "./sessionToken";
 
@@ -42,6 +43,11 @@ const publicUser = (user: User): Record<string, unknown> => ({
 	userId: user.userId,
 	displayName: user.displayName,
 	tenantId: user.tenantId,
+});
+const editableUserFields = (user: User): Record<string, unknown> => ({
+	roleIds: user.roleIds,
+	userOrganizationPositions: user.userOrganizationPositions,
+	userOrganizations: user.userOrganizations,
 });
 const roleKindRank: Record<Role["roleKind"], number> = {
 	tenantDefined: 0,
@@ -104,6 +110,7 @@ const usageDayJst = (now: UtcIso8601): string =>
 export const handleRequest = async (
 	request: Request,
 	dependencies: ApplicationDependencies,
+	featureFlags: ReadonlySet<string> = dependencies.featureFlags ?? new Set(),
 ): Promise<Response> => {
 	const url = new URL(request.url);
 	if (request.method === "GET" && url.pathname === "/api/health")
@@ -208,12 +215,156 @@ export const handleRequest = async (
 		}
 		return new Response(null, { status: 204 });
 	}
-	if (!["/api/me", "/api/sessions", ...tenantPaths].includes(url.pathname))
+	const userPatch = url.pathname.match(/^\/api\/users\/([^/]+)$/);
+	if (
+		!["/api/me", "/api/sessions", ...tenantPaths].includes(url.pathname) &&
+		userPatch === null
+	)
 		return json({ error: "notFound" }, 404);
 	if (currentUser === null || currentUser.accountStatus !== "active")
 		return json({ error: "unauthenticated" }, 401);
 	if (request.method === "GET" && url.pathname === "/api/me")
 		return json({ user: await currentUserShape(currentUser, dependencies) });
+	if (userPatch !== null && request.method === "PATCH") {
+		if (!featureFlags.has(USER_EDIT_FEATURE_FLAG))
+			return json({ error: "notFound" }, 404);
+		if (
+			!currentRoles.some(
+				(role) =>
+					role.tenantId === currentUser.tenantId &&
+					(role.roleKind === "tenantAdministrator" ||
+						role.permissionCodes.includes("registerUser")),
+			)
+		)
+			return json({ error: "forbidden" }, 403);
+		const user = await dependencies.userRepository.findUserById(
+			userPatch[1] as UserId,
+		);
+		if (user === null) return json({ error: "notFound" }, 404);
+		if (user.tenantId !== currentUser.tenantId)
+			return json({ error: "forbidden" }, 403);
+		const body = await parse(request);
+		if (
+			body === null ||
+			!Array.isArray(body.roleIds) ||
+			!body.roleIds.every(
+				(roleId): roleId is string => typeof roleId === "string",
+			) ||
+			!Array.isArray(body.userOrganizationPositions) ||
+			!Array.isArray(body.userOrganizations)
+		)
+			return json({ error: "invalidRequest" }, 400);
+		const assignments = body.userOrganizationPositions;
+		const viewableOrganizations = body.userOrganizations;
+		if (
+			!assignments.every(
+				(assignment) =>
+					typeof assignment === "object" &&
+					assignment !== null &&
+					typeof (assignment as Record<string, unknown>).organizationId ===
+						"string" &&
+					typeof (assignment as Record<string, unknown>).positionId ===
+						"string",
+			) ||
+			!viewableOrganizations.every(
+				(organization) =>
+					typeof organization === "object" &&
+					organization !== null &&
+					typeof (organization as Record<string, unknown>).organizationId ===
+						"string",
+			)
+		)
+			return json({ error: "invalidRequest" }, 400);
+		const viewableOrganizationIds = new Set<string>();
+		const assignmentKeys = new Set<string>();
+		if (
+			viewableOrganizations.some((organization) => {
+				const organizationId = (organization as Record<string, string>)
+					.organizationId;
+				if (viewableOrganizationIds.has(organizationId)) return true;
+				viewableOrganizationIds.add(organizationId);
+				return false;
+			}) ||
+			assignments.some((assignment) => {
+				const value = assignment as Record<string, string>;
+				const key = `${value.organizationId}\u0000${value.positionId}`;
+				if (assignmentKeys.has(key)) return true;
+				assignmentKeys.add(key);
+				return false;
+			})
+		)
+			return json({ error: "invalidRequest" }, 400);
+		const [roles, organizations, positions] = await Promise.all([
+			dependencies.roleRepository.listRoles({ tenantId: currentUser.tenantId }),
+			dependencies.organizationRepository.listOrganizations({
+				tenantId: currentUser.tenantId,
+			}),
+			dependencies.positionRepository.listPositions({
+				tenantId: currentUser.tenantId,
+			}),
+		]);
+		const roleIds = body.roleIds as string[];
+		const requestedRoles = roles.filter(
+			(role) => role.roleId !== undefined && roleIds.includes(role.roleId),
+		);
+		if (
+			requestedRoles.length !== roleIds.length ||
+			requestedRoles.some((role) => role.roleKind === "superUser")
+		)
+			return json({ error: "forbidden" }, 403);
+		const organizationIds = organizations.map(
+			(organization) => organization.organizationId,
+		);
+		const positionIds = positions.map((position) => position.positionId);
+		if (
+			assignments.some(
+				(assignment) =>
+					!organizationIds.includes(
+						(assignment as Record<string, string>).organizationId,
+					) ||
+					!positionIds.includes(
+						(assignment as Record<string, string>).positionId,
+					),
+			) ||
+			viewableOrganizations.some(
+				(organization) =>
+					!organizationIds.includes(
+						(organization as Record<string, string>).organizationId,
+					),
+			)
+		)
+			return json({ error: "forbidden" }, 403);
+		const updatedUser: User = {
+			...user,
+			roleIds: roleIds as User["roleIds"],
+			userOrganizationPositions: assignments.map((assignment) => ({
+				userId: user.userId,
+				...(assignment as {
+					organizationId: User["userOrganizationPositions"][number]["organizationId"];
+					positionId: User["userOrganizationPositions"][number]["positionId"];
+				}),
+			})),
+			userOrganizations: viewableOrganizations.map((organization) => ({
+				userId: user.userId,
+				organizationId: (
+					organization as {
+						organizationId: User["userOrganizations"][number]["organizationId"];
+					}
+				).organizationId,
+			})),
+		};
+		await dependencies.userRepository.updateUserAssignments({
+			user: updatedUser,
+		});
+		return json({
+			user: {
+				...publicUser(updatedUser),
+				...(featureFlags.has(USER_EDIT_FEATURE_FLAG)
+					? editableUserFields(updatedUser)
+					: {}),
+			},
+		});
+	}
 	if (request.method === "GET" && url.pathname === "/api/tenants") {
 		if (!isSuper(currentRoles)) return json({ error: "forbidden" }, 403);
 		return json({ tenants: await dependencies.tenantRepository.listTenants() });
@@ -244,10 +395,11 @@ export const handleRequest = async (
 			return json({
 				users: users.map((user) => ({
 					...publicUser(user),
+					...(featureFlags.has(USER_EDIT_FEATURE_FLAG)
+						? editableUserFields(user)
+						: {}),
 					loginEmail: user.loginEmail,
 					accountStatus: user.accountStatus,
-					roleIds: user.roleIds,
-					userOrganizationPositions: user.userOrganizationPositions,
 				})),
 				...(todayUsageCounts.some(
 					({ countedOperationCount }) => countedOperationCount > 0,
@@ -379,13 +531,24 @@ export const handleRequest = async (
 			roleIds: body.roleIds as string[],
 			userOrganizationPositions:
 				assignments as User["userOrganizationPositions"],
+			userOrganizations: [],
 			accountStatus: "active",
 		};
 		await dependencies.userRepository.saveUser({
 			user,
 			passwordHash: await hashPassword(body.password),
 		});
-		return json({ user: publicUser(user) }, 201);
+		return json(
+			{
+				user: {
+					...publicUser(user),
+					...(featureFlags.has(USER_EDIT_FEATURE_FLAG)
+						? editableUserFields(user)
+						: {}),
+				},
+			},
+			201,
+		);
 	}
 	if (url.pathname === "/api/roles") {
 		if (typeof body.roleName !== "string" || body.roleName.trim() === "")

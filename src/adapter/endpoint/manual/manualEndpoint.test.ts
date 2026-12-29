@@ -27,6 +27,7 @@ const viewer: User = {
 	loginEmail: "viewer@example.test",
 	roleIds: [],
 	userOrganizationPositions: [],
+	userOrganizations: [],
 	accountStatus: "active",
 };
 const manual: Manual = {

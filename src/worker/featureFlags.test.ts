@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { USER_EDIT_FEATURE_FLAG } from "../featureFlags";
 import { isFeatureFlagEnabled, parseFeatureFlags } from "./featureFlags";
 
 describe("parseFeatureFlags", () => {
@@ -39,4 +40,8 @@ describe("isFeatureFlagEnabled", () => {
 	])("$name", ({ value, flag, expected }) => {
 		expect(isFeatureFlagEnabled(parseFeatureFlags(value), flag)).toBe(expected);
 	});
+});
+
+it("exports the user edit feature flag", () => {
+	expect(USER_EDIT_FEATURE_FLAG).toBe("user-edit");
 });

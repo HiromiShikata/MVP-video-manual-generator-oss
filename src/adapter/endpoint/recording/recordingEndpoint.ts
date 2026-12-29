@@ -38,6 +38,7 @@ export interface RecordingEndpointDeps {
 	clock: Clock;
 	idGenerator: IdGenerator;
 	uploadByteLimits?: RecordingUploadByteLimits;
+	featureFlags?: ReadonlySet<string>;
 }
 
 const jsonResponse = (body: unknown, status = 200): Response =>
@@ -123,7 +124,7 @@ export const handleRecordingRequest = async (
 		);
 	}
 	if (isCollection && request.method === "GET") {
-		const recordings = await recordingList(deps, viewer);
+		const recordings = await recordingList(deps, viewer, deps.featureFlags);
 		return jsonResponse({
 			recordings: await Promise.all(
 				recordings.map((recording) => recordingApiValue(recording, deps)),
@@ -268,6 +269,7 @@ export const handleRecordingRequest = async (
 			deps,
 			viewer,
 			recordingIdFrom(videoMatch[1]),
+			deps.featureFlags,
 		);
 		if (outcome.status === "error") return errorResponse(outcome.reason, 404);
 		return new Response(outcome.bytes.buffer as ArrayBuffer, {
@@ -282,6 +284,7 @@ export const handleRecordingRequest = async (
 			{ ...deps, workOccurrenceRepository: deps.workOccurrenceRepository },
 			viewer,
 			recordingIdFrom(workOccurrenceMatch[1]),
+			deps.featureFlags,
 		);
 		if (outcome.status === "error") return errorResponse(outcome.reason, 404);
 		return jsonResponse(outcome.occurrences);
@@ -291,6 +294,7 @@ export const handleRecordingRequest = async (
 			deps,
 			viewer,
 			recordingIdFrom(detailMatch[1]),
+			deps.featureFlags,
 		);
 		if (outcome.status === "error") return errorResponse(outcome.reason, 404);
 		const enriched = await recordingApiValue(outcome.recording, deps);

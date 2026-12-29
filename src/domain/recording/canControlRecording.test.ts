@@ -21,6 +21,7 @@ const viewer = (
 	loginEmail: `${userId}@example.com`,
 	roleIds: [],
 	userOrganizationPositions: [],
+	userOrganizations: [],
 	accountStatus,
 });
 

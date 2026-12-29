@@ -32,6 +32,7 @@ const user = (
 				positionId: positionId as PositionId,
 			}),
 		),
+		userOrganizations: [],
 		accountStatus: "active",
 	}) as User;
 const position = (positionId: string, tenantId: string, positionRank: number) =>
@@ -59,6 +60,65 @@ describe("recording visibility", () => {
 	const recorder = user("recorder", "tenant-1");
 	const stoppedAccountStatus: AccountStatus = "stopped";
 	const unknownAccountStatus = "unknown" as unknown as AccountStatus;
+
+	it.each([
+		{
+			name: "a viewer with a viewable organization and a lower recorder rank",
+			viewer: {
+				...viewer,
+				userOrganizations: [
+					{ userId: "viewer", organizationId: "organization-1" },
+				],
+			},
+			recorder: user("recorder", "tenant-1", [["organization-1", "senior"]]),
+			positions: [position("senior", "tenant-1", 5)],
+			expected: true,
+		},
+		{
+			name: "a viewer with a viewable organization and no recorder position rank",
+			viewer: {
+				...viewer,
+				userOrganizations: [
+					{ userId: "viewer", organizationId: "organization-1" },
+				],
+			},
+			recorder: user("recorder", "tenant-1", [["organization-1", "junior"]]),
+			positions: [position("junior", "tenant-1", 1)],
+			expected: true,
+		},
+		{
+			name: "a viewer without the recorder organization",
+			viewer: {
+				...viewer,
+				userOrganizations: [
+					{ userId: "viewer", organizationId: "organization-2" },
+				],
+			},
+			recorder: user("recorder", "tenant-1", [["organization-1", "junior"]]),
+			positions: [position("junior", "tenant-1", 1)],
+			expected: false,
+		},
+		{
+			name: "an inactive viewer with a viewable organization",
+			viewer: {
+				...viewer,
+				accountStatus: stoppedAccountStatus,
+				userOrganizations: [
+					{ userId: "viewer", organizationId: "organization-1" },
+				],
+			},
+			recorder: user("recorder", "tenant-1", [["organization-1", "junior"]]),
+			positions: [position("junior", "tenant-1", 1)],
+			expected: false,
+		},
+	])(
+		"returns $expected for $name",
+		({ viewer, recorder, positions, expected }) => {
+			expect(canViewRecording({ viewer, recorder, positions, roles: [] })).toBe(
+				expected,
+			);
+		},
+	);
 
 	it.each([
 		{

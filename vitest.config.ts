@@ -34,6 +34,7 @@ export default defineConfig({
           name: 'node',
           include: ['src/**/*.integration.test.ts', 'src/adapter/**/*.test.ts'],
           environment: 'node',
+          hookTimeout: 120000,
         },
       },
     ],

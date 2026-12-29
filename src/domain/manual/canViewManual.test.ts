@@ -12,6 +12,7 @@ const user = (
 	loginEmail: "user@example.com",
 	roleIds: [],
 	userOrganizationPositions: [],
+	userOrganizations: [],
 	accountStatus,
 });
 

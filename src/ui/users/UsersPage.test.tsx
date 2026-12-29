@@ -1,12 +1,20 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import {
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type {
 	CreateUserInput,
 	OrganizationOption,
 	PositionOption,
 	RoleOption,
+	UpdateUserInput,
 } from "./UsersPage";
 import { UsersPage } from "./UsersPage";
+import { UsersPageContainer } from "./UsersPageContainer";
 
 describe("users page", () => {
 	it("renders the user management title, action, table values, usage, and status", () => {
@@ -194,5 +202,406 @@ describe("users page", () => {
 		fireEvent.submit(form as HTMLFormElement);
 		expect(onCreateUser).not.toHaveBeenCalled();
 		expect(screen.getByText("名前は必須です")).toBeInTheDocument();
+	});
+
+	const organizations = [
+		{ organizationId: "organization-1", organizationName: "営業" },
+		{ organizationId: "organization-2", organizationName: "開発" },
+	];
+	const positions = [
+		{ positionId: "position-1", positionName: "部長" },
+		{ positionId: "position-2", positionName: "課長" },
+	];
+	const roles = [
+		{ roleId: "role-1", roleName: "管理者" },
+		{ roleId: "role-2", roleName: "閲覧者" },
+	];
+	const editButtonFor = (displayName: string) =>
+		within(
+			screen.getByText(displayName).closest("tr") as HTMLElement,
+		).getByRole("button", { name: "編集" });
+	const editableUsers = [
+		{
+			userId: "user-1",
+			displayName: "Alice",
+			loginEmail: "alice@example.com",
+			organizationNames: ["営業"],
+			positionNames: ["部長"],
+			roleName: "管理者",
+			todayUsageCount: 0,
+			accountStatus: "active" as const,
+			roleIds: ["role-1"],
+			userOrganizationPositions: [
+				{ organizationId: "organization-1", positionId: "position-1" },
+			],
+			userOrganizations: [{ organizationId: "organization-2" }],
+		},
+		{
+			userId: "user-2",
+			displayName: "Bob",
+			loginEmail: "bob@example.com",
+			organizationNames: ["開発"],
+			positionNames: ["課長"],
+			roleName: "閲覧者",
+			todayUsageCount: 0,
+			accountStatus: "active" as const,
+			roleIds: ["role-2"],
+			userOrganizationPositions: [
+				{ organizationId: "organization-2", positionId: "position-2" },
+			],
+			userOrganizations: [{ organizationId: "organization-1" }],
+		},
+	];
+
+	it("shows only name, email, organization, position, role, and 編集 when user-edit is on", () => {
+		render(
+			<UsersPage
+				users={editableUsers}
+				organizations={organizations}
+				positions={positions}
+				roles={roles}
+				userEditEnabled
+				canEditUsers
+				onUpdateUser={vi.fn<
+					(input: UpdateUserInput) => Promise<string | undefined>
+				>(async () => undefined)}
+			/>,
+		);
+		expect(
+			screen.getAllByRole("columnheader").map((header) => header.textContent),
+		).toEqual(["名前", "メールアドレス", "組織", "役職", "ロール", "操作"]);
+		expect(screen.queryByText("今日の利用")).not.toBeInTheDocument();
+		expect(screen.queryByText("状態")).not.toBeInTheDocument();
+		expect(screen.getAllByRole("button", { name: "編集" })).toHaveLength(2);
+	});
+
+	it("shows no 編集 button when the requester cannot register users", () => {
+		render(
+			<UsersPage
+				users={editableUsers}
+				organizations={organizations}
+				positions={positions}
+				roles={roles}
+				userEditEnabled
+				canEditUsers={false}
+			/>,
+		);
+		expect(
+			screen.queryByRole("button", { name: "編集" }),
+		).not.toBeInTheDocument();
+	});
+
+	it("opens the edit dialog over the page with the user's current values", () => {
+		render(
+			<UsersPage
+				users={editableUsers}
+				organizations={organizations}
+				positions={positions}
+				roles={roles}
+				userEditEnabled
+				canEditUsers
+				onUpdateUser={vi.fn<
+					(input: UpdateUserInput) => Promise<string | undefined>
+				>(async () => undefined)}
+			/>,
+		);
+		fireEvent.click(editButtonFor("Alice"));
+		const dialog = screen.getByRole("dialog", { name: "Alice" });
+		expect(dialog).toHaveTextContent("alice@example.com");
+		expect(within(dialog).getByLabelText("ロール")).toHaveValue("role-1");
+		expect(within(dialog).getByLabelText("組織")).toHaveValue("organization-1");
+		expect(within(dialog).getByLabelText("役職")).toHaveValue("position-1");
+		expect(
+			within(dialog).getByRole("checkbox", { name: "開発" }),
+		).toBeChecked();
+		expect(
+			within(dialog).getByRole("checkbox", { name: "営業" }),
+		).not.toBeChecked();
+	});
+
+	it("saves the edited values and closes the dialog when the save succeeds", async () => {
+		const onUpdateUser = vi.fn<
+			(input: UpdateUserInput) => Promise<string | undefined>
+		>(async () => undefined);
+		render(
+			<UsersPage
+				users={editableUsers}
+				organizations={organizations}
+				positions={positions}
+				roles={roles}
+				userEditEnabled
+				canEditUsers
+				onUpdateUser={onUpdateUser}
+			/>,
+		);
+		fireEvent.click(editButtonFor("Alice"));
+		const dialog = screen.getByRole("dialog", { name: "Alice" });
+		fireEvent.change(within(dialog).getByLabelText("ロール"), {
+			target: { value: "role-2" },
+		});
+		fireEvent.click(within(dialog).getByRole("checkbox", { name: "営業" }));
+		fireEvent.click(within(dialog).getByRole("button", { name: "保存" }));
+		await waitFor(() =>
+			expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+		);
+		expect(onUpdateUser).toHaveBeenCalledWith({
+			userId: "user-1",
+			roleIds: ["role-2"],
+			userOrganizationPositions: [
+				{ organizationId: "organization-1", positionId: "position-1" },
+			],
+			userOrganizations: [
+				{ organizationId: "organization-2" },
+				{ organizationId: "organization-1" },
+			],
+		});
+	});
+
+	it("changes the affiliation separately from the viewable organizations", async () => {
+		const onUpdateUser = vi.fn<
+			(input: UpdateUserInput) => Promise<string | undefined>
+		>(async () => undefined);
+		render(
+			<UsersPage
+				users={editableUsers}
+				organizations={organizations}
+				positions={positions}
+				roles={roles}
+				userEditEnabled
+				canEditUsers
+				onUpdateUser={onUpdateUser}
+			/>,
+		);
+		fireEvent.click(editButtonFor("Alice"));
+		const dialog = screen.getByRole("dialog", { name: "Alice" });
+		fireEvent.change(within(dialog).getByLabelText("組織"), {
+			target: { value: "organization-2" },
+		});
+		fireEvent.click(within(dialog).getByRole("button", { name: "保存" }));
+		await waitFor(() => expect(onUpdateUser).toHaveBeenCalledTimes(1));
+		expect(onUpdateUser.mock.calls[0][0]).toEqual(
+			expect.objectContaining({
+				userOrganizationPositions: [
+					{ organizationId: "organization-2", positionId: "position-1" },
+				],
+				userOrganizations: [{ organizationId: "organization-2" }],
+			}),
+		);
+	});
+
+	it.each([
+		{
+			action: "キャンセル",
+			trigger: (dialog: HTMLElement) =>
+				within(dialog).getByRole("button", { name: "キャンセル" }),
+		},
+		{
+			action: "閉じるボタン",
+			trigger: (dialog: HTMLElement) =>
+				within(dialog).getByRole("button", { name: "閉じる" }),
+		},
+		{ action: "Escape", trigger: (dialog: HTMLElement) => dialog },
+	])("changes nothing when $action is used", async ({ action, trigger }) => {
+		const onUpdateUser = vi.fn<
+			(input: UpdateUserInput) => Promise<string | undefined>
+		>(async () => undefined);
+		render(
+			<UsersPage
+				users={editableUsers}
+				organizations={organizations}
+				positions={positions}
+				roles={roles}
+				userEditEnabled
+				canEditUsers
+				onUpdateUser={onUpdateUser}
+			/>,
+		);
+		fireEvent.click(editButtonFor("Alice"));
+		const dialog = screen.getByRole("dialog", { name: "Alice" });
+		fireEvent.change(within(dialog).getByLabelText("ロール"), {
+			target: { value: "role-2" },
+		});
+		const target = trigger(dialog);
+		if (action === "Escape") fireEvent.keyDown(target, { key: "Escape" });
+		else fireEvent.click(target);
+		await waitFor(() =>
+			expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+		);
+		expect(onUpdateUser).not.toHaveBeenCalled();
+		fireEvent.click(editButtonFor("Alice"));
+		expect(screen.getByRole("dialog", { name: "Alice" })).toBeInTheDocument();
+		expect(screen.getByLabelText("ロール")).toHaveValue("role-1");
+	});
+
+	it("keeps the dialog open with the entered values and the reason when the save fails", async () => {
+		const onUpdateUser = vi.fn<
+			(input: UpdateUserInput) => Promise<string | undefined>
+		>(async () => "invalidRequest");
+		render(
+			<UsersPage
+				users={editableUsers}
+				organizations={organizations}
+				positions={positions}
+				roles={roles}
+				userEditEnabled
+				canEditUsers
+				onUpdateUser={onUpdateUser}
+			/>,
+		);
+		fireEvent.click(editButtonFor("Alice"));
+		const dialog = screen.getByRole("dialog", { name: "Alice" });
+		fireEvent.change(within(dialog).getByLabelText("ロール"), {
+			target: { value: "role-2" },
+		});
+		fireEvent.click(within(dialog).getByRole("button", { name: "保存" }));
+		await waitFor(() =>
+			expect(within(dialog).getByRole("alert")).toHaveTextContent(
+				"invalidRequest",
+			),
+		);
+		expect(screen.getByRole("dialog", { name: "Alice" })).toBeInTheDocument();
+		expect(within(dialog).getByLabelText("ロール")).toHaveValue("role-2");
+	});
+
+	it.each([
+		{
+			name: "a tenant administrator with user-edit on",
+			userEditEnabled: true,
+			roleKind: "tenantAdministrator" as const,
+			permissionCodes: [],
+			expectedEditButtons: 2,
+		},
+		{
+			name: "a tenantDefined user with registerUser and user-edit on",
+			userEditEnabled: true,
+			roleKind: "tenantDefined" as const,
+			permissionCodes: ["registerUser"],
+			expectedEditButtons: 2,
+		},
+		{
+			name: "a tenantDefined user without registerUser",
+			userEditEnabled: true,
+			roleKind: "tenantDefined" as const,
+			permissionCodes: [],
+			expectedEditButtons: 0,
+		},
+		{
+			name: "a tenant administrator with user-edit off",
+			userEditEnabled: false,
+			roleKind: "tenantAdministrator" as const,
+			permissionCodes: [],
+			expectedEditButtons: 0,
+		},
+	])(
+		"shows 編集 for $name only when the flag and permission allow it",
+		async ({
+			userEditEnabled,
+			roleKind,
+			permissionCodes,
+			expectedEditButtons,
+		}) => {
+			const fetchMock = vi
+				.spyOn(globalThis, "fetch")
+				.mockImplementation(async (input) => {
+					const bodies: Record<string, unknown> = {
+						"/api/users": {
+							users: editableUsers,
+						},
+						"/api/organizations": { organizations },
+						"/api/positions": {
+							positions: positions.map((position) => ({
+								...position,
+								positionRank: 1,
+							})),
+						},
+						"/api/roles": { roles },
+					};
+					return new Response(JSON.stringify(bodies[String(input)]), {
+						status: 200,
+					});
+				});
+			try {
+				render(
+					<UsersPageContainer
+						currentUser={{
+							displayName: "管理者",
+							tenantName: "テナント",
+							organizationNames: [],
+							positionNames: [],
+							roleKind,
+							permissionCodes,
+						}}
+						userEditEnabled={userEditEnabled}
+					/>,
+				);
+				await waitFor(() =>
+					expect(screen.getByText("Alice")).toBeInTheDocument(),
+				);
+				expect(screen.queryAllByRole("button", { name: "編集" })).toHaveLength(
+					expectedEditButtons,
+				);
+			} finally {
+				fetchMock.mockRestore();
+			}
+		},
+	);
+
+	it("keeps the dialog open with the failure and does not reload the user list", async () => {
+		const fetchMock = vi
+			.spyOn(globalThis, "fetch")
+			.mockImplementation(async (input) => {
+				const path = String(input);
+				if (path === "/api/users/user-1")
+					return new Response(JSON.stringify({ message: "invalidRequest" }), {
+						status: 400,
+					});
+				const bodies: Record<string, unknown> = {
+					"/api/users": {
+						users: editableUsers,
+					},
+					"/api/organizations": { organizations },
+					"/api/positions": {
+						positions: positions.map((position) => ({
+							...position,
+							positionRank: 1,
+						})),
+					},
+					"/api/roles": { roles },
+				};
+				return new Response(JSON.stringify(bodies[path]), { status: 200 });
+			});
+		try {
+			render(
+				<UsersPageContainer
+					currentUser={{
+						displayName: "管理者",
+						tenantName: "テナント",
+						organizationNames: [],
+						positionNames: [],
+						roleKind: "tenantAdministrator",
+						permissionCodes: [],
+					}}
+					userEditEnabled
+				/>,
+			);
+			await waitFor(() =>
+				expect(screen.getByText("Alice")).toBeInTheDocument(),
+			);
+			fireEvent.click(editButtonFor("Alice"));
+			const dialog = screen.getByRole("dialog", { name: "Alice" });
+			fireEvent.click(within(dialog).getByRole("button", { name: "保存" }));
+			await waitFor(() =>
+				expect(within(dialog).getByRole("alert")).toHaveTextContent(
+					"invalidRequest",
+				),
+			);
+			expect(
+				fetchMock.mock.calls.filter(
+					([input]) => String(input) === "/api/users",
+				),
+			).toHaveLength(1);
+		} finally {
+			fetchMock.mockRestore();
+		}
 	});
 });

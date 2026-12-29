@@ -1,3 +1,4 @@
+import { USER_EDIT_FEATURE_FLAG } from "../../featureFlags";
 import { canViewRecording } from "../permission/canViewRecording";
 import type { RecordingId } from "../shared/ids";
 import type { User } from "../user/User";
@@ -24,7 +25,11 @@ export const recordingWorkOccurrenceList = async (
 	},
 	viewer: User,
 	recordingId: RecordingId,
+	featureFlags: ReadonlySet<string> = new Set(),
 ): Promise<RecordingWorkOccurrenceListOutcome> => {
+	const visibilityViewer = featureFlags.has(USER_EDIT_FEATURE_FLAG)
+		? viewer
+		: { ...viewer, userOrganizations: [] };
 	const recording =
 		await deps.recordingRepository.findRecordingById(recordingId);
 	if (recording === null) return { status: "error", reason: "notFound" };
@@ -34,13 +39,13 @@ export const recordingWorkOccurrenceList = async (
 	if (recorder === null || recorder.userId !== recording.recorderUserId)
 		return { status: "error", reason: "notFound" };
 	const [positions, tenantRoles, superUserRoles] = await Promise.all([
-		deps.userDirectory.listPositionsByTenantId(viewer.tenantId),
-		deps.userDirectory.listRolesByTenantId(viewer.tenantId),
+		deps.userDirectory.listPositionsByTenantId(visibilityViewer.tenantId),
+		deps.userDirectory.listRolesByTenantId(visibilityViewer.tenantId),
 		deps.userDirectory.listSuperUserRoles(),
 	]);
 	if (
 		!canViewRecording({
-			viewer,
+			viewer: visibilityViewer,
 			recorder,
 			positions,
 			roles: [...tenantRoles, ...superUserRoles],
