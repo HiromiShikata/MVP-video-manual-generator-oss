@@ -27,7 +27,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  check-cloudflare-credentials:
+    name: Check Cloudflare credentials
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.cloudflare.outputs.mode }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - id: cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: bash scripts/cloudflare/credentials-mode.sh "$GITHUB_OUTPUT"
+
   deploy:
+    needs: check-cloudflare-credentials
+    if: ${{ needs.check-cloudflare-credentials.outputs.mode == 'deploy' }}
     runs-on: ubuntu-latest
     timeout-minutes: 7
     steps:
@@ -44,45 +60,32 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build
-      - name: Decide Cloudflare deployment mode
-        id: cloudflare
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: bash scripts/cloudflare/credentials-mode.sh "$GITHUB_OUTPUT"
       - name: Record recording baseline
-        if: steps.cloudflare.outputs.mode == 'deploy'
         env:
           DEPLOY_CHECK_LOGIN_EMAIL: ${{ secrets.DEPLOY_CHECK_LOGIN_EMAIL }}
           DEPLOY_CHECK_LOGIN_PASSWORD: ${{ secrets.DEPLOY_CHECK_LOGIN_PASSWORD }}
         run: node scripts/post-deploy-check.mjs snapshot "https://mvp-vmg-staging-pr${{ github.event.pull_request.number }}.web-proxy-script.workers.dev" .wrangler-generated/recording-baseline.json
-      - if: steps.cloudflare.outputs.mode == 'deploy'
-        env:
+      - env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm run deploy:ensure-resources staging
-      - if: steps.cloudflare.outputs.mode == 'deploy'
-        env:
+      - env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm exec tsx scripts/cloudflare/preview-environment.ts prepare "${{ github.event.pull_request.number }}"
-      - if: steps.cloudflare.outputs.mode == 'deploy'
-        env:
+      - env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm exec wrangler d1 migrations apply DB --remote --config .wrangler-generated/wrangler.preview.toml
-      - if: steps.cloudflare.outputs.mode == 'deploy'
-        env:
+      - env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm exec tsx scripts/cloudflare/preview-environment.ts seed "${{ github.event.pull_request.number }}" .wrangler-generated/wrangler.staging.toml
-      - if: steps.cloudflare.outputs.mode == 'deploy'
-        env:
+      - env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm exec wrangler deploy --config .wrangler-generated/wrangler.preview.toml
       - name: Set OpenAI Worker secret
-        if: steps.cloudflare.outputs.mode == 'deploy'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -94,15 +97,12 @@ jobs:
           fi
           printf '%s' "$OPENAI_API_KEY" | pnpm exec wrangler secret put OPENAI_API_KEY --config .wrangler-generated/wrangler.preview.toml
       - name: Check deployed bundle
-        if: steps.cloudflare.outputs.mode == 'deploy'
         run: node scripts/post-deploy-check.mjs bundle "https://mvp-vmg-staging-pr${{ github.event.pull_request.number }}.web-proxy-script.workers.dev" dist/index.html
       - name: Check deployed APIs and recordings
-        if: steps.cloudflare.outputs.mode == 'deploy'
         env:
           DEPLOY_CHECK_LOGIN_EMAIL: ${{ secrets.DEPLOY_CHECK_LOGIN_EMAIL }}
           DEPLOY_CHECK_LOGIN_PASSWORD: ${{ secrets.DEPLOY_CHECK_LOGIN_PASSWORD }}
         run: node scripts/post-deploy-check.mjs check "https://mvp-vmg-staging-pr${{ github.event.pull_request.number }}.web-proxy-script.workers.dev" .wrangler-generated/recording-baseline.json
       - name: Write staging URL
-        if: steps.cloudflare.outputs.mode == 'deploy'
         run: |
           echo "Staging URL: https://mvp-vmg-staging-pr${{ github.event.pull_request.number }}.web-proxy-script.workers.dev" >> "$GITHUB_STEP_SUMMARY"
