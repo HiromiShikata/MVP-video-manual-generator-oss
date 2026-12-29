@@ -126,109 +126,78 @@ function evaluateExpression(
 		: Boolean(state.success ?? true) && Boolean(result);
 }
 
-const workflowPath = path.resolve(
+const workflowsDirectory = path.resolve(
 	path.dirname(fileURLToPath(import.meta.url)),
-	"../.github/workflows/ci.yml",
+	"../.github/workflows",
 );
-const workflow = YAML.parse(readFileSync(workflowPath, "utf8")) as {
-	jobs: { ci: { steps: Array<Record<string, unknown>> } };
-};
 
-function stepCondition(stepId: string): string {
-	const steps = workflow.jobs.ci.steps.flatMap((candidate) =>
-		Array.isArray(candidate.parallel) ? candidate.parallel : [candidate],
-	);
-	const step = steps.find((candidate) => candidate.id === stepId);
-	if (typeof step?.if !== "string") throw new Error(`Missing condition for ${stepId}`);
-	return step.if;
+function jobCondition(workflowName: string, jobId: string): string {
+	const workflow = YAML.parse(
+		readFileSync(path.join(workflowsDirectory, workflowName), "utf8"),
+	) as { jobs: Record<string, Record<string, unknown>> };
+	const condition = workflow.jobs[jobId]?.if;
+	if (typeof condition !== "string") {
+		throw new Error(`Missing job-level if for ${workflowName}:${jobId}`);
+	}
+	return condition;
 }
 
-function evaluateStep(stepId: string, state: State): boolean {
-	return Boolean(evaluateExpression(stepCondition(stepId), state));
+function evaluateJobCondition(
+	workflowName: string,
+	jobId: string,
+	state: State,
+): boolean {
+	return Boolean(evaluateExpression(jobCondition(workflowName, jobId), state));
 }
 
-const pullRequest = {
-	github: {
-		event_name: "pull_request",
-		base_ref: "main",
-		ref: "refs/pull/42/merge",
-		workflow: "CI",
-		pull_request: { number: 42 },
-		event: { pull_request: { number: 42 } },
-	},
-};
-
-function stateWith(overrides: State = {}): State {
-	const {
-		preview,
-		install,
-		"storybook-build": storybookBuild,
-		steps: stepOverrides,
-		...stateOverrides
-	} = overrides;
-	return {
-		...pullRequest,
-		steps: {
-			scope: { outputs: { code: "false" } },
-			preview: { outputs: { staging: "true", storybook: "true" } },
-			install: { outcome: "success" },
-			"storybook-build": { outcome: "success" },
-			...(stepOverrides as Record<string, unknown>),
-			...(preview ? { preview } : {}),
-			...(install ? { install } : {}),
-			...(storybookBuild ? { "storybook-build": storybookBuild } : {}),
+const credentialNeeds = (mode?: string): State => ({
+	needs: {
+		"check-cloudflare-credentials": {
+			outputs: mode === undefined ? {} : { mode },
 		},
-		success: true,
-		cancelled: false,
-		...stateOverrides,
-	};
-}
+	},
+});
+
+const publishNeeds = (mode: string | undefined, storybookPublish: string, result = "success"): State => ({
+	needs: {
+		"check-cloudflare-credentials": {
+			outputs: mode === undefined ? {} : { mode },
+		},
+		ci: { result, outputs: { "storybook-publish": storybookPublish } },
+	},
+});
 
 describe("ci workflow conditions", () => {
-	it("lets a failed check leave the Storybook preview eligible", () => {
-		const state = stateWith({ success: false });
-		expect(evaluateStep("storybook-preview", state)).toBe(true);
+	it.each([
+		[true, "deploy"],
+		[false, "skip"],
+		[false, ""],
+		[false, undefined],
+	])("deploy-staging deploy is %s when credentials mode is %s", (expected, mode) => {
+		expect(evaluateJobCondition("deploy-staging.yml", "deploy", credentialNeeds(mode))).toBe(expected);
 	});
 
-	it("stops the Storybook preview after cancellation", () => {
-		const state = stateWith({ cancelled: true });
-		expect(evaluateStep("storybook-preview", state)).toBe(false);
+	it.each([
+		[true, "deploy"],
+		[false, "skip"],
+		[false, ""],
+		[false, undefined],
+	])("cleanup-staging cleanup is %s when credentials mode is %s", (expected, mode) => {
+		expect(evaluateJobCondition("cleanup-staging.yml", "cleanup", credentialNeeds(mode))).toBe(expected);
 	});
 
-	it("skips install and Storybook build for docs-only changes", () => {
-		const state = stateWith({ preview: { outputs: {} } });
-		expect(evaluateStep("install", state)).toBe(false);
-		expect(evaluateStep("storybook-build", state)).toBe(false);
+	it.each([
+		[true, "deploy", "true", "success"],
+		[false, "skip", "true", "success"],
+		[false, "", "true", "success"],
+		[false, undefined, "true", "success"],
+		[true, "deploy", "true", "failure"],
+		[false, "deploy", "true", "success", true],
+		[false, "deploy", "", "success"],
+	])("publish-storybook follows credential, CI, and cancellation state", (expected, mode, storybookPublish, result, cancelled = false) => {
+		expect(evaluateJobCondition("ci.yml", "publish-storybook", {
+			...publishNeeds(mode, storybookPublish, result),
+			cancelled,
+		})).toBe(expected);
 	});
-
-	it("does not deploy for a non-main base pull request or a push to main", () => {
-		expect(evaluateStep("preview", stateWith())).toBe(true);
-		const nonMainBase = stateWith({
-			github: { ...pullRequest.github, base_ref: "develop" },
-			preview: { outputs: {} },
-		});
-		expect(
-			evaluateStep("preview", nonMainBase),
-		).toBe(false);
-		expect(evaluateStep("storybook-preview", nonMainBase)).toBe(false);
-		const pushToMain = stateWith({
-			github: { ...pullRequest.github, event_name: "push", ref: "refs/heads/main" },
-			preview: { outputs: {} },
-		});
-		expect(
-			evaluateStep("preview", pushToMain),
-		).toBe(false);
-		expect(evaluateStep("storybook-preview", pushToMain)).toBe(false);
-	});
-
-	it("stops the Storybook preview after its prerequisite fails", () => {
-		expect(evaluateStep("storybook-preview", stateWith({ "storybook-build": { outcome: "failure" } }))).toBe(false);
-	});
-
-	it("keeps install and Storybook build running after an earlier check fails", () => {
-		const state = stateWith({ success: false });
-		expect(evaluateStep("install", state)).toBe(true);
-		expect(evaluateStep("storybook-build", state)).toBe(true);
-	});
-
 });

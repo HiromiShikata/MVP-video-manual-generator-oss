@@ -13,7 +13,23 @@ permissions:
   contents: read
 
 jobs:
+  check-cloudflare-credentials:
+    name: Check Cloudflare credentials
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.cloudflare.outputs.mode }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - id: cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: bash scripts/cloudflare/credentials-mode.sh "$GITHUB_OUTPUT"
+
   cleanup:
+    needs: check-cloudflare-credentials
+    if: ${{ needs.check-cloudflare-credentials.outputs.mode == 'deploy' }}
     runs-on: ubuntu-latest
     timeout-minutes: 7
     steps:
