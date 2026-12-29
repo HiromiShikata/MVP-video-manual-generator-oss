@@ -323,9 +323,27 @@ export const handleRequest = async (
 		const roleSetChanges =
 			[...roleIds].sort().join("\n") !==
 			[...user.roleIds].map(String).sort().join("\n");
+		const requestedViewableIds = viewableOrganizations.map(
+			(organization) => (organization as Record<string, string>).organizationId,
+		);
+		const currentViewableOrganizationIds = user.userOrganizations.map(
+			(organization) => organization.organizationId,
+		);
+		const viewableSetChanges =
+			[...requestedViewableIds].sort().join("\n") !==
+			[...currentViewableOrganizationIds].sort().join("\n");
+		const callerCanViewAcrossOrganizations = currentRoles.some(
+			(role) =>
+				role.tenantId === currentUser.tenantId &&
+				role.permissionCodes.includes("viewAcrossOrganizations"),
+		);
 		if (
 			requestedRoles.length !== roleIds.length ||
 			requestedRoles.some((role) => role.roleKind === "superUser") ||
+			(!callerIsTenantAdministrator &&
+				viewableSetChanges &&
+				(user.userId === currentUser.userId ||
+					!callerCanViewAcrossOrganizations)) ||
 			(!callerIsTenantAdministrator &&
 				(targetHoldsTenantAdministrator ||
 					roleSetChanges ||

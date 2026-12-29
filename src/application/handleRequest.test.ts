@@ -672,6 +672,32 @@ describe("authorization and management", () => {
 		expect(dependencies.updatedUsers).toHaveLength(0);
 	});
 
+	it("refuses a registerUser caller that changes its own viewable organizations", async () => {
+		const registrarRole: Role = {
+			roleId: "registrar",
+			roleKind: "tenantDefined",
+			tenantId: tenantOne,
+			roleName: "Registrar",
+			permissionCodes: ["registerUser"],
+		};
+		const dependencies = authenticated(registrarRole);
+		dependencies.roles = [registrarRole];
+		dependencies.organizations = [
+			{
+				organizationId: "organization-1",
+				tenantId: tenantOne,
+				organizationName: "One",
+			},
+		];
+		const response = await patchUser(dependencies, `/api/users/${userId}`, {
+			roleIds: ["registrar"],
+			userOrganizationPositions: [],
+			userOrganizations: [{ organizationId: "organization-1" }],
+		});
+		expect(response.status).toBe(403);
+		expect(dependencies.updatedUsers).toHaveLength(0);
+	});
+
 	it.each([
 		{
 			name: "an unknown user",
