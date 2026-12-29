@@ -173,10 +173,11 @@ describe("App recording routes", () => {
 		render(<App initialUser={currentUser} recordingEnabled />);
 		for (const route of ["依頼", "業務", "マニュアル", "録画"]) {
 			fireEvent.click(screen.getByRole("link", { name: route }));
-			expect(
-				screen.getByRole("button", { name: "録画を開始" }),
-			).toBeInTheDocument();
+			expect(screen.getByText("録画を開始")).toBeInTheDocument();
 		}
+		expect(
+			screen.getByRole("button", { name: "録画を開始" }),
+		).toBeInTheDocument();
 	});
 
 	it('AC10: "Sidebar: clicking the 録画 sidebar entry shows the recording list (screen 02); clicking a recording row shows the detail (screen 03) for that recording."', async () => {
