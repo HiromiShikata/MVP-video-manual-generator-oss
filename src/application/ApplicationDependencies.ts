@@ -4,6 +4,8 @@ import type { RoleRepository } from "../domain/role/RoleRepository";
 import type { SessionRepository } from "../domain/session/SessionRepository";
 import type { UtcIso8601 } from "../domain/shared/UtcIso8601";
 import type { TenantRepository } from "../domain/tenant/TenantRepository";
+import type { TotpRepository } from "../domain/totp/TotpRepository";
+import type { TotpSecretCipher } from "../domain/totp/TotpSecretCipher";
 import type { UsageCountRepository } from "../domain/usage/UsageCountRepository";
 import type { UserRepository } from "../domain/user/UserRepository";
 export type ApplicationDependencies = {
@@ -15,4 +17,8 @@ export type ApplicationDependencies = {
 	roleRepository: RoleRepository;
 	tenantRepository: TenantRepository;
 	now: () => UtcIso8601;
+	database?: import("../adapter/d1/D1Database").D1Database;
+	totpEncryptionKey?: string;
+	totpEnabled?: boolean;
+	totp?: { repository: TotpRepository; cipher: TotpSecretCipher };
 };

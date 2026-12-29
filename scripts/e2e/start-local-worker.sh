@@ -32,6 +32,7 @@ node scripts/e2e/openai-stub.mjs &
 stub_pid=$!
 dev_args=(--env staging --ip 127.0.0.1 --port 8787 --persist-to "$state_dir" --live-reload=false --show-interactive-dev-session=false)
 dev_args+=(--var "FEATURE_FLAGS:${E2E_FEATURE_FLAGS:-}")
+dev_args+=(--var "TOTP_ENCRYPTION_KEY:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
 dev_args+=(--var "OPENAI_BASE_URL:http://127.0.0.1:8797")
 pnpm exec wrangler dev "${dev_args[@]}" &
 worker_pid=$!

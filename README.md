@@ -9,7 +9,7 @@ A Cloudflare Workers application that turns a PC screen recording or a hands-on 
 - Edit the start and end of a video for each step and render the edited video.
 - Share work through a guided session and a work list.
 
-Feature flags are listed in `FEATURE_FLAGS` in `wrangler.toml`. The `manual`, `recording`, `work-list`, and `work-sharing` flags are enabled in every environment.
+Feature flags are listed in `FEATURE_FLAGS` in `wrangler.toml`. The `manual`, `recording`, `work-list`, and `work-sharing` flags are enabled in every environment. The `two-factor-authentication` flag is enabled in staging and left off in production. TOTP secrets are encrypted with the Worker secret `TOTP_ENCRYPTION_KEY`, a base64-encoded random 32-byte key; the deploy workflows create it when it is absent.
 
 ## Requirements
 
@@ -49,6 +49,7 @@ Set these values for deployment. They are read by the GitHub Actions workflows i
 | `CLOUDFLARE_API_TOKEN` | secret | Cloudflare API token used by `wrangler` |
 | `CLOUDFLARE_ACCOUNT_ID` | secret | Cloudflare account ID, passed as an environment variable |
 | `OPENAI_API_KEY` | secret | Stored as a Worker secret for the AI features |
+| `TOTP_ENCRYPTION_KEY` | Worker secret | Created by the deploy workflow when absent; encrypts TOTP secrets |
 | `DEPLOY_CHECK_LOGIN_EMAIL` / `DEPLOY_CHECK_LOGIN_PASSWORD` | secret | Account used by the post-deploy login check |
 | `PRODUCTION_DEPLOY_ENABLED` | variable | Production deployment runs only when this variable is `true` |
 

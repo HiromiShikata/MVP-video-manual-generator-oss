@@ -4,9 +4,11 @@ type LoginFormInput = { loginEmail: string; password: string };
 
 export function LoginForm({
 	invalid,
+	errorMessage,
 	onSubmit,
 }: {
 	invalid: boolean;
+	errorMessage?: string | null;
 	onSubmit: (input: LoginFormInput) => void;
 }) {
 	const [loginEmail, setLoginEmail] = useState("");
@@ -46,9 +48,9 @@ export function LoginForm({
 					className="mb-5 h-10 w-full rounded-md border border-neutral-300 px-3"
 					required
 				/>
-				{invalid ? (
+				{errorMessage || invalid ? (
 					<p role="alert" className="mb-4 text-sm text-neutral-700">
-						メールアドレスかパスワードが正しくありません
+						{errorMessage ?? "メールアドレスかパスワードが正しくありません"}
 					</p>
 				) : null}
 				<button

@@ -1,9 +1,11 @@
+import { AesGcmTotpSecretCipher } from "../adapter/crypto/AesGcmTotpSecretCipher";
 import { D1OrganizationRepository } from "../adapter/d1/D1OrganizationRepository";
 import { D1PositionRepository } from "../adapter/d1/D1PositionRepository";
 import { D1RoleRepository } from "../adapter/d1/D1RoleRepository";
 import { D1SessionRepository } from "../adapter/d1/D1SessionRepository";
 import { D1SharingMessageRepository } from "../adapter/d1/D1SharingMessageRepository";
 import { D1TenantRepository } from "../adapter/d1/D1TenantRepository";
+import { D1TotpRepository } from "../adapter/d1/D1TotpRepository";
 import { D1UsageCountRepository } from "../adapter/d1/D1UsageCountRepository";
 import { D1UserDirectory } from "../adapter/d1/D1UserDirectory";
 import { D1UserRepository } from "../adapter/d1/D1UserRepository";
@@ -14,19 +16,21 @@ import { D1WorkSharingRequestRepository } from "../adapter/d1/D1WorkSharingReque
 import { D1WorkSharingSessionRepository } from "../adapter/d1/D1WorkSharingSessionRepository";
 import { handleManualRequest } from "../adapter/endpoint/manual/manualEndpoint";
 import { handleRecordingRequest } from "../adapter/endpoint/recording/recordingEndpoint";
+import { handleTotpRequest } from "../adapter/endpoint/totp/totpEndpoint";
 import { handleWorkListRequest } from "../adapter/endpoint/workList/workListEndpoint";
 import { OpenAiGptLiveGateway } from "../adapter/openai/OpenAiGptLiveGateway";
 import { OpenAiSharingTextReplyWriter } from "../adapter/openai/OpenAiSharingTextReplyWriter";
 import { createD1RecordingRepository } from "../adapter/repository/D1RecordingRepository";
 import { createR2RecordingCaptureStorage } from "../adapter/storage/R2RecordingCaptureStorage";
 import { createR2RecordingSegmentStorage } from "../adapter/storage/R2RecordingSegmentStorage";
-import { handleRequest } from "../application/handleRequest";
+import { handleRequest, issueSession } from "../application/handleRequest";
 import type { UtcIso8601 } from "../domain/shared/UtcIso8601";
 import type { RecordingId } from "../domain/shared/ids";
 import { consumeDailyOperation } from "../domain/usage/consumeDailyOperation";
 import {
 	MANUAL_FEATURE_FLAG,
 	RECORDING_FEATURE_FLAG,
+	TWO_FACTOR_AUTHENTICATION_FEATURE_FLAG,
 	WORK_LIST_FEATURE_FLAG,
 	WORK_SHARING_FEATURE_FLAG,
 } from "../featureFlags";
@@ -188,7 +192,7 @@ const worker = {
 
 		if (environment.DB === undefined)
 			return new Response(null, { status: 404 });
-		return handleRequest(request, {
+		const applicationDependencies = {
 			userRepository: new D1UserRepository(environment.DB),
 			sessionRepository: new D1SessionRepository(environment.DB),
 			usageCountRepository: new D1UsageCountRepository(environment.DB),
@@ -197,7 +201,42 @@ const worker = {
 			roleRepository: new D1RoleRepository(environment.DB),
 			tenantRepository: new D1TenantRepository(environment.DB),
 			now: () => new Date().toISOString() as UtcIso8601,
+			database: environment.DB,
+			totpEncryptionKey: environment.TOTP_ENCRYPTION_KEY,
+			totpEnabled: isFeatureFlagEnabled(
+				featureFlags,
+				TWO_FACTOR_AUTHENTICATION_FEATURE_FLAG,
+			),
+			totp:
+				environment.TOTP_ENCRYPTION_KEY === undefined
+					? undefined
+					: {
+							repository: new D1TotpRepository(environment.DB),
+							cipher: new AesGcmTotpSecretCipher(
+								environment.TOTP_ENCRYPTION_KEY,
+							),
+						},
+		};
+		const totpResponse = await handleTotpRequest(request, {
+			enabled: applicationDependencies.totpEnabled,
+			database: environment.DB,
+			encryptionKey: environment.TOTP_ENCRYPTION_KEY,
+			viewerResolver:
+				environment.viewerResolver ?? createD1ViewerResolver(environment.DB),
+			userRepository: applicationDependencies.userRepository,
+			roleRepository: applicationDependencies.roleRepository,
+			now: applicationDependencies.now,
+			issueSession: (user) => issueSession(user, applicationDependencies),
 		});
+		if (totpResponse !== null) return totpResponse;
+		if (
+			request.method === "POST" &&
+			requestUrl.pathname === "/api/sessions" &&
+			applicationDependencies.totpEnabled &&
+			environment.TOTP_ENCRYPTION_KEY === undefined
+		)
+			return new Response(null, { status: 500 });
+		return handleRequest(request, applicationDependencies);
 	},
 	async scheduled(
 		controller: { scheduledTime: number },

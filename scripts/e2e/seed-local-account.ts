@@ -1,6 +1,9 @@
 import { buildInitialAccountStatements } from "../../src/application/initialAccount";
 import { hashPassword } from "../../src/domain/account/hashPassword";
-import { createTenantAdministratorRole } from "../../src/domain/role/Role";
+import {
+	createTenantAdministratorRole,
+	createTenantDefinedRole,
+} from "../../src/domain/role/Role";
 import type { UtcIso8601 } from "../../src/domain/shared/UtcIso8601";
 import type {
 	OrganizationId,
@@ -16,6 +19,13 @@ import {
 	e2eOrganizationName,
 	e2ePositionName,
 	e2eTenantName,
+	e2eTotpMemberDisplayName,
+	e2eTotpMemberLoginEmail,
+	e2eTotpMemberLoginPassword,
+	e2eTotpOwnerDisplayName,
+	e2eTotpOwnerLoginEmail,
+	e2eTotpOwnerLoginPassword,
+	e2eTotpTenantName,
 	e2eVoiceSharingRequestId,
 	e2eWorkId,
 	e2eWorkName,
@@ -50,6 +60,59 @@ const sqlLiteral = (value: unknown): string => {
 };
 
 for (const statement of statements) {
+	let valueIndex = 0;
+	const query = statement.query.replaceAll("?", () =>
+		sqlLiteral(statement.values[valueIndex++]),
+	);
+	process.stdout.write(`${query};\n`);
+}
+
+const totpTenantId = "tenant-e2e-totp" as TenantId;
+const totpOwnerRole = createTenantAdministratorRole(totpTenantId);
+const totpMemberRoleResult = createTenantDefinedRole({
+	tenantId: totpTenantId,
+	roleName: "一般利用者",
+	permissionCodes: [],
+});
+if (totpMemberRoleResult.status === "error") throw new Error("member role");
+const totpMemberRole = totpMemberRoleResult.role;
+const totpOwnerStatements = buildInitialAccountStatements({
+	tenantId: totpTenantId,
+	tenantName: e2eTotpTenantName,
+	organizationId: "organization-e2e-totp" as OrganizationId,
+	organizationName: "E2E 二要素認証組織",
+	positionId: "position-e2e-totp" as PositionId,
+	positionRank: 1,
+	positionName: "E2E 二要素認証役職",
+	roleId: "role-e2e-totp-owner" as RoleId,
+	roleKind: totpOwnerRole.roleKind,
+	roleName: totpOwnerRole.roleName,
+	permissionCodes: [...totpOwnerRole.permissionCodes],
+	userId: "user-e2e-totp-owner" as UserId,
+	displayName: e2eTotpOwnerDisplayName,
+	loginEmail: e2eTotpOwnerLoginEmail,
+	passwordHash: await hashPassword(e2eTotpOwnerLoginPassword),
+	createdAt: new Date().toISOString() as UtcIso8601,
+});
+const totpMemberStatements = buildInitialAccountStatements({
+	tenantId: totpTenantId,
+	tenantName: e2eTotpTenantName,
+	organizationId: "organization-e2e-totp" as OrganizationId,
+	organizationName: "E2E 二要素認証組織",
+	positionId: "position-e2e-totp" as PositionId,
+	positionRank: 1,
+	positionName: "E2E 二要素認証役職",
+	roleId: "role-e2e-totp-member" as RoleId,
+	roleKind: totpMemberRole.roleKind,
+	roleName: totpMemberRole.roleName,
+	permissionCodes: [],
+	userId: "user-e2e-totp-member" as UserId,
+	displayName: e2eTotpMemberDisplayName,
+	loginEmail: e2eTotpMemberLoginEmail,
+	passwordHash: await hashPassword(e2eTotpMemberLoginPassword),
+	createdAt: new Date().toISOString() as UtcIso8601,
+});
+for (const statement of [...totpOwnerStatements, ...totpMemberStatements]) {
 	let valueIndex = 0;
 	const query = statement.query.replaceAll("?", () =>
 		sqlLiteral(statement.values[valueIndex++]),

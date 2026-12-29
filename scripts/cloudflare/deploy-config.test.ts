@@ -81,17 +81,18 @@ describe("parseEnvironmentName", () => {
 });
 
 describe("FEATURE_FLAGS deployment declarations", () => {
-	it("enables every feature in staging and in production", () => {
-		const expectedFeatureFlags = "manual,recording,work-list,work-sharing";
+	it("enables every previous feature in both environments and TOTP only in staging", () => {
+		const previousFeatureFlags = "manual,recording,work-list,work-sharing";
+		const stagingFeatureFlags = `${previousFeatureFlags},two-factor-authentication`;
 
 		expect(declaredWranglerConfig.vars?.FEATURE_FLAGS).toBe(
-			expectedFeatureFlags,
+			stagingFeatureFlags,
 		);
 		expect(declaredWranglerConfig.env.staging.vars?.FEATURE_FLAGS).toBe(
-			expectedFeatureFlags,
+			stagingFeatureFlags,
 		);
 		expect(declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS).toBe(
-			expectedFeatureFlags,
+			previousFeatureFlags,
 		);
 	});
 });

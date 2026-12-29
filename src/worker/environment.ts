@@ -10,6 +10,7 @@ export type WorkerEnvironment = {
 	OPENAI_API_KEY?: string;
 	OPENAI_BASE_URL?: string;
 	FEATURE_FLAGS?: string;
+	TOTP_ENCRYPTION_KEY?: string;
 	ASSETS?: { fetch(request: Request): Promise<Response> };
 	viewerResolver?: (request: Request) => Promise<User | null>;
 	userDirectory?: UserDirectory;
