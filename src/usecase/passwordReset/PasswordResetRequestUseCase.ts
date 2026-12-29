@@ -60,9 +60,11 @@ const processPasswordResetRequest = async (
 	});
 };
 
-// Every request does the same work before it returns: all lookups, token
-// creation and sending run in the background, so the response time does not
-// reveal whether the email is registered.
+/*
+ * Every request does the same work before it returns: all lookups, token
+ * creation and sending run in the background, so the response time does not
+ * reveal whether the email is registered.
+ */
 export const requestPasswordReset = async (
 	deps: PasswordResetRequestDependencies,
 	input: { loginEmail: string },
