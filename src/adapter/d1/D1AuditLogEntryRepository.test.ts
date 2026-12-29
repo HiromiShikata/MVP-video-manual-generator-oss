@@ -23,6 +23,38 @@ const databaseWithTrace = (rows: Record<string, unknown>[]) => {
 };
 
 describe("D1AuditLogEntryRepository", () => {
+	it("only executes insert and select statements and exposes no mutation methods", async () => {
+		const { database, trace } = databaseWithTrace([]);
+		const repository = new D1AuditLogEntryRepository(database);
+		await repository.saveAuditLogEntry({
+			auditLogEntryId: "e1",
+			tenantId: "t1" as never,
+			actorUserId: "u1" as never,
+			operation: "POST /api/users",
+			targetKind: "users",
+			targetId: "u1",
+			result: "succeeded",
+			occurredAt: "2026-12-28T00:00:00Z" as never,
+			clientIpAddress: null,
+		});
+		await repository.listAuditLogEntries({
+			tenantId: "t1" as never,
+			includeUnassigned: false,
+			limit: 50,
+			offset: 0,
+		});
+		await repository.listAuditLogOperations("t1" as never, false);
+
+		expect(
+			Object.getOwnPropertyNames(Object.getPrototypeOf(repository)).filter(
+				(name) => name !== "constructor" && /update|delete/i.test(name),
+			),
+		).toEqual([]);
+		expect(
+			trace.every(({ query }) => !/\bUPDATE\b|\bDELETE\b/i.test(query)),
+		).toBe(true);
+	});
+
 	it("saves and lists entries using the audit_log_entries table", async () => {
 		const { database, trace } = databaseWithTrace([
 			{

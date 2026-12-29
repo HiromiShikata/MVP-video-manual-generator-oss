@@ -3,6 +3,60 @@ import { describe, expect, it, vi } from "vitest";
 import { AuditLogPageContainer } from "./AuditLogPageContainer";
 
 describe("AuditLogPageContainer", () => {
+	it.each([
+		{ label: "開始", value: "2026-12-28T10:30" },
+		{ label: "終了", value: "2026-12-28T11:30" },
+		{ label: "利用者", value: "user-1" },
+		{ label: "操作の種類", value: "POST /api/users" },
+	])(
+		"loads pages of 50 entries and resets the offset when $label changes",
+		async ({ label, value }) => {
+			const entries = Array.from({ length: 50 }, (_, index) => ({
+				auditLogEntryId: `entry-${index}`,
+				occurredAt: "2026-12-28T00:00:00Z",
+				actorUserId: "user-1",
+				actorDisplayName: "Owner",
+				operation: "POST /api/users",
+				targetKind: "users",
+				targetId: "user-1",
+				result: "succeeded",
+				clientIpAddress: null,
+			}));
+			const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+				Response.json({
+					entries,
+					operations: ["POST /api/users"],
+					actors: [{ userId: "user-1", displayName: "Owner" }],
+				}),
+			);
+			render(<AuditLogPageContainer />);
+
+			await waitFor(() =>
+				expect(fetchMock).toHaveBeenCalledWith(
+					"/api/audit-logs?limit=50&offset=0",
+				),
+			);
+			fireEvent.click(screen.getByRole("button", { name: "次のページ" }));
+			await waitFor(() =>
+				expect(fetchMock).toHaveBeenCalledWith(
+					"/api/audit-logs?limit=50&offset=50",
+				),
+			);
+
+			fireEvent.change(screen.getByLabelText(label), { target: { value } });
+			await waitFor(() => {
+				const latestUrl = new URL(
+					String(fetchMock.mock.calls.at(-1)?.[0]),
+					"https://example.test",
+				);
+				expect(latestUrl.pathname).toBe("/api/audit-logs");
+				expect(latestUrl.searchParams.get("limit")).toBe("50");
+				expect(latestUrl.searchParams.get("offset")).toBe("0");
+			});
+			fetchMock.mockRestore();
+		},
+	);
+
 	it("uses the active period, user, and operation filters for CSV download", async () => {
 		const fetchMock = vi
 			.spyOn(globalThis, "fetch")

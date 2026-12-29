@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
+import type { AuditLogEntry } from "../domain/auditLog/AuditLogEntry";
 import type { Organization } from "../domain/organization/Organization";
 import type { Position } from "../domain/position/Position";
 import type { Role } from "../domain/role/Role";
@@ -50,6 +51,20 @@ class FakeDependencies {
 	sessions = new Map<string, { userId: UserId; expiresAt: UtcIso8601 }>();
 	savedUsers: { user: User; passwordHash: string }[] = [];
 	savedRoles: Role[] = [];
+	auditLogEntries: AuditLogEntry[] = [
+		{
+			auditLogEntryId: "audit-1",
+			tenantId: tenantOne,
+			actorUserId: userId,
+			operation: "GET /api/users",
+			targetKind: "users",
+			targetId: null,
+			result: "succeeded",
+			occurredAt: "2026-12-23T11:00:00Z" as UtcIso8601,
+			clientIpAddress: "203.0.113.1",
+		},
+	];
+	auditLogSaveCalls: AuditLogEntry[] = [];
 	readonly now = () => "2026-12-23T12:00:00Z" as UtcIso8601;
 
 	asDependencies(): ApplicationDependencies {
@@ -119,6 +134,13 @@ class FakeDependencies {
 				findTenantById: async (tenantId: TenantId) =>
 					this.tenant.tenantId === tenantId ? this.tenant : null,
 				listTenants: async (): Promise<Tenant[]> => this.tenants,
+			},
+			auditLogEntryRepository: {
+				saveAuditLogEntry: async (entry) => {
+					this.auditLogSaveCalls.push(entry);
+				},
+				listAuditLogEntries: async () => [...this.auditLogEntries],
+				listAuditLogOperations: async () => [],
 			},
 			now: this.now,
 		} as ApplicationDependencies;
@@ -382,6 +404,31 @@ describe("authorization and management", () => {
 		);
 		return dependencies;
 	};
+
+	it.each(
+		["PUT", "PATCH", "DELETE", "POST"].flatMap((method) =>
+			["/api/audit-logs", "/api/audit-logs/csv", "/api/audit-logs/audit-1"].map(
+				(path) => ({ method, path }),
+			),
+		),
+	)(
+		"rejects $method $path requests without storing audit-log changes",
+		async ({ method, path }) => {
+			const dependencies = authenticated({
+				...ownerRole,
+				permissionCodes: ["viewAuditLog"],
+			});
+			const before = [...dependencies.auditLogEntries];
+			const response = await handleRequest(
+				request(method, path, undefined, "session=known"),
+				dependencies.asDependencies(),
+			);
+
+			expect(response.status < 200 || response.status >= 300).toBe(true);
+			expect(dependencies.auditLogEntries).toEqual(before);
+			expect(dependencies.auditLogSaveCalls).toEqual([]);
+		},
+	);
 
 	it("denies tenantDefined users without registerUser and allows tenant administrators", async () => {
 		const denied = authenticated({
