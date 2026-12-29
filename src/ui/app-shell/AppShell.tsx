@@ -12,12 +12,14 @@ export function AppShell({
 	activeRoute,
 	onNavigate,
 	recordingControlSlot,
+	securityEnabled,
 	children,
 }: {
 	currentUser: CurrentUser;
 	activeRoute: RouteCode;
 	onNavigate?: (code: RouteCode) => void;
 	recordingControlSlot: ReactNode;
+	securityEnabled?: boolean;
 	children: ReactNode;
 }) {
 	const showAdmin =
@@ -47,6 +49,12 @@ export function AppShell({
 			{routeLabels[code]}
 		</a>
 	);
+	const securityLinks = securityEnabled
+		? ([
+				"account",
+				...(currentUser.roleKind === "tenantAdministrator" ? ["settings"] : []),
+			] as RouteCode[])
+		: [];
 	return (
 		<div className="min-h-screen max-w-full bg-neutral-50 text-neutral-950">
 			<header className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-neutral-200 bg-white px-4 py-3 md:h-16 md:px-6">
@@ -99,6 +107,12 @@ export function AppShell({
 							</nav>
 						</div>
 					) : null}
+					<nav
+						aria-label="アカウントメニュー"
+						className="mt-4 border-t border-neutral-200 pt-3 md:mt-8 md:pt-5"
+					>
+						{securityLinks.map(link)}
+					</nav>
 				</aside>
 				<main className="flex-1 min-w-0 p-4 md:p-8">{children}</main>
 			</div>

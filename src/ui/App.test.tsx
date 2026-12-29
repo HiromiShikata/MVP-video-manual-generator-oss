@@ -22,6 +22,66 @@ vi.mock("./manual", () => ({
 }));
 
 describe("application root", () => {
+	it("shows account and settings navigation only when two-factor authentication is enabled", async () => {
+		const fetchMock = vi
+			.spyOn(globalThis, "fetch")
+			.mockImplementation(async (input) => {
+				if (input === "/api/feature-flags")
+					return Response.json({
+						enabledFeatureFlags: ["two-factor-authentication"],
+					});
+				return Response.json({});
+			});
+		render(
+			<App
+				initialUser={{
+					displayName: "Alice",
+					tenantName: "Acme",
+					organizationNames: [],
+					positionNames: [],
+					roleKind: "tenantAdministrator",
+					permissionCodes: [],
+				}}
+			/>,
+		);
+
+		await waitFor(() =>
+			expect(screen.getByRole("link", { name: "アカウント" })).toBeVisible(),
+		);
+		expect(screen.getByRole("link", { name: "設定" })).toBeVisible();
+		fireEvent.click(screen.getByRole("link", { name: "アカウント" }));
+		await waitFor(() =>
+			expect(screen.getByRole("heading", { name: "アカウント" })).toBeVisible(),
+		);
+		expect(screen.getByRole("heading", { name: "二要素認証" })).toBeVisible();
+		fetchMock.mockRestore();
+	});
+
+	it("hides account and settings navigation when two-factor authentication is disabled", async () => {
+		const fetchMock = vi
+			.spyOn(globalThis, "fetch")
+			.mockImplementation(async (input) => {
+				if (input === "/api/feature-flags")
+					return Response.json({ enabledFeatureFlags: [] });
+				return Response.json({
+					user: {
+						displayName: "Alice",
+						tenantName: "Acme",
+						organizationNames: [],
+						positionNames: [],
+						roleKind: "tenantAdministrator",
+						permissionCodes: [],
+					},
+				});
+			});
+		render(<App />);
+
+		await waitFor(() => expect(screen.getByText("Alice")).toBeVisible());
+		expect(screen.queryByRole("link", { name: "アカウント" })).toBeNull();
+		expect(screen.queryByRole("link", { name: "設定" })).toBeNull();
+		fetchMock.mockRestore();
+	});
+
 	it("opens the manual list from the sidebar for a logged-in user", async () => {
 		const fetchMock = vi
 			.spyOn(globalThis, "fetch")

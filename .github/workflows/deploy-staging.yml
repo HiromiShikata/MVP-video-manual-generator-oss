@@ -89,6 +89,16 @@ jobs:
             exit 1
           fi
           printf '%s' "$OPENAI_API_KEY" | pnpm exec wrangler secret put OPENAI_API_KEY --config .wrangler-generated/wrangler.preview.toml
+      - name: Set TOTP encryption key if absent
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          secrets_json="$(pnpm exec wrangler secret list --config .wrangler-generated/wrangler.preview.toml --format json)"
+          if ! jq -e 'any(.[]; .name == "TOTP_ENCRYPTION_KEY")' <<<"$secrets_json" >/dev/null; then
+            openssl rand -base64 32 | pnpm exec wrangler secret put TOTP_ENCRYPTION_KEY --config .wrangler-generated/wrangler.preview.toml
+          fi
       - name: Check deployed bundle
         run: node scripts/post-deploy-check.mjs bundle "https://mvp-vmg-staging-pr${{ github.event.pull_request.number }}.web-proxy-script.workers.dev" dist/index.html
       - name: Check deployed APIs and recordings

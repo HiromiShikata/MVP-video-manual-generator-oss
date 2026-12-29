@@ -7,7 +7,7 @@
 		"lint": "biome check src .storybook vite.config.ts playwright.config.ts scripts/e2e tailwind.config.ts postcss.config.cjs package.json tsconfig.json",
 		"test": "vitest run",
 		"build": "vite build",
-		"e2e": "pnpm run build && playwright test --grep-invert @flag-on && E2E_FEATURE_FLAGS=e2e-base,recording,manual,work-sharing,work-list playwright test --grep-invert @flag-off",
+		"e2e": "pnpm run build && playwright test --grep-invert @flag-on && E2E_FEATURE_FLAGS=e2e-base,recording,manual,work-sharing,work-list,two-factor-authentication playwright test --grep-invert @flag-off",
 		"build-storybook": "storybook build",
 		"storybook": "storybook dev -p 6006",
 		"contract": "node scripts/contract-health.mjs",
@@ -24,7 +24,8 @@
 		"react": "^19.0.0",
 		"react-dom": "^19.0.0",
 		"tailwind-merge": "^3.0.2",
-		"vite": "^6.1.0"
+		"vite": "^6.1.0",
+		"uqr": "^0.1.2"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^1.9.4",

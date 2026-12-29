@@ -5,6 +5,7 @@ import type { Role } from "../domain/role/Role";
 import type { UtcIso8601 } from "../domain/shared/UtcIso8601";
 import type { TenantId, UserId } from "../domain/shared/ids";
 import type { User } from "../domain/user/User";
+import { totpLoginChallengeCreate } from "../usecase/totp/totpLoginChallengeCreate";
 import type { ApplicationDependencies } from "./ApplicationDependencies";
 import { tokenFrom, tokenHash } from "./sessionToken";
 
@@ -100,6 +101,29 @@ const currentUserShape = async (
 };
 const usageDayJst = (now: UtcIso8601): string =>
 	new Date(Date.parse(now) + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+export const issueSession = async (
+	user: User,
+	dependencies: ApplicationDependencies,
+): Promise<Response> => {
+	const token = randomHex(32);
+	await dependencies.sessionRepository.saveSession({
+		sessionTokenHash: await tokenHash(token),
+		userId: user.userId,
+		expiresAt: new Date(
+			Date.parse(dependencies.now()) + 7 * 24 * 60 * 60 * 1000,
+		).toISOString() as UtcIso8601,
+	});
+	return new Response(
+		JSON.stringify({ user: await currentUserShape(user, dependencies) }),
+		{
+			status: 201,
+			headers: {
+				"content-type": "application/json",
+				"set-cookie": `session=${token}; HttpOnly; SameSite=Lax; Path=/; Secure; Max-Age=604800`,
+			},
+		},
+	);
+};
 
 export const handleRequest = async (
 	request: Request,
@@ -130,28 +154,18 @@ export const handleRequest = async (
 			}))
 		)
 			return json({ error: "invalidCredentials" }, 401);
-		const token = randomHex(32);
-		const expiresAt = new Date(
-			Date.parse(dependencies.now()) + 7 * 24 * 60 * 60 * 1000,
-		).toISOString() as UtcIso8601;
-		await dependencies.sessionRepository.saveSession({
-			sessionTokenHash: await tokenHash(token),
-			userId: credential.user.userId,
-			expiresAt,
-		});
-		return new Response(
-			JSON.stringify({
-				user: await currentUserShape(credential.user, dependencies),
-			}),
-			{
-				status: 201,
-				headers: {
-					"content-type": "application/json",
-					"set-cookie": `session=${token}; HttpOnly; SameSite=Lax; Path=/; Secure; Max-Age=604800`,
-				},
-			},
-		);
+		if (dependencies.totp !== undefined && dependencies.totpEnabled === true) {
+			const challenge = await totpLoginChallengeCreate({
+				user: credential.user,
+				repository: dependencies.totp.repository,
+				cipher: dependencies.totp.cipher,
+				now: dependencies.now(),
+			});
+			if (challenge !== null) return json(challenge);
+		}
+		return issueSession(credential.user, dependencies);
 	}
+
 	const managedPaths = [
 		"/api/users",
 		"/api/roles",

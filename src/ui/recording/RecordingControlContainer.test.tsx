@@ -1,5 +1,6 @@
 import {
 	act,
+	cleanup,
 	fireEvent,
 	render,
 	screen,
@@ -124,9 +125,30 @@ const flushMicrotasks = async () => {
 	for (let index = 0; index < 10; index += 1) await Promise.resolve();
 };
 
+// Unmounts the rendered containers and lets their recovery and upload work
+// finish, so that no work from one test runs during the next one.
+const settleRecordingWork = async () => {
+	cleanup();
+	for (let index = 0; index < 20; index += 1)
+		await new Promise((resolve) => setTimeout(resolve, 0));
+};
+
+// The default chunk store keeps its in-memory recordings at module level, so a
+// recording left by one test would be recovered by the next. Remove them here.
+const clearLeftoverRecordings = async () => {
+	const recordingIds = (await recordingChunkStore.listRecordingIds?.()) ?? [];
+	await Promise.all(
+		recordingIds.map((recordingId) =>
+			recordingChunkStore.deleteRecording(recordingId),
+		),
+	);
+};
+
 describe("RecordingControlContainer", () => {
-	afterEach(() => {
+	afterEach(async () => {
+		await settleRecordingWork();
 		vi.restoreAllMocks();
+		await clearLeftoverRecordings();
 		vi.unstubAllGlobals();
 		removeLocks();
 	});
@@ -320,8 +342,10 @@ describe("RecordingControlContainer", () => {
 });
 
 describe("RecordingControlContainer open recording of this user", () => {
-	afterEach(() => {
+	afterEach(async () => {
+		await settleRecordingWork();
 		vi.restoreAllMocks();
+		await clearLeftoverRecordings();
 		vi.unstubAllGlobals();
 		removeLocks();
 	});
