@@ -967,6 +967,7 @@ describe("encoded sharing route IDs", () => {
 			mock: "createConnection" as const,
 		},
 	])("rejects malformed percent encoding for $name", async (row) => {
+		cases[row.mock].mockClear();
 		const result = await response(
 			(await handleSharingRoute(
 				json(row.path, row.method),
