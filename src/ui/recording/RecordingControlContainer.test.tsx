@@ -161,6 +161,15 @@ describe("RecordingControlContainer", () => {
 		expect(screen.getByText("録画中")).toBeInTheDocument();
 		expect(screen.getByLabelText("マイク")).toBeInTheDocument();
 		expect(screen.getByText(/00:00:0/)).toBeInTheDocument();
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "停止" }));
+			await flushMicrotasks();
+		});
+		await waitFor(() => {
+			expect(
+				screen.getByRole("button", { name: "録画を開始" }),
+			).toBeInTheDocument();
+		});
 	});
 
 	it.each([
