@@ -829,3 +829,152 @@ describe("sharing AI reply background failures", () => {
 		errorSpy.mockRestore();
 	});
 });
+
+describe("encoded sharing route IDs", () => {
+	const requestId = "work-1:worker-a:2026-12-24T00:00:00Z";
+	const encodedRequestId = encodeURIComponent(requestId);
+	const sessionId = "session-1:worker-a:2026-12-24T00:00:00Z";
+	const encodedSessionId = encodeURIComponent(sessionId);
+
+	it.each([
+		{
+			name: "gets a sharing request",
+			plainPath: `/api/work-sharing-requests/${requestId}`,
+			encodedPath: `/api/work-sharing-requests/${encodedRequestId}`,
+			method: "GET",
+			mock: "get" as const,
+			result: { status: "ok", request: { workSharingRequestId: requestId } },
+		},
+		{
+			name: "gets a sharing request session",
+			plainPath: `/api/work-sharing-requests/${requestId}/sessions`,
+			encodedPath: `/api/work-sharing-requests/${encodedRequestId}/sessions`,
+			method: "GET",
+			mock: "getSession" as const,
+			result: { status: "ok", session: { workSharingSessionId: sessionId } },
+		},
+		{
+			name: "starts a sharing session",
+			plainPath: `/api/work-sharing-requests/${requestId}/sessions`,
+			encodedPath: `/api/work-sharing-requests/${encodedRequestId}/sessions`,
+			method: "POST",
+			mock: "createSession" as const,
+			result: {
+				status: "started",
+				session: { workSharingSessionId: sessionId },
+			},
+		},
+		{
+			name: "lists session messages",
+			plainPath: `/api/work-sharing-sessions/${sessionId}/messages`,
+			encodedPath: `/api/work-sharing-sessions/${encodedSessionId}/messages`,
+			method: "GET",
+			mock: "listMessages" as const,
+			result: { status: "ok", messages: [{ messageText: "hello" }] },
+		},
+		{
+			name: "creates a session message",
+			plainPath: `/api/work-sharing-sessions/${sessionId}/messages`,
+			encodedPath: `/api/work-sharing-sessions/${encodedSessionId}/messages`,
+			method: "POST",
+			mock: "createMessage" as const,
+			result: { status: "created", message: { messageText: "hello" } },
+		},
+		{
+			name: "ends a sharing session",
+			plainPath: `/api/work-sharing-sessions/${sessionId}/end`,
+			encodedPath: `/api/work-sharing-sessions/${encodedSessionId}/end`,
+			method: "POST",
+			mock: "updateSession" as const,
+			result: { status: "ended", session: { workSharingSessionId: sessionId } },
+		},
+		{
+			name: "creates a GPT live connection",
+			plainPath: `/api/work-sharing-sessions/${sessionId}/gpt-live-connection`,
+			encodedPath: `/api/work-sharing-sessions/${encodedSessionId}/gpt-live-connection`,
+			method: "POST",
+			mock: "createConnection" as const,
+			result: { status: "ok", answerSdp: "answer" },
+		},
+	])("uses the decoded ID for $name", async (row) => {
+		cases[row.mock].mockResolvedValue(row.result);
+		const makeRequest = (path: string) =>
+			json(path, row.method, row.method === "POST" ? undefined : undefined);
+		const plain = await response(
+			(await handleSharingRoute(
+				makeRequest(row.plainPath),
+				deps,
+				async () => viewer,
+			)) as Response,
+		);
+		cases[row.mock].mockClear();
+		const encoded = await response(
+			(await handleSharingRoute(
+				makeRequest(row.encodedPath),
+				deps,
+				async () => viewer,
+			)) as Response,
+		);
+		expect(encoded).toEqual(plain);
+		expect(cases[row.mock]).toHaveBeenCalled();
+		const call = cases[row.mock].mock.calls[0]?.[1] as Record<string, unknown>;
+		expect(call.workSharingRequestId ?? call.workSharingSessionId).toBe(
+			row.plainPath.includes("work-sharing-requests") ? requestId : sessionId,
+		);
+	});
+
+	it.each([
+		{
+			name: "sharing request detail",
+			path: "/api/work-sharing-requests/%E0%A4%A",
+			method: "GET",
+			mock: "get" as const,
+		},
+		{
+			name: "sharing request session",
+			path: "/api/work-sharing-requests/%zz/sessions",
+			method: "GET",
+			mock: "getSession" as const,
+		},
+		{
+			name: "sharing request session creation",
+			path: "/api/work-sharing-requests/%E0%A4%A/sessions",
+			method: "POST",
+			mock: "createSession" as const,
+		},
+		{
+			name: "session messages",
+			path: "/api/work-sharing-sessions/%zz/messages",
+			method: "GET",
+			mock: "listMessages" as const,
+		},
+		{
+			name: "session message creation",
+			path: "/api/work-sharing-sessions/%E0%A4%A/messages",
+			method: "POST",
+			mock: "createMessage" as const,
+		},
+		{
+			name: "session ending",
+			path: "/api/work-sharing-sessions/%zz/end",
+			method: "POST",
+			mock: "updateSession" as const,
+		},
+		{
+			name: "GPT live connection",
+			path: "/api/work-sharing-sessions/%E0%A4%A/gpt-live-connection",
+			method: "POST",
+			mock: "createConnection" as const,
+		},
+	])("rejects malformed percent encoding for $name", async (row) => {
+		const result = await response(
+			(await handleSharingRoute(
+				json(row.path, row.method),
+				deps,
+				async () => viewer,
+			)) as Response,
+		);
+		expect(result).toEqual({ status: 400, body: { error: "badRequest" } });
+		expect(cases[row.mock]).not.toHaveBeenCalled();
+	});
+});
