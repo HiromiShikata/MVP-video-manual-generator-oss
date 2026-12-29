@@ -194,7 +194,7 @@ describe("handleAuditLogRequest", () => {
 				userOrganizationPositions: [],
 				accountStatus: "active",
 			},
-		]);
+		]) as never;
 
 		const response = await handleAuditLogRequest(
 			request("/api/audit-logs"),
