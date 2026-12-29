@@ -75,14 +75,14 @@ describe("AuditLogPage", () => {
 			hasNextPage: true,
 			onPageOffsetChange,
 		};
-		render(<AuditLogPageWithPaging {...props} />);
+		const { rerender } = render(<AuditLogPageWithPaging {...props} />);
 
 		expect(screen.getByRole("button", { name: "前のページ" })).toBeDisabled();
 		expect(screen.getByRole("button", { name: "次のページ" })).toBeEnabled();
 		fireEvent.click(screen.getByRole("button", { name: "次のページ" }));
 		expect(onPageOffsetChange).toHaveBeenCalledWith(50);
 
-		render(
+		rerender(
 			<AuditLogPageWithPaging {...props} pageOffset={50} hasNextPage={false} />,
 		);
 		expect(screen.getByRole("button", { name: "前のページ" })).toBeEnabled();

@@ -93,7 +93,7 @@ describe("AuditLogPageContainer", () => {
 		});
 		await waitFor(() =>
 			expect(fetchMock).toHaveBeenCalledWith(
-				"/api/audit-logs?from=2026-12-28T10%3A30%3A00.000Z&to=2026-12-28T11%3A30%3A00.000Z&userId=user-1&operation=POST+%2Fapi%2Fusers",
+				"/api/audit-logs?from=2026-12-28T10%3A30%3A00.000Z&to=2026-12-28T11%3A30%3A00.000Z&userId=user-1&operation=POST+%2Fapi%2Fusers&limit=50&offset=0",
 			),
 		);
 		fireEvent.click(screen.getByText("CSVをダウンロード"));
