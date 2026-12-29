@@ -1,3 +1,4 @@
+import { readRequestBodyWithinLimit } from "../adapter/endpoint/recording/requestBodyWithinLimit";
 import type { User } from "../domain/user/User";
 import { gptLiveConnectionCreate } from "../usecase/sharing/gptLiveConnectionCreate";
 import { sharingAiReplyCreate } from "../usecase/sharing/sharingAiReplyCreate";
@@ -34,6 +35,12 @@ const errorStatus = (status: string): number =>
 		endedBeforeStarted: 409,
 		invalidOffer: 400,
 	})[status] ?? 500;
+const sharingMessageMaximumCharacters = 2000;
+const sharingMessageMaximumJsonBytesPerCharacter = 12;
+const sharingMessageEnvelopeMaximumBytes = 1024;
+const sharingMessageMaximumBodyBytes =
+	sharingMessageMaximumCharacters * sharingMessageMaximumJsonBytesPerCharacter +
+	sharingMessageEnvelopeMaximumBytes;
 const runSharingAiReplyInBackground = (
 	deps: SharingUseCaseDependencies,
 	viewer: User,
@@ -154,9 +161,30 @@ export const handleSharingRoute = async (
 			segments.length === 4 &&
 			request.method === "POST"
 		) {
-			const body = (await request.json()) as { messageText?: unknown };
+			const bodyBytes = await readRequestBodyWithinLimit(
+				request,
+				sharingMessageMaximumBodyBytes,
+			);
+			if (bodyBytes === null) return json({ error: "messageTooLong" }, 413);
+			const body = JSON.parse(new TextDecoder().decode(bodyBytes)) as {
+				messageText?: unknown;
+			};
 			if (typeof body.messageText !== "string")
 				return json({ error: "badRequest" }, 400);
+			if ([...body.messageText].length > sharingMessageMaximumCharacters)
+				return json({ error: "messageTooLong" }, 413);
+			if (deps.sharingMessageRateLimiter !== undefined) {
+				let withinLimit: boolean;
+				try {
+					withinLimit = await deps.sharingMessageRateLimiter.isWithinLimit(
+						`user:${viewer.userId}`,
+					);
+				} catch (error) {
+					console.error("work-sharing message rate limiter failed", error);
+					return json({ error: "rateLimitUnavailable" }, 503);
+				}
+				if (!withinLimit) return json({ error: "rateLimited" }, 429);
+			}
 			const result = await sharingMessageCreate(deps, {
 				viewer,
 				workSharingSessionId: decodedId,

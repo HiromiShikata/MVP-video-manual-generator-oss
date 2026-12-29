@@ -21,6 +21,11 @@ import {
 	recordingFrameAppend,
 } from "../../../usecase/recordingCapture/recordingCaptureAppend";
 import type { RecordingCaptureStorage } from "../../../usecase/recordingCapture/recordingCaptureAppend";
+import {
+	type RecordingUploadByteLimits,
+	defaultRecordingUploadByteLimits,
+} from "./recordingUploadByteLimits";
+import { readRequestBodyWithinLimit } from "./requestBodyWithinLimit";
 
 export interface RecordingEndpointDeps {
 	viewerResolver: (request: Request) => Promise<User | null>;
@@ -32,6 +37,7 @@ export interface RecordingEndpointDeps {
 	userDirectory: UserDirectory;
 	clock: Clock;
 	idGenerator: IdGenerator;
+	uploadByteLimits?: RecordingUploadByteLimits;
 }
 
 const jsonResponse = (body: unknown, status = 200): Response =>
@@ -98,6 +104,8 @@ export const handleRecordingRequest = async (
 	if (!recognized) return null;
 	const viewer = await deps.viewerResolver(request);
 	if (viewer === null) return errorResponse("unauthenticated", 401);
+	const uploadByteLimits =
+		deps.uploadByteLimits ?? defaultRecordingUploadByteLimits;
 
 	if (isCollection && request.method === "POST") {
 		const outcome = await recordingStart(deps, viewer);
@@ -136,10 +144,15 @@ export const handleRecordingRequest = async (
 			(!Number.isFinite(durationSeconds) || durationSeconds < 0)
 		)
 			return errorResponse("invalidDurationSeconds", 400);
+		const bytes = await readRequestBodyWithinLimit(
+			request,
+			uploadByteLimits.videoSegment,
+		);
+		if (bytes === null) return errorResponse("payloadTooLarge", 413);
 		const outcome = await recordingSegmentAppend(deps, viewer, {
 			recordingId: recordingIdFrom(segmentMatch[1]),
 			segmentSequenceNumber: sequence,
-			bytes: new Uint8Array(await request.arrayBuffer()),
+			bytes,
 			durationSeconds,
 		});
 		if (outcome.status === "error")
@@ -161,7 +174,11 @@ export const handleRecordingRequest = async (
 			sequence < 1
 		)
 			return errorResponse("invalidSequenceNumber", 400);
-		const bytes = new Uint8Array(await request.arrayBuffer());
+		const bytes = await readRequestBodyWithinLimit(
+			request,
+			uploadByteLimits.audioSegment,
+		);
+		if (bytes === null) return errorResponse("payloadTooLarge", 413);
 		if (bytes.byteLength === 0) return errorResponse("emptyBody", 400);
 		const outcome = await recordingAudioSegmentAppend(deps, viewer, {
 			recordingId: recordingIdFrom(audioMatch[1]),
@@ -187,7 +204,11 @@ export const handleRecordingRequest = async (
 			offsetSeconds < 0
 		)
 			return errorResponse("invalidOffsetSeconds", 400);
-		const bytes = new Uint8Array(await request.arrayBuffer());
+		const bytes = await readRequestBodyWithinLimit(
+			request,
+			uploadByteLimits.frame,
+		);
+		if (bytes === null) return errorResponse("payloadTooLarge", 413);
 		if (bytes.byteLength === 0) return errorResponse("emptyBody", 400);
 		const outcome = await recordingFrameAppend(deps, viewer, {
 			recordingId: recordingIdFrom(frameMatch[1]),

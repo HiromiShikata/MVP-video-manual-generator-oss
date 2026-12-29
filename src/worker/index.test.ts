@@ -426,3 +426,55 @@ describe("worker asset routes", () => {
 		},
 	);
 });
+
+describe("attempt limit bindings", () => {
+	it("refuses a sign-in over the address limit before reaching the database", async () => {
+		const database = {};
+		const response = await worker.fetch(
+			new Request("https://example.test/api/sessions", {
+				method: "POST",
+				headers: {
+					"content-type": "application/json",
+					"cf-connecting-ip": "203.0.113.7",
+				},
+				body: JSON.stringify({
+					loginEmail: "alice@example.com",
+					password: "password",
+				}),
+			}),
+			{
+				DB: database as never,
+				LOGIN_ATTEMPT_BY_ADDRESS_AND_EMAIL_RATE_LIMIT: {
+					limit: vi.fn(async () => ({ success: true })),
+				},
+				LOGIN_ATTEMPT_BY_ADDRESS_RATE_LIMIT: {
+					limit: vi.fn(async () => ({ success: false })),
+				},
+			} as never,
+		);
+		expect(response.status).toBe(429);
+		expect(await response.json()).toEqual({ error: "rateLimited" });
+	});
+
+	it("passes a sharing message limiter to the sharing route when its binding is present", async () => {
+		sharingRoute.mockResolvedValueOnce(Response.json({}));
+		const limit = vi.fn(async () => ({ success: true }));
+		await worker.fetch(
+			new Request("https://example.test/api/work-sharing-requests"),
+			{
+				DB: {} as never,
+				FEATURE_FLAGS: "work-sharing",
+				SHARING_MESSAGE_RATE_LIMIT: { limit },
+			} as never,
+		);
+		const deps = sharingRoute.mock.calls.at(-1)?.[1] as {
+			sharingMessageRateLimiter?: {
+				isWithinLimit(key: string): Promise<boolean>;
+			};
+		};
+		expect(await deps.sharingMessageRateLimiter?.isWithinLimit("user:1")).toBe(
+			true,
+		);
+		expect(limit).toHaveBeenCalledWith({ key: "user:1" });
+	});
+});

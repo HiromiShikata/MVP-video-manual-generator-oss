@@ -121,6 +121,7 @@ export function renderPreviewConfig(input: {
 		main: "../src/worker/index.ts",
 		compatibility_date: source.compatibility_date,
 		...(staging.vars ? { vars: staging.vars } : {}),
+		...(staging.ratelimits ? { ratelimits: staging.ratelimits } : {}),
 		assets: { ...sourceAssets, directory: "../dist" },
 		d1_databases: [
 			{

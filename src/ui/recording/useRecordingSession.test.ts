@@ -359,6 +359,38 @@ describe("useRecordingSession", () => {
 		);
 	});
 
+	it("records the video and analysis audio at the pinned bitrates the upload limits are derived from", async () => {
+		FakeMediaRecorder.instances = [];
+		const displayStream = mediaStream([]);
+		const microphoneStream = mediaStream([]);
+		Object.defineProperty(globalThis.navigator, "mediaDevices", {
+			configurable: true,
+			value: {
+				getDisplayMedia: vi.fn().mockResolvedValue(displayStream),
+				getUserMedia: vi.fn().mockResolvedValue(microphoneStream),
+			},
+		});
+		vi.stubGlobal("MediaRecorder", FakeMediaRecorder);
+		const { result } = renderHook(() =>
+			useRecordingSessionWithAnalysis({
+				uploadAudioSegment: vi.fn().mockResolvedValue(undefined),
+				uploadFrame: vi.fn().mockResolvedValue(undefined),
+				uploadSegment: vi.fn().mockResolvedValue(undefined),
+				stopRecording: vi.fn().mockResolvedValue(undefined),
+				startRecording: vi.fn().mockResolvedValue({ recordingId: "recording" }),
+			}),
+		);
+		await act(async () => {
+			await result.current.start();
+		});
+		expect(
+			FakeMediaRecorder.instances.map((candidate) => candidate.options),
+		).toEqual([
+			{ videoBitsPerSecond: 2_000_000, audioBitsPerSecond: 128_000 },
+			{ mimeType: "audio/webm", audioBitsPerSecond: 24_000 },
+		]);
+	});
+
 	it("reports unsupported when browser capture APIs are absent", () => {
 		Object.defineProperty(globalThis.navigator, "mediaDevices", {
 			configurable: true,
