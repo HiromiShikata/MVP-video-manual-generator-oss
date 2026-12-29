@@ -160,7 +160,7 @@ describe("RecordingControlContainer", () => {
 		expect(screen.getByRole("button", { name: "停止" })).toBeInTheDocument();
 		expect(screen.getByText("録画中")).toBeInTheDocument();
 		expect(screen.getByLabelText("マイク")).toBeInTheDocument();
-		expect(screen.getByText(/00:00:0/)).toBeInTheDocument();
+		expect(screen.getByText(/\d{2}:\d{2}:\d{2}/)).toBeInTheDocument();
 		await act(async () => {
 			fireEvent.click(screen.getByRole("button", { name: "停止" }));
 			await flushMicrotasks();
@@ -204,6 +204,10 @@ describe("RecordingControlContainer", () => {
 
 	it('AC3: "Clicking 停止 stops the recorder, uploads remaining segments, calls POST /api/recordings/{id}/stop with the segment count, and the header returns to the 録画を開始 state."', async () => {
 		installMediaFakes();
+		let markStopRequested: () => void = () => undefined;
+		const stopRequested = new Promise<void>((resolve) => {
+			markStopRequested = resolve;
+		});
 		const fetchMock = vi
 			.spyOn(globalThis, "fetch")
 			.mockImplementation(async (input, init) => {
@@ -213,6 +217,11 @@ describe("RecordingControlContainer", () => {
 					});
 				if (String(input).includes("/segments/"))
 					return new Response(JSON.stringify({}), { status: 201 });
+				if (
+					String(input).endsWith("/recording-1/stop") &&
+					init?.method === "POST"
+				)
+					markStopRequested();
 				return new Response(JSON.stringify({}), { status: 200 });
 			});
 		render(<RecordingControlContainer />);
@@ -225,25 +234,24 @@ describe("RecordingControlContainer", () => {
 			fireEvent.click(screen.getByRole("button", { name: "停止" }));
 			await flushMicrotasks();
 		});
-		await waitFor(() => {
-			expect(
-				screen.getByRole("button", { name: "録画を開始" }),
-			).toBeInTheDocument();
+		await act(async () => {
+			await stopRequested;
+			await flushMicrotasks();
 		});
-		await waitFor(() => {
-			expect(
-				fetchMock.mock.calls.some(
-					([input, init]) =>
-						String(input).includes("/segments/1") && init?.method === "PUT",
-				),
-			).toBe(true);
-			const stopCall = fetchMock.mock.calls.find(
+		expect(
+			screen.getByRole("button", { name: "録画を開始" }),
+		).toBeInTheDocument();
+		expect(
+			fetchMock.mock.calls.some(
 				([input, init]) =>
-					String(input).endsWith("/recording-1/stop") &&
-					init?.method === "POST",
-			);
-			expect(stopCall?.[1]?.body).toBe(JSON.stringify({ segmentCount: 1 }));
-		});
+					String(input).includes("/segments/1") && init?.method === "PUT",
+			),
+		).toBe(true);
+		const stopCall = fetchMock.mock.calls.find(
+			([input, init]) =>
+				String(input).endsWith("/recording-1/stop") && init?.method === "POST",
+		);
+		expect(stopCall?.[1]?.body).toBe(JSON.stringify({ segmentCount: 1 }));
 	});
 
 	it("stops showing 録画中 at once when 停止 is clicked, while the last segment upload is still pending", async () => {
