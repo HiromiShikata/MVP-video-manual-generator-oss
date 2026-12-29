@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import YAML from "yaml";
+import { type State, evaluateExpression } from "./github-actions-expression";
 
 type Step = Record<string, unknown>;
 type Job = { if?: unknown; steps?: Step[] };
@@ -18,8 +19,6 @@ const readWorkflow = (fileName: string): Workflow =>
 		readFileSync(path.join(workflowsDirectory, fileName), "utf8"),
 	) as Workflow;
 
-const stagingGate = "vars.STAGING_DEPLOY_ENABLED == 'true'";
-
 function flattenSteps(steps: Step[]): Step[] {
 	return steps.flatMap((step) =>
 		Array.isArray(step.parallel) ? (step.parallel as Step[]) : [step],
@@ -34,55 +33,76 @@ function stepNamed(workflow: Workflow, jobId: string, stepName: string): Step {
 	return step;
 }
 
-describe("staging processes are gated on the STAGING_DEPLOY_ENABLED repository variable", () => {
-	it("gates the staging deploy job on vars.STAGING_DEPLOY_ENABLED", () => {
-		const workflow = readWorkflow("deploy-staging.yml");
+// The state a pull request run reads in the conditions these workflows define.
+const pullRequestRunWith = (variables: State): State => ({
+	github: { event_name: "pull_request", base_ref: "main" },
+	success: true,
+	cancelled: false,
+	vars: variables,
+	steps: {
+		"storybook-build": { outcome: "success" },
+		preview: { outputs: { storybook: "true" } },
+	},
+});
 
-		expect(workflow.jobs.deploy.if).toBe(stagingGate);
+// A missing condition runs the job or step, as the runner does.
+const runsWith = (condition: unknown, variables: State): boolean =>
+	condition === undefined
+		? true
+		: Boolean(
+				evaluateExpression(String(condition), pullRequestRunWith(variables)),
+			);
+
+const stagingEnabled: State = { STAGING_DEPLOY_ENABLED: "true" };
+
+describe("staging processes run only when the STAGING_DEPLOY_ENABLED repository variable is true", () => {
+	it("runs the staging deploy job when the variable is true and skips it when the variable is unset or false", () => {
+		const job = readWorkflow("deploy-staging.yml").jobs.deploy;
+
+		expect(runsWith(job.if, stagingEnabled)).toBe(true);
+		expect(runsWith(job.if, {})).toBe(false);
+		expect(runsWith(job.if, { STAGING_DEPLOY_ENABLED: "false" })).toBe(false);
 	});
 
-	it("gates the staging cleanup job on vars.STAGING_DEPLOY_ENABLED", () => {
-		const workflow = readWorkflow("cleanup-staging.yml");
+	it("runs the staging cleanup job when the variable is true and skips it when the variable is unset", () => {
+		const job = readWorkflow("cleanup-staging.yml").jobs.cleanup;
 
-		expect(workflow.jobs.cleanup.if).toBe(stagingGate);
+		expect(runsWith(job.if, stagingEnabled)).toBe(true);
+		expect(runsWith(job.if, {})).toBe(false);
 	});
 
-	it("gates the screen-part publication step in ci.yml on vars.STAGING_DEPLOY_ENABLED", () => {
-		const workflow = readWorkflow("ci.yml");
-		const publication = stepNamed(workflow, "ci", "Deploy Storybook preview");
+	it("publishes the Storybook preview when the variable is true and skips it when the variable is unset", () => {
+		const publication = stepNamed(
+			readWorkflow("ci.yml"),
+			"ci",
+			"Deploy Storybook preview",
+		);
 
-		expect(String(publication.if)).toContain(stagingGate);
+		expect(runsWith(publication.if, stagingEnabled)).toBe(true);
+		expect(runsWith(publication.if, {})).toBe(false);
 	});
 });
 
-describe("checks that run without the variable are not gated on it", () => {
+describe("checks that do not need the variable run the same way with or without it", () => {
 	it.each(["Lint", "Typecheck", "Contract", "Storybook build", "Test"])(
-		"keeps the ci.yml step %s free of the STAGING_DEPLOY_ENABLED gate",
+		"runs the ci.yml step %s the same way whether or not the variable is set",
 		(stepName) => {
-			const workflow = readWorkflow("ci.yml");
-			const step = stepNamed(workflow, "ci", stepName);
+			const step = stepNamed(readWorkflow("ci.yml"), "ci", stepName);
 
-			expect(JSON.stringify(step.if ?? "")).not.toContain(
-				"STAGING_DEPLOY_ENABLED",
-			);
+			expect(runsWith(step.if, stagingEnabled)).toBe(runsWith(step.if, {}));
 		},
 	);
 
-	it("keeps the ci job free of the STAGING_DEPLOY_ENABLED gate", () => {
-		const workflow = readWorkflow("ci.yml");
+	it("runs the ci job the same way whether or not the variable is set", () => {
+		const job = readWorkflow("ci.yml").jobs.ci;
 
-		expect(JSON.stringify(workflow.jobs.ci.if ?? "")).not.toContain(
-			"STAGING_DEPLOY_ENABLED",
-		);
+		expect(runsWith(job.if, stagingEnabled)).toBe(runsWith(job.if, {}));
 	});
 
-	it("keeps every e2e.yml job free of the STAGING_DEPLOY_ENABLED gate", () => {
+	it("runs every e2e.yml job the same way whether or not the variable is set", () => {
 		const workflow = readWorkflow("e2e.yml");
 
-		for (const job of Object.values(workflow.jobs)) {
-			expect(JSON.stringify(job.if ?? "")).not.toContain(
-				"STAGING_DEPLOY_ENABLED",
-			);
-		}
+		for (const job of Object.values(workflow.jobs))
+			expect(runsWith(job.if, stagingEnabled)).toBe(runsWith(job.if, {}));
 	});
 });
