@@ -22,13 +22,15 @@ describe("AuditLogPageContainer", () => {
 				result: "succeeded",
 				clientIpAddress: null,
 			}));
-			const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
-				Response.json({
-					entries,
-					operations: ["POST /api/users"],
-					actors: [{ userId: "user-1", displayName: "Owner" }],
-				}),
-			);
+			const fetchMock = vi
+				.spyOn(globalThis, "fetch")
+				.mockImplementation(async () =>
+					Response.json({
+						entries,
+						operations: ["POST /api/users"],
+						actors: [{ userId: "user-1", displayName: "Owner" }],
+					}),
+				);
 			render(<AuditLogPageContainer />);
 
 			await waitFor(() =>
