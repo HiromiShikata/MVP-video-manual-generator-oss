@@ -71,6 +71,9 @@ describe("brand palette variables", () => {
 		expect(flagOff["--color-error"].toLowerCase()).toBe("#b91c1c");
 		expect(flagOff["--color-recording"].toLowerCase()).toBe("#dc2626");
 		expect(flagOff["--color-page"].toLowerCase()).toBe("#ffffff");
+		expect(flagOff["--color-progress"].toLowerCase()).toBe(
+			colors.slate[500].toLowerCase(),
+		);
 		expect(flagOff["--color-error"]).toBe(colors.red[700].toLowerCase());
 		expect(flagOff["--color-recording"]).toBe(colors.red[600].toLowerCase());
 	});
@@ -80,6 +83,7 @@ describe("brand palette variables", () => {
 		expect(hexOf(flagOn["--color-error"])).toBe("B91C1C");
 		expect(hexOf(flagOn["--color-recording"])).toBe("DC2626");
 		expect(hexOf(flagOn["--color-success"])).toBe("166534");
+		expect(hexOf(flagOn["--color-progress"])).toBe("596579");
 		expect(hexOf(flagOn["--color-neutral-50"])).toBe("FBFAF7");
 		expect(hexOf(flagOn["--color-neutral-200"])).toBe("D9D7D1");
 		expect(hexOf(flagOn["--color-neutral-500"])).toBe("596579");
@@ -119,11 +123,14 @@ describe("brand palette variables", () => {
 });
 
 describe("tailwind red shades resolve to the status tokens", () => {
-	it("maps red-700 to the error token and red-600 to the recording token", () => {
+	it("maps red-700 to the error token, red-600 to the recording token and slate-500 to the progress token", () => {
 		expect(tailwindConfiguration.theme?.extend?.colors).toMatchObject({
 			red: {
 				600: "var(--color-recording)",
 				700: "var(--color-error)",
+			},
+			slate: {
+				500: "var(--color-progress)",
 			},
 		});
 	});

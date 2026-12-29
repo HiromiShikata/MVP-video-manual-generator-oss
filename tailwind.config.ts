@@ -12,6 +12,7 @@ const tailwindConfiguration: Config = {
 		extend: {
 			colors: {
 				red: { 600: variable("recording"), 700: variable("error") },
+				slate: { 500: variable("progress") },
 				border: "#e5e5e5",
 				foreground: "#171717",
 				muted: "#737373",
