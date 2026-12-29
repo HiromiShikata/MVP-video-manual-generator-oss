@@ -197,7 +197,7 @@ jobs:
           - name: Storybook build
             id: storybook-build
             if: ${{ !cancelled() && steps.install.outcome == 'success' && (github.event_name != 'pull_request' || steps.scope.outputs.code == 'true' || steps.preview.outputs.storybook == 'true') }}
-            run: pnpm run build-storybook -- --output-dir storybook-static
+            run: pnpm exec storybook build --output-dir storybook-static
           - name: Test
             if: github.event_name != 'pull_request' || steps.scope.outputs.code == 'true'
             shell: bash
