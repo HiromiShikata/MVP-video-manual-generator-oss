@@ -16,6 +16,20 @@ describe("RecordingControl", () => {
 		expect(onStart).toHaveBeenCalledOnce();
 	});
 
+	it("while a stop is being saved, shows neither the recording state nor an enabled start button", () => {
+		const onStart = vi.fn();
+		render(
+			<RecordingControl
+				status="idle"
+				saving
+				onStart={onStart}
+				onStop={vi.fn()}
+			/>,
+		);
+		expect(screen.queryByText("録画中")).toBeNull();
+		expect(screen.getByRole("button", { name: "録画を開始" })).toBeDisabled();
+	});
+
 	it("renders recording state with elapsed time, microphone and stop", () => {
 		const onStop = vi.fn();
 		render(

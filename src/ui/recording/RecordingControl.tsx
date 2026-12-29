@@ -6,6 +6,7 @@ export type RecordingControlProperties = {
 	startedAtIso?: string;
 	elapsedSeconds?: number;
 	microphoneOn?: boolean;
+	saving?: boolean;
 	onStart: () => void;
 	onStop: () => void;
 };
@@ -27,6 +28,7 @@ export function RecordingControl({
 	status,
 	elapsedSeconds = 0,
 	microphoneOn = false,
+	saving = false,
 	onStart,
 	onStop,
 }: RecordingControlProperties) {
@@ -40,7 +42,7 @@ export function RecordingControl({
 		);
 	if (status === "idle")
 		return (
-			<Button variant="outline" onClick={onStart}>
+			<Button variant="outline" disabled={saving} onClick={onStart}>
 				録画を開始
 			</Button>
 		);

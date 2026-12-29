@@ -3,7 +3,10 @@ import {
 	EditedVideoRenderPanel,
 	type EditedVideoRenderStatus,
 } from "./EditedVideoRenderPanel";
-import { ManualDocumentScreen } from "./ManualDocumentScreen";
+import {
+	ManualDocumentHeading,
+	ManualDocumentScreen,
+} from "./ManualDocumentScreen";
 import { ManualListPanel } from "./ManualListPanel";
 import { ManualPageHeading } from "./ManualPageHeading";
 import { ManualVideoPlayer } from "./ManualVideoPlayer";
@@ -315,6 +318,10 @@ export function ManualPage({
 							</video>
 							<canvas ref={canvasRef} />
 						</div>
+					</div>
+				) : selectedSummary !== undefined ? (
+					<div className="flex flex-col gap-6 p-6">
+						<ManualDocumentHeading workName={selectedSummary.workName} />
 					</div>
 				) : null}
 				{actionErrorMessage !== null && renderStatus !== "failed" ? (

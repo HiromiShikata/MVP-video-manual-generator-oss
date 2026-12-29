@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { RecordingListPage } from "./RecordingListPage";
 
 const localDate = (iso: string) => {
@@ -22,6 +22,8 @@ const localTime = (iso: string) =>
 	}).format(new Date(iso));
 
 describe("RecordingListPage", () => {
+	afterEach(() => vi.useRealTimers());
+
 	it("renders filters, columns, status labels and detail links", () => {
 		render(
 			<RecordingListPage
@@ -165,6 +167,8 @@ describe("RecordingListPage", () => {
 	});
 
 	it("sorts newest first, shows elapsed minutes for active recordings, and filters rows", () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date("2026-12-24T03:00:00Z"));
 		render(
 			<RecordingListPage
 				recordings={[

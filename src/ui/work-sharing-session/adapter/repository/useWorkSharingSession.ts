@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SharingConversationMessage } from "../../domain/WorkSharingSessionScreen";
 import type { SharingSessionMode } from "../../domain/WorkSharingSessionScreen";
+const aiReplyPollIntervalMs = 500;
+const aiReplyPollMaxAttempts = 240;
 const messagesPath = (id: string) =>
 	`/api/work-sharing-sessions/${encodeURIComponent(id)}/messages`;
 const requestJson = async (
@@ -20,11 +22,32 @@ export const useWorkSharingSession = (
 ) => {
 	const [messages, setMessages] = useState<SharingConversationMessage[]>([]);
 	const [chatDraft, setChatDraft] = useState("");
+	const [replyWindowOpen, setReplyWindowOpen] = useState(
+		sharingMode === "chat",
+	);
 	const [aiReplyPending, setAiReplyPending] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 	const [paused, setPaused] = useState(false);
 	const [ended, setEnded] = useState(initialEnded);
-	const pendingAiReplyCountRef = useRef<number | null>(null);
+	const replyWindowOpenRef = useRef(sharingMode === "chat");
+	const replyPollAttemptsRef = useRef(0);
+	const pollInFlightRef = useRef(false);
+	const aiReplyCountRef = useRef(0);
+	const awaitedAiReplyCountRef = useRef<number | null>(null);
+	const openReplyWindow = useCallback(() => {
+		replyWindowOpenRef.current = true;
+		replyPollAttemptsRef.current = 0;
+		setReplyWindowOpen(true);
+	}, []);
+	const closeReplyWindow = useCallback(() => {
+		replyWindowOpenRef.current = false;
+		setReplyWindowOpen(false);
+	}, []);
+	const stopAiReplyWait = useCallback(() => {
+		awaitedAiReplyCountRef.current = null;
+		setAiReplyPending(false);
+		closeReplyWindow();
+	}, [closeReplyWindow]);
 	const loadMessages = useCallback(async () => {
 		const body = (await requestJson(messagesPath(id))) as Array<{
 			sharingMessageId?: string;
@@ -41,53 +64,69 @@ export const useWorkSharingSession = (
 				spokenAt: message.spokenAt,
 			})),
 		);
+		const newestFromUser = body.at(-1)?.speaker === "user";
 		const aiReplyCount = body.filter(
 			(message) => message.speaker === "ai",
 		).length;
-		const pendingAiReplyCount = pendingAiReplyCountRef.current;
-		if (pendingAiReplyCount !== null && aiReplyCount >= pendingAiReplyCount) {
-			pendingAiReplyCountRef.current = null;
+		const userMessageCount = body.filter(
+			(message) => message.speaker === "user",
+		).length;
+		aiReplyCountRef.current = aiReplyCount;
+		const awaitedCount = awaitedAiReplyCountRef.current;
+		if (awaitedCount !== null && aiReplyCount >= awaitedCount) {
+			awaitedAiReplyCountRef.current = null;
 			setAiReplyPending(false);
 		}
-	}, [id]);
+		const aiReplyExpected =
+			sharingMode === "chat" &&
+			(newestFromUser || aiReplyCount < userMessageCount + 1);
+		if (!aiReplyExpected) closeReplyWindow();
+	}, [id, sharingMode, closeReplyWindow]);
 	useEffect(() => {
-		void loadMessages().catch((error: unknown) =>
-			setErrorMessage(error instanceof Error ? error.message : String(error)),
-		);
-	}, [loadMessages]);
+		void loadMessages().catch((error: unknown) => {
+			stopAiReplyWait();
+			setErrorMessage(error instanceof Error ? error.message : String(error));
+		});
+	}, [stopAiReplyWait, loadMessages]);
 	useEffect(() => {
-		if (!aiReplyPending) return undefined;
-		let attempts = 0;
+		if (!replyWindowOpen) return undefined;
 		const timer = window.setInterval(() => {
-			attempts += 1;
-			void loadMessages().catch((error: unknown) =>
-				setErrorMessage(error instanceof Error ? error.message : String(error)),
-			);
-			if (attempts >= 60) {
-				window.clearInterval(timer);
-				pendingAiReplyCountRef.current = null;
-				setAiReplyPending(false);
+			if (!replyWindowOpenRef.current) return;
+			replyPollAttemptsRef.current += 1;
+			if (!pollInFlightRef.current) {
+				pollInFlightRef.current = true;
+				loadMessages()
+					.catch((error: unknown) =>
+						setErrorMessage(
+							error instanceof Error ? error.message : String(error),
+						),
+					)
+					.finally(() => {
+						pollInFlightRef.current = false;
+					});
 			}
-		}, 2000);
+			if (replyPollAttemptsRef.current >= aiReplyPollMaxAttempts)
+				stopAiReplyWait();
+		}, aiReplyPollIntervalMs);
 		return () => window.clearInterval(timer);
-	}, [aiReplyPending, loadMessages]);
+	}, [stopAiReplyWait, loadMessages, replyWindowOpen]);
 	const sendMessage = async (messageText: string) => {
-		pendingAiReplyCountRef.current =
-			messages.filter((message) => message.speaker === "ai").length + 1;
+		awaitedAiReplyCountRef.current = aiReplyCountRef.current + 1;
 		setAiReplyPending(true);
+		openReplyWindow();
 		try {
 			await requestJson(messagesPath(id), {
 				method: "POST",
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify({ messageText }),
 			});
+			openReplyWindow();
 			setChatDraft("");
 			window.setTimeout(() => {
 				void loadMessages();
 			}, 0);
 		} catch (error) {
-			pendingAiReplyCountRef.current = null;
-			setAiReplyPending(false);
+			stopAiReplyWait();
 			setErrorMessage(error instanceof Error ? error.message : String(error));
 		}
 	};
