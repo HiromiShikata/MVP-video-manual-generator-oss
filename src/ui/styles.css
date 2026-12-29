@@ -7,6 +7,16 @@
 	--color-surface: #ffffff;
 }
 
+@layer base {
+	*,
+	::after,
+	::before,
+	::backdrop,
+	::file-selector-button {
+		border-color: #e5e7eb;
+	}
+}
+
 :root {
 	color: #171717;
 	background: #ffffff;
