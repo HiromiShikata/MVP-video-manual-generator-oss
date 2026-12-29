@@ -622,6 +622,30 @@ describe("authorization and management", () => {
 		expect(dependencies.updatedUsers).toHaveLength(0);
 	});
 
+	it("refuses a registerUser caller that removes the tenant administrator role from a holder", async () => {
+		const registrarRole: Role = {
+			roleId: "registrar",
+			roleKind: "tenantDefined",
+			tenantId: tenantOne,
+			roleName: "Registrar",
+			permissionCodes: ["registerUser"],
+		};
+		const dependencies = authenticated(registrarRole);
+		dependencies.roles = [registrarRole, ownerRole];
+		dependencies.users.push({
+			...activeUser,
+			userId: "user-2" as UserId,
+			roleIds: ["owner"],
+		});
+		const response = await patchUser(dependencies, "/api/users/user-2", {
+			roleIds: [],
+			userOrganizationPositions: [],
+			userOrganizations: [],
+		});
+		expect(response.status).toBe(403);
+		expect(dependencies.updatedUsers).toHaveLength(0);
+	});
+
 	it.each([
 		{
 			name: "an unknown user",

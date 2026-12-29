@@ -312,14 +312,19 @@ export const handleRequest = async (
 				role.tenantId === currentUser.tenantId &&
 				role.roleKind === "tenantAdministrator",
 		);
+		const targetHoldsTenantAdministrator = roles.some(
+			(role) =>
+				role.roleKind === "tenantAdministrator" &&
+				user.roleIds.includes(role.roleId as string),
+		);
+		const requestedKeepsTenantAdministrator = requestedRoles.some(
+			(role) => role.roleKind === "tenantAdministrator",
+		);
 		if (
 			requestedRoles.length !== roleIds.length ||
-			requestedRoles.some(
-				(role) =>
-					role.roleKind === "superUser" ||
-					(role.roleKind === "tenantAdministrator" &&
-						!callerIsTenantAdministrator),
-			)
+			requestedRoles.some((role) => role.roleKind === "superUser") ||
+			(!callerIsTenantAdministrator &&
+				(requestedKeepsTenantAdministrator || targetHoldsTenantAdministrator))
 		)
 			return json({ error: "forbidden" }, 403);
 		const organizationIds = organizations.map(
