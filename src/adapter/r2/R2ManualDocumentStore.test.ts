@@ -27,6 +27,7 @@ const document: ManualDocument = {
 	steps: [
 		{
 			stepNumber: 1,
+			heading: "Save the file",
 			instruction: "Click save",
 			sceneRecordingId: "recording-1" as RecordingId,
 			sceneRecordingOffsetSeconds: 12,

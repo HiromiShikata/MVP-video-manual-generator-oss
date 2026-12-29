@@ -82,6 +82,22 @@ const createWriter = (fetch: OpenAiFetch) =>
 		fetch,
 	});
 
+// The request input is one user item whose content holds scene parts and one
+// input_text part carrying the JSON payload (messages, occurrences, ...).
+const requestPayload = (input: RequestInputItem[]): Record<string, unknown> => {
+	const payloads = input
+		.flatMap((item) => ("content" in item ? item.content : [item]))
+		.filter(
+			(part) => part.type === "input_text" && (part.text ?? "").startsWith("{"),
+		)
+		.map((part) => JSON.parse(part.text ?? "") as Record<string, unknown>)
+		.filter((payload) => "messages" in payload);
+	if (payloads.length !== 1) {
+		throw new Error(`expected one payload part, found ${payloads.length}`);
+	}
+	return payloads[0] as Record<string, unknown>;
+};
+
 describe("OpenAiManualStepWriter request", () => {
 	it("includes rejected steps and instructions for occurrence-bounded offsets and absent prerequisites", () => {
 		const rejectedSteps = [
@@ -98,8 +114,8 @@ describe("OpenAiManualStepWriter request", () => {
 				},
 				openAiManualStepModel,
 			),
-		) as { instructions: string; input: string };
-		const input = JSON.parse(body.input) as Record<string, unknown>;
+		) as { instructions: string; input: RequestInputItem[] };
+		const input = requestPayload(body.input);
 
 		expect(input.rejectedSteps).toEqual(rejectedSteps);
 		expect(body.instructions).toContain(
@@ -116,10 +132,8 @@ describe("OpenAiManualStepWriter request", () => {
 	it("sends an empty rejectedSteps array when none were provided", () => {
 		const body = JSON.parse(
 			buildOpenAiManualStepRequestBody(source, openAiManualStepModel),
-		) as { input: string };
-		expect(
-			(JSON.parse(body.input) as Record<string, unknown>).rejectedSteps,
-		).toEqual([]);
+		) as { input: RequestInputItem[] };
+		expect(requestPayload(body.input).rejectedSteps).toEqual([]);
 	});
 
 	it("posts to the responses endpoint with bearer auth, JSON content type and the chosen model", async () => {

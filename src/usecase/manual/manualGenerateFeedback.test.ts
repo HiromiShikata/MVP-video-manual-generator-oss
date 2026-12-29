@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { ManualFeedback } from "../../domain/manual/ManualFeedback";
 import type { ManualVersion } from "../../domain/manual/ManualVersion";
-import type { ManualId } from "../../domain/shared/ids";
 import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
+import type { ManualId } from "../../domain/shared/ids";
+import type { RecordingFrame } from "../workAnalysis/workAnalysisPorts";
 import { manualGenerate } from "./manualGenerate";
 import type {
 	ManualDocumentStore,
@@ -39,6 +40,16 @@ const draft: ManualStepDraft = {
 		},
 	],
 };
+
+// Covers the draft step at offset 10 inside the occurrence above.
+const defaultRecordingFrames: RecordingFrame[] = [
+	{
+		recordingId: "recording-1",
+		offsetSeconds: 10,
+		imageBytes: new Uint8Array([1, 2, 3]),
+		imageMimeType: "image/png",
+	},
+];
 
 const createFakes = (
 	feedbacks: ManualFeedback[],
@@ -84,6 +95,9 @@ const createFakes = (
 		savedVersions,
 		deps: {
 			sourceReader: { readManualSource: async () => source },
+			frameSource: {
+				readRecordingFrames: async () => defaultRecordingFrames,
+			},
 			stepWriter: {
 				writeManualStepDraft: async (input: ManualSource) => {
 					stepWriterInputs.push(input);
