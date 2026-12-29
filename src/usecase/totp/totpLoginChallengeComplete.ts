@@ -27,6 +27,14 @@ export const totpLoginChallengeComplete = async (input: {
 	)
 		return { kind: "expired" as const };
 	if (challenge.step === "totpEnrollment") {
+		const since = new Date(
+			input.nowMilliseconds - 15 * 60_000,
+		).toISOString() as never;
+		if (
+			(await input.repository.countRecentAttempts(input.user.userId, since)) >=
+			5
+		)
+			return { kind: "blocked" as const };
 		if (challenge.enrollmentCodeAcceptedAt == null)
 			return { kind: "invalidEnrollmentCode" as const };
 		if (challenge.encryptedSecret === null) return { kind: "expired" as const };

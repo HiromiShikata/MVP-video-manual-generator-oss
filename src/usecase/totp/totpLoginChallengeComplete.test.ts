@@ -30,6 +30,7 @@ const setup = (
 		challenge?: boolean;
 		consumeChallenge?: boolean;
 		enrollmentCodeAccepted?: boolean;
+		recentAttempts?: number;
 	} = {},
 ) => {
 	const savedEnrollments: unknown[] = [];
@@ -50,6 +51,7 @@ const setup = (
 					},
 		),
 		recordAttempt: vi.fn(async () => undefined),
+		countRecentAttempts: vi.fn(async () => overrides.recentAttempts ?? 0),
 		consumeTimeStep: vi.fn(async () => true),
 		consumeChallenge: vi.fn(async () => overrides.consumeChallenge !== false),
 		saveEnrollment: vi.fn(async (enrollment: unknown) => {
@@ -100,6 +102,27 @@ describe("totpLoginChallengeComplete", () => {
 			expect(savedEnrollments).toHaveLength(0);
 		},
 	);
+
+	it("blocks enrollment completion after five recent failed attempts without checking the code", async () => {
+		const { repository, cipher, savedEnrollments } = setup({
+			recentAttempts: 5,
+		});
+		const code = await generateTotpCode(issuedSecret, nowMilliseconds);
+
+		const result = await totpLoginChallengeComplete({
+			challengeToken,
+			code,
+			user,
+			repository,
+			cipher,
+			nowMilliseconds,
+			now,
+		});
+
+		expect(result).toEqual({ kind: "blocked" });
+		expect(savedEnrollments).toEqual([]);
+		expect(repository.consumeTimeStep).not.toHaveBeenCalled();
+	});
 
 	it("rejects enrollment completion when the enrollment code was not accepted", async () => {
 		const code = await generateTotpCode(issuedSecret, nowMilliseconds);

@@ -577,6 +577,34 @@ describe("worker TOTP HTTP contract", () => {
 		expect(await json(report)).toMatchObject({ remainingRecoveryCodes: 9 });
 	});
 
+	it("limits five wrong codes on enrollment confirmation to 429 within the window", async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date("2026-12-27T00:00:00.000Z"));
+		const { environment, fixture } = await createEnvironment(
+			"two-factor-authentication",
+		);
+		const initial = await login(environment, fixture.email);
+		const enrollment = await worker.fetch(
+			request("/api/me/totp/enrollment", "POST", undefined, cookie(initial)),
+			environment as never,
+		);
+		expect(enrollment.status).toBe(201);
+		for (let attempt = 0; attempt < 5; attempt += 1) {
+			const failure = await worker.fetch(
+				request("/api/me/totp", "PUT", { code: "000000" }, cookie(initial)),
+				environment as never,
+			);
+			expect(failure.status).toBe(400);
+			expect(await json(failure)).toEqual({ error: "invalidTotpCode" });
+		}
+		const blocked = await worker.fetch(
+			request("/api/me/totp", "PUT", { code: "000000" }, cookie(initial)),
+			environment as never,
+		);
+		expect(blocked.status).toBe(429);
+		expect(await json(blocked)).toEqual({ error: "tooManyTotpAttempts" });
+	});
+
 	it("limits five failed codes across challenges and clears the window", async () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date("2026-12-27T00:00:00.000Z"));
