@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ManualVersion } from "../../domain/manual/ManualVersion";
 import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
 import type { ManualId } from "../../domain/shared/ids";
@@ -68,6 +68,30 @@ const createFakes = (versionSaveFailuresBeforeSuccess: number) => {
 			frameSource: {
 				readRecordingFrames: async () => defaultRecordingFrames,
 			},
+			recordingSegmentSource: {
+				listSegments: async () => [
+					{
+						segmentSequenceNumber: 1,
+						segmentByteSize: 1,
+						receivedAt: "2026-12-26T01:00:00Z",
+						durationSeconds: 100,
+					},
+				],
+			},
+			recordingAudioSource: {
+				readRecordingSegments: async () => [
+					{
+						recordingId: "recording-1",
+						segmentSequenceNumber: 1,
+						audioBytes: new Uint8Array([1]),
+						audioMimeType: "audio/webm",
+					},
+				],
+			},
+			recordingSegmentTranscriber: {
+				transcribeRecordingSegment: async () => "transcript",
+			},
+			logError: vi.fn(),
 			stepWriter: { writeManualStepDraft: async () => draft },
 			manualRepository: {
 				findManualByWorkId: async () => ({
