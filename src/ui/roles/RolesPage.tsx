@@ -3,7 +3,8 @@ import type { TenantOption } from "../users/UsersPage";
 export type PermissionCode =
 	| "shareKnowledge"
 	| "registerUser"
-	| "viewAcrossOrganizations";
+	| "viewAcrossOrganizations"
+	| "viewAuditLog";
 export type RoleRow = {
 	roleId: string;
 	roleName: string;
@@ -14,6 +15,7 @@ const permissions: [string, PermissionCode][] = [
 	["知識を共有する", "shareKnowledge"],
 	["ユーザーを登録する", "registerUser"],
 	["組織を横断して見る", "viewAcrossOrganizations"],
+	["監査ログの閲覧", "viewAuditLog"],
 ];
 export function RolesPage({
 	roles,

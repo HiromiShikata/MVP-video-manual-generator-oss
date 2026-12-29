@@ -55,3 +55,11 @@ describe("roles page", () => {
 		});
 	});
 });
+
+describe("audit log permission", () => {
+	it("shows the 監査ログの閲覧 label for viewAuditLog", () => {
+		render(<RolesPage roles={[]} />);
+		fireEvent.click(screen.getByRole("button", { name: "ロールを追加" }));
+		expect(screen.getByText("監査ログの閲覧")).toBeInTheDocument();
+	});
+});

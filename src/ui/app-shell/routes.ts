@@ -7,6 +7,7 @@ export const routeCodes = [
 	"organizations",
 	"positions",
 	"roles",
+	"auditLogs",
 ] as const;
 
 export type RouteCode = (typeof routeCodes)[number];
@@ -38,17 +39,21 @@ export const routeLabels: Record<RouteCode, string> = {
 	organizations: "組織",
 	positions: "役職",
 	roles: "ロール",
+	auditLogs: "監査ログ",
 };
 
 export const routePathOf = (
 	code: RouteCode,
 	detailId?: string | null,
 ): string =>
-	detailId === null || detailId === undefined
-		? `/${code}`
-		: `/${code}/${encodeURIComponent(detailId)}`;
+	code === "auditLogs"
+		? "/audit-logs"
+		: detailId === null || detailId === undefined
+			? `/${code}`
+			: `/${code}/${encodeURIComponent(detailId)}`;
 
 export const routeOfPathname = (pathname: string): AppRoute => {
+	if (pathname === "/audit-logs") return { code: "auditLogs", detailId: null };
 	const match = /^\/([^/]+)(?:\/([^/]+))?$/.exec(pathname);
 	if (match === null) return { code: defaultRouteCode, detailId: null };
 	const code = routeCodes.find((routeCode) => routeCode === match[1]);

@@ -62,4 +62,23 @@ describe("application shell", () => {
 		expect(usersLink).toHaveAttribute("aria-current", "page");
 		expect(usersLink).toHaveAttribute("href", "/users");
 	});
+	it("hides the audit-log link when the user lacks viewAuditLog", () => {
+		render(
+			<AppShell
+				currentUser={{
+					...currentUser,
+					roleKind: "tenantAdministrator",
+					permissionCodes: [],
+				}}
+				activeRoute="users"
+				recordingControlSlot={null}
+				auditLogEnabled={true}
+			>
+				内容
+			</AppShell>,
+		);
+		expect(
+			screen.queryByRole("link", { name: "監査ログ" }),
+		).not.toBeInTheDocument();
+	});
 });

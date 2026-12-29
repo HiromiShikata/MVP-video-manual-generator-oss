@@ -1,11 +1,14 @@
 import { verifyPassword } from "../domain/account/hashPassword";
 import { hashPassword } from "../domain/account/passwordHashing";
+import type { AuditLogEntry } from "../domain/auditLog/AuditLogEntry";
+import { auditLogRouteOf } from "../domain/auditLog/auditLogRouteOf";
 import { createTenantDefinedRole } from "../domain/role/Role";
 import type { Role } from "../domain/role/Role";
 import type { UtcIso8601 } from "../domain/shared/UtcIso8601";
 import type { TenantId, UserId } from "../domain/shared/ids";
 import type { User } from "../domain/user/User";
 import type { ApplicationDependencies } from "./ApplicationDependencies";
+import { clientIpAddressOf } from "./clientIpAddress";
 import { tokenFrom, tokenHash } from "./sessionToken";
 
 const json = (body: unknown, status = 200): Response =>
@@ -100,6 +103,17 @@ const currentUserShape = async (
 };
 const usageDayJst = (now: UtcIso8601): string =>
 	new Date(Date.parse(now) + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+const saveAuditLog = async (
+	entry: AuditLogEntry,
+	dependencies: ApplicationDependencies,
+) => {
+	if (dependencies.auditLogEntryRepository === undefined) return;
+	try {
+		await dependencies.auditLogEntryRepository.saveAuditLogEntry(entry);
+	} catch (error) {
+		console.error(error);
+	}
+};
 
 export const handleRequest = async (
 	request: Request,
@@ -128,8 +142,21 @@ export const handleRequest = async (
 				password: body.password,
 				passwordHash: credential.passwordHash,
 			}))
-		)
+		) {
+			await saveAuditLog(
+				{
+					auditLogEntryId: crypto.randomUUID(),
+					...auditLogRouteOf(request.method, url.pathname),
+					tenantId: credential?.user.tenantId ?? null,
+					actorUserId: credential?.user.userId ?? null,
+					result: "failed",
+					occurredAt: dependencies.now(),
+					clientIpAddress: clientIpAddressOf(request),
+				},
+				dependencies,
+			);
 			return json({ error: "invalidCredentials" }, 401);
+		}
 		const token = randomHex(32);
 		const expiresAt = new Date(
 			Date.parse(dependencies.now()) + 7 * 24 * 60 * 60 * 1000,
@@ -139,6 +166,18 @@ export const handleRequest = async (
 			userId: credential.user.userId,
 			expiresAt,
 		});
+		await saveAuditLog(
+			{
+				auditLogEntryId: crypto.randomUUID(),
+				...auditLogRouteOf(request.method, url.pathname),
+				tenantId: credential.user.tenantId,
+				actorUserId: credential.user.userId,
+				result: "succeeded",
+				occurredAt: dependencies.now(),
+				clientIpAddress: clientIpAddressOf(request),
+			},
+			dependencies,
+		);
 		return new Response(
 			JSON.stringify({
 				user: await currentUserShape(credential.user, dependencies),
@@ -185,6 +224,19 @@ export const handleRequest = async (
 			if (!/^[0-9a-f]{64}$/i.test(rawToken))
 				await dependencies.sessionRepository.deleteSession(rawToken);
 		}
+		if (currentUser !== null)
+			await saveAuditLog(
+				{
+					auditLogEntryId: crypto.randomUUID(),
+					...auditLogRouteOf(request.method, url.pathname),
+					tenantId: currentUser.tenantId,
+					actorUserId: currentUser.userId,
+					result: "succeeded",
+					occurredAt: dependencies.now(),
+					clientIpAddress: clientIpAddressOf(request),
+				},
+				dependencies,
+			);
 		return new Response(null, { status: 204 });
 	}
 	if (!["/api/me", "/api/sessions", ...tenantPaths].includes(url.pathname))

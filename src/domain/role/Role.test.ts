@@ -20,6 +20,7 @@ describe("role creation", () => {
 				"shareKnowledge",
 				"registerUser",
 				"viewAcrossOrganizations",
+				"viewAuditLog",
 			],
 		});
 	});
@@ -29,7 +30,7 @@ describe("role creation", () => {
 			roleKind: "tenantAdministrator",
 			tenantId,
 			roleName: "Owner",
-			permissionCodes: ["shareKnowledge", "registerUser"],
+			permissionCodes: ["shareKnowledge", "registerUser", "viewAuditLog"],
 		});
 	});
 
@@ -64,6 +65,30 @@ describe("role creation", () => {
 				roleName: " Shift Lead ",
 				permissionCodes: [...permissionCodes],
 			},
+		});
+	});
+});
+
+describe("audit log permission", () => {
+	const tenantId = "tenant-1" as TenantId;
+	const permissionCodes = ["registerUser", "shareKnowledge"] as const;
+
+	it("gives the super user and tenant administrator viewAuditLog", () => {
+		expect(createSuperUserRole().permissionCodes).toContain("viewAuditLog");
+		expect(createTenantAdministratorRole(tenantId).permissionCodes).toContain(
+			"viewAuditLog",
+		);
+	});
+
+	it("does not add viewAuditLog to a tenant-defined role unless selected", () => {
+		const result = createTenantDefinedRole({
+			tenantId,
+			roleName: "Reader",
+			permissionCodes: [...permissionCodes],
+		});
+		expect(result).toEqual({
+			status: "ok",
+			role: expect.objectContaining({ permissionCodes }),
 		});
 	});
 });
