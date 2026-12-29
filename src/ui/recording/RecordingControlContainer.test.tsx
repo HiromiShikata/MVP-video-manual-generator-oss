@@ -285,23 +285,36 @@ describe("RecordingControlContainer", () => {
 
 	it("dispatches recording-updated when the browser ends screen sharing", async () => {
 		const { displayTrack } = installMediaFakes();
-		vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-			if (init?.method === "POST" && input === "/api/recordings")
-				return new Response(JSON.stringify({ recordingId: "recording-1" }), {
-					status: 201,
-				});
-			return new Response(JSON.stringify({}), { status: 200 });
-		});
+		const fetchMock = vi
+			.spyOn(globalThis, "fetch")
+			.mockImplementation(async (input, init) => {
+				if (init?.method === "POST" && input === "/api/recordings")
+					return new Response(JSON.stringify({ recordingId: "recording-1" }), {
+						status: 201,
+					});
+				return new Response(JSON.stringify({}), { status: 200 });
+			});
 		const updated = vi.fn();
 		window.addEventListener("recording-updated", updated);
 		render(<RecordingControlContainer />);
 		fireEvent.click(screen.getByRole("button", { name: "録画を開始" }));
 		await screen.findByRole("button", { name: "停止" });
+		await waitFor(() => expect(updated).toHaveBeenCalled());
+		updated.mockClear();
 		const ended = displayTrack.addEventListener.mock.calls.find(
 			([eventName]) => eventName === "ended",
 		)?.[1] as (() => void) | undefined;
 		ended?.();
 		await waitFor(() => expect(updated).toHaveBeenCalled());
+		await waitFor(() =>
+			expect(
+				fetchMock.mock.calls.some(
+					([input, init]) =>
+						String(input).endsWith("/recording-1/stop") &&
+						init?.method === "POST",
+				),
+			).toBe(true),
+		);
 		window.removeEventListener("recording-updated", updated);
 	});
 
