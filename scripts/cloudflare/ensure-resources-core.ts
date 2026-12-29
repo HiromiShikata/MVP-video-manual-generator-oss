@@ -3,8 +3,8 @@ import {
 	type EnvironmentName,
 	parseWranglerConfig,
 	resourceNamesFor,
-	withAssetsDirectoryRelativeTo,
 	withD1DatabaseId,
+	withAssetsDirectoryRelativeTo,
 	withEntryRelativeTo,
 	withMigrationsDirectoryRelativeTo,
 } from "./deploy-config";
