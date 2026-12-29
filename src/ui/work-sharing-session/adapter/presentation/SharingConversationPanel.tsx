@@ -43,7 +43,7 @@ export const SharingConversationPanel = ({
 						aria-label={microphoneActive ? "マイク オン" : "マイク オフ"}
 						className={cn(
 							"h-4 w-4",
-							microphoneActive ? "text-recording" : "text-neutral-400",
+							microphoneActive ? "text-red-600" : "text-neutral-400",
 						)}
 					/>
 				) : null}

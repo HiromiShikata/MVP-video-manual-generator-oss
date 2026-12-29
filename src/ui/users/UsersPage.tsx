@@ -108,7 +108,7 @@ export function UsersPage({
 						/>
 					</label>
 					{nameError ? (
-						<span className="text-sm text-error">名前は必須です</span>
+						<span className="text-sm text-red-700">名前は必須です</span>
 					) : null}
 					<label>
 						メールアドレス

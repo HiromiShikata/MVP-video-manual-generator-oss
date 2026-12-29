@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import colors from "tailwindcss/colors";
 import { describe, expect, it } from "vitest";
+import tailwindConfiguration from "../../../tailwind.config";
 
 const styles = readFileSync(
 	resolve(process.cwd(), "src/ui/styles.css"),
@@ -69,13 +70,13 @@ describe("brand palette variables", () => {
 	it("keeps the status and page colours equal to the values used before the flag", () => {
 		expect(flagOff["--color-error"].toLowerCase()).toBe("#b91c1c");
 		expect(flagOff["--color-recording"].toLowerCase()).toBe("#dc2626");
-		expect(flagOff["--color-selected"].toLowerCase()).toBe("#000000");
 		expect(flagOff["--color-page"].toLowerCase()).toBe("#ffffff");
+		expect(flagOff["--color-error"]).toBe(colors.red[700].toLowerCase());
+		expect(flagOff["--color-recording"]).toBe(colors.red[600].toLowerCase());
 	});
 
 	it("maps the brand values from the approved palette when the flag is on", () => {
 		expect(hexOf(flagOn["--color-page"])).toBe("FBFAF7");
-		expect(hexOf(flagOn["--color-selected"])).toBe("1D4E89");
 		expect(hexOf(flagOn["--color-error"])).toBe("B91C1C");
 		expect(hexOf(flagOn["--color-recording"])).toBe("DC2626");
 		expect(hexOf(flagOn["--color-success"])).toBe("166534");
@@ -109,11 +110,21 @@ describe("brand palette variables", () => {
 			["#B91C1C", "#FFFFFF"],
 			["#B91C1C", flagOn["--color-page"]],
 			["#166534", "#FFFFFF"],
-			["#FFFFFF", flagOn["--color-selected"]],
 		];
 		for (const [foreground, background] of pairs)
 			expect(
 				contrastRatio(hexOf(foreground), hexOf(background)),
 			).toBeGreaterThanOrEqual(4.5);
+	});
+});
+
+describe("tailwind red shades resolve to the status tokens", () => {
+	it("maps red-700 to the error token and red-600 to the recording token", () => {
+		expect(tailwindConfiguration.theme?.extend?.colors).toMatchObject({
+			red: {
+				600: "var(--color-recording)",
+				700: "var(--color-error)",
+			},
+		});
 	});
 });

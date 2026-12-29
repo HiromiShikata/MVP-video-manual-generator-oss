@@ -38,7 +38,7 @@ export function EditedVideoRenderPanel({
 				</output>
 			</div>
 			{status === "failed" && errorMessage !== null ? (
-				<p className="text-sm text-error" role="alert">
+				<p className="text-sm text-red-700" role="alert">
 					{errorMessage}
 				</p>
 			) : null}

@@ -23,7 +23,6 @@
 	--color-sidebar-line: #e5e5e5;
 	--color-sidebar-hover: #f5f5f5;
 	--color-sidebar-active: transparent;
-	--color-selected: #000000;
 	--color-page: #ffffff;
 	--color-error: #b91c1c;
 	--color-recording: #dc2626;
@@ -55,7 +54,6 @@
 	--color-sidebar-line: #2c4a70;
 	--color-sidebar-hover: #1f4a7d;
 	--color-sidebar-active: #1d4e89;
-	--color-selected: #1d4e89;
 	--color-page: #fbfaf7;
 	color: #1f2937;
 }

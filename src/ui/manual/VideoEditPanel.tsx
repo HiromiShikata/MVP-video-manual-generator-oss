@@ -144,7 +144,7 @@ export function VideoEditPanel({
 				</Button>
 			</div>
 			{rangeErrorMessage !== null ? (
-				<p className="text-sm text-error" role="alert">
+				<p className="text-sm text-red-700" role="alert">
 					{rangeErrorMessage}
 				</p>
 			) : null}

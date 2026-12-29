@@ -21,7 +21,7 @@ export function ManualListPanel({
 					aria-pressed={item.manualId === selectedManualId}
 					className={`rounded px-3 py-2 text-left text-sm ${
 						item.manualId === selectedManualId
-							? "bg-selected text-white"
+							? "bg-black text-white"
 							: "bg-white text-black hover:bg-neutral-100"
 					}`}
 					key={item.manualId}

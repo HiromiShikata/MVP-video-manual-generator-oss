@@ -214,7 +214,7 @@ export function RecordingListPage({
 										{recording.recordingStatus === "recording" ? (
 											<span
 												aria-hidden="true"
-												className="h-2 w-2 rounded-full bg-recording"
+												className="h-2 w-2 rounded-full bg-red-600"
 											/>
 										) : null}
 										{recording.interrupted

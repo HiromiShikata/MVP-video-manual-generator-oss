@@ -11,6 +11,7 @@ const tailwindConfiguration: Config = {
 	theme: {
 		extend: {
 			colors: {
+				red: { 600: variable("recording"), 700: variable("error") },
 				border: "#e5e5e5",
 				foreground: "#171717",
 				muted: "#737373",
@@ -23,10 +24,6 @@ const tailwindConfiguration: Config = {
 					hover: variable("action-hover"),
 				},
 				"login-action": variable("login-action"),
-				selected: variable("selected"),
-				error: variable("error"),
-				recording: variable("recording"),
-				success: variable("success"),
 				sidebar: {
 					DEFAULT: variable("sidebar"),
 					ink: variable("sidebar-ink"),
