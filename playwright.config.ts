@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { ownerStorageStatePath } from "./src/e2e/loginFixture";
 
 const port = 8787;
 const baseURL = `http://localhost:${port}`;
@@ -16,7 +17,18 @@ export default defineConfig({
 		trace: "retain-on-failure",
 		screenshot: "only-on-failure",
 	},
-	projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+	projects: [
+		{ name: "setup", testMatch: /ownerSignIn\.setup\.ts$/ },
+		{
+			name: "chromium",
+			testIgnore: /ownerSignIn\.setup\.ts$/,
+			dependencies: ["setup"],
+			use: {
+				...devices["Desktop Chrome"],
+				storageState: ownerStorageStatePath,
+			},
+		},
+	],
 	webServer: {
 		command: "bash scripts/e2e/start-local-worker.sh",
 		url: `${baseURL}/api/health`,

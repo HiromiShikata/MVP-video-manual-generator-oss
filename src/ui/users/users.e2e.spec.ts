@@ -1,23 +1,12 @@
 import { expect, type Page, test } from "@playwright/test";
 import { expectNoVisibleOverflow } from "../../../scripts/e2e/assert-no-visible-overflow";
-import {
-	e2eDisplayName,
-	e2eLoginEmail,
-	e2eLoginPassword,
-} from "../../e2e/loginFixture";
-
-const logIn = async (page: Page) => {
-	await page.goto("/");
-	await page.getByLabel("メールアドレス").fill(e2eLoginEmail);
-	await page.getByLabel("パスワード").fill(e2eLoginPassword);
-	await page.getByRole("button", { name: "ログイン" }).click();
-	await expect(page.getByRole("banner")).toContainText(e2eDisplayName);
-};
+import { e2eDisplayName } from "../../e2e/loginFixture";
 
 test("ユーザー keeps every user column within a 390px viewport", async ({
 	page,
 }) => {
-	await logIn(page);
+	await page.goto("/");
+	await expect(page.getByRole("banner")).toContainText(e2eDisplayName);
 	await page
 		.getByRole("navigation", { name: "管理メニュー" })
 		.getByRole("link", { name: "ユーザー" })
