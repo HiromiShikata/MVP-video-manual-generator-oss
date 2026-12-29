@@ -1,18 +1,18 @@
+import type { ManualDocument } from "../../domain/manual/createManualDocument";
 import type { Manual } from "../../domain/manual/Manual";
 import type { ManualFeedback } from "../../domain/manual/ManualFeedback";
 import type { ManualVersion } from "../../domain/manual/ManualVersion";
 import type { VideoEditInstruction } from "../../domain/manual/VideoEditInstruction";
-import type { ManualDocument } from "../../domain/manual/createManualDocument";
-import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
 import type {
 	ManualId,
 	RecordingId,
 	TenantId,
 	UserId,
 } from "../../domain/shared/ids";
+import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
 import type {
-	CountOperationResult,
 	CountedOperation,
+	CountOperationResult,
 } from "../../domain/usage/UsageCount";
 
 export type ManualSourceMessage = {
@@ -35,9 +35,7 @@ export type ManualSource = {
 };
 
 export type ManualGenerationTrigger =
-	| "manualCreate"
-	| "sharingEnd"
-	| "feedback";
+	"manualCreate" | "sharingEnd" | "feedback";
 
 export type ManualGenerationFailure = {
 	failureId: string;

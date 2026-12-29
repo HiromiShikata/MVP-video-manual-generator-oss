@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AccountStatus, User } from "../user/User";
-import type { WorkSharingRequest } from "./WorkSharingRequest";
 import { canViewSharingConversation } from "./canViewSharingConversation";
+import type { WorkSharingRequest } from "./WorkSharingRequest";
 
 const request: WorkSharingRequest = {
 	workSharingRequestId: "request-1",

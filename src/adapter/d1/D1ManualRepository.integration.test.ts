@@ -2,11 +2,11 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { type PlatformProxy, getPlatformProxy } from "wrangler";
+import { getPlatformProxy, type PlatformProxy } from "wrangler";
 import type { Manual } from "../../domain/manual/Manual";
 import type { ManualVersion } from "../../domain/manual/ManualVersion";
-import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
 import type { ManualId } from "../../domain/shared/ids";
+import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
 import type { D1Like } from "./D1Like";
 import { D1ManualRepository } from "./D1ManualRepository";
 

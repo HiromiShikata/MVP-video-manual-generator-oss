@@ -1,6 +1,7 @@
 import type { SharingMessage } from "../../domain/sharing/SharingMessage";
 import type { SharingMessageRepository } from "../../usecase/sharing/sharingPorts";
 import type { D1Like } from "./D1Like";
+
 type SharingMessageRow = {
 	work_sharing_session_id: string;
 	speaker: SharingMessage["speaker"];

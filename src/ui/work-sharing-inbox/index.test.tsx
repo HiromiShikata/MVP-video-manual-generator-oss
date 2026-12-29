@@ -223,7 +223,7 @@ describe("WorkSharingRequestInboxPage", () => {
 		async ({ label, title, body }) => {
 			const fetchMock = vi
 				.spyOn(globalThis, "fetch")
-				.mockImplementation(async (input, init) => {
+				.mockImplementation(async (input, _init) => {
 					const url = String(input);
 					if (url === "/api/work-sharing-requests")
 						return jsonResponse([request("request-1", "work-1", 25)]);

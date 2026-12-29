@@ -32,6 +32,7 @@ export const WorkSharingRequestListItem = ({
 			<span className="flex items-center gap-2 font-medium text-neutral-950">
 				{unread ? (
 					<span
+						role="img"
 						aria-label="未読"
 						className="inline-block h-2 w-2 rounded-full bg-neutral-950"
 					/>

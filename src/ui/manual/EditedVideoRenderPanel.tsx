@@ -1,10 +1,7 @@
 import { Button } from "../../components/ui/button";
 
 export type EditedVideoRenderStatus =
-	| "idle"
-	| "rendering"
-	| "saving"
-	| "failed";
+	"idle" | "rendering" | "saving" | "failed";
 
 export type EditedVideoRenderPanelProperties = {
 	status: EditedVideoRenderStatus;

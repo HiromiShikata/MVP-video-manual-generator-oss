@@ -594,7 +594,7 @@ describe("useRecordingSession", () => {
 				recorder.emit([1]);
 				recorder.emit([2]);
 			});
-			let stopOutcome: unknown = undefined;
+			let stopOutcome: unknown;
 			await act(async () => {
 				const stopping = result.current.stop().then(
 					() => undefined,

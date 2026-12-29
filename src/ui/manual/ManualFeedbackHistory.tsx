@@ -22,9 +22,9 @@ export function ManualFeedbackHistory({
 	return (
 		<section className="flex flex-col gap-3">
 			<ul className="flex flex-col gap-3">
-				{feedbacks.map((feedback, index) => (
+				{feedbacks.map((feedback) => (
 					<li
-						key={`${feedback.manualVersionNumber}-${feedback.submittedAt}-${index}`}
+						key={`${feedback.manualVersionNumber}-${feedback.submittedAt}-${feedback.feedbackText}`}
 						className="flex flex-col gap-1 text-sm"
 					>
 						<p className="text-xs text-neutral-500">

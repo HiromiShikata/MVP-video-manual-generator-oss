@@ -119,7 +119,7 @@ describe("WorkSharingSessionPage", () => {
 	it("posts the end sharing request", async () => {
 		const fetchMock = vi
 			.spyOn(globalThis, "fetch")
-			.mockImplementation(async (input, init) =>
+			.mockImplementation(async (_input, init) =>
 				init?.method === "POST" ? jsonResponse({}) : jsonResponse([]),
 			);
 		renderSession("voice");
@@ -142,7 +142,7 @@ describe("WorkSharingSessionPage", () => {
 	});
 
 	it("shows an alert and keeps the typed text when sending fails", async () => {
-		vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) =>
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) =>
 			init?.method === "POST"
 				? jsonResponse({ error: "failed" }, 500)
 				: jsonResponse([]),

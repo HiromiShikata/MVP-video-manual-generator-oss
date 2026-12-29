@@ -1,5 +1,5 @@
-import type { SharingMessage } from "../../domain/sharing/SharingMessage";
 import { canViewSharingConversation } from "../../domain/sharing/canViewSharingConversation";
+import type { SharingMessage } from "../../domain/sharing/SharingMessage";
 import type { User } from "../../domain/user/User";
 import type { SharingUseCaseDependencies } from "./sharingPorts";
 export const sharingMessageList = async (

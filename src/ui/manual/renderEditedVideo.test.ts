@@ -446,9 +446,12 @@ describe("createEditedVideoRecorder", () => {
 
 		expect(recorder).toBeDefined();
 		expect(recorderConstructed).toHaveBeenCalledOnce();
-		expect(
-			(recorderConstructed.mock.calls[0]?.[0] as MediaStreamCtor).getTracks(),
-		).toEqual([canvasTrack, ...audioTracks]);
+		const constructedStream = recorderConstructed.mock
+			.calls[0]?.[0] as MediaStreamCtor;
+		expect(constructedStream.getTracks()).toEqual([
+			canvasTrack,
+			...audioTracks,
+		]);
 		expect((recorder as RecorderCtor).receivedStream).toEqual(stream);
 		expect((recorder as RecorderCtor).options).toEqual({
 			mimeType: "video/webm",
@@ -656,11 +659,13 @@ describe("createBrowserEditedVideoRecorder", () => {
 		const blob = await recorder.stop();
 
 		expect(canvas.captureStream).toHaveBeenCalledWith(30);
-		expect(
-			(
-				recorderInstance?.receivedStream as { getTracks(): unknown[] }
-			).getTracks(),
-		).toEqual([...videoTracks, ...audioTracks]);
+		const receivedStream = recorderInstance?.receivedStream as {
+			getTracks(): unknown[];
+		};
+		expect(receivedStream.getTracks()).toEqual([
+			...videoTracks,
+			...audioTracks,
+		]);
 		expect(receivedOptions).toEqual({ mimeType: "video/webm" });
 		expect(recorderInstance?.start).toHaveBeenCalledOnce();
 		expect(await blob.text()).toBe("firstsecond");

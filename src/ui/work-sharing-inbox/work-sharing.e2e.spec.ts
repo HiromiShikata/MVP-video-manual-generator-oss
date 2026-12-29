@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { expectNoVisibleOverflow } from "../../../scripts/e2e/assert-no-visible-overflow";
 import {
 	e2eDisplayName,

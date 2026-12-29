@@ -1,7 +1,6 @@
 import { buildInitialAccountStatements } from "../../src/application/initialAccount";
 import { hashPassword } from "../../src/domain/account/hashPassword";
 import { createTenantAdministratorRole } from "../../src/domain/role/Role";
-import type { UtcIso8601 } from "../../src/domain/shared/UtcIso8601";
 import type {
 	OrganizationId,
 	PositionId,
@@ -9,6 +8,7 @@ import type {
 	TenantId,
 	UserId,
 } from "../../src/domain/shared/ids";
+import type { UtcIso8601 } from "../../src/domain/shared/UtcIso8601";
 import {
 	e2eDisplayName,
 	e2eLoginEmail,

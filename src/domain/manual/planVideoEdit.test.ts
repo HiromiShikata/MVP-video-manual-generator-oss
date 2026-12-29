@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { VideoEditAction } from "./VideoEditInstruction";
 import { planVideoEdit } from "./planVideoEdit";
+import type { VideoEditAction } from "./VideoEditInstruction";
 
 const keep = (startOffsetSeconds: number, endOffsetSeconds: number) => ({
 	kind: "keep",

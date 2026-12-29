@@ -6,15 +6,7 @@ import {
 	screen,
 	waitFor,
 } from "@testing-library/react";
-import {
-	afterEach,
-	beforeAll,
-	beforeEach,
-	describe,
-	expect,
-	it,
-	vi,
-} from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { RecordingControlContainer } from "./RecordingControlContainer";
 import {
 	RecordingUploadRejectedError,

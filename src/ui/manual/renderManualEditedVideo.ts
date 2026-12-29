@@ -1,7 +1,7 @@
 import type { VideoEditInstruction } from "../../domain/manual/VideoEditInstruction";
 import {
-	type EditedVideoInstructionRange,
 	buildEditedVideoSegments,
+	type EditedVideoInstructionRange,
 } from "./buildEditedVideoSegments";
 import {
 	buildEditedVideoRenderPlan,

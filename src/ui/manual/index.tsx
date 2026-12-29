@@ -10,7 +10,6 @@ import {
 import { ManualListPanel } from "./ManualListPanel";
 import { ManualPageHeading } from "./ManualPageHeading";
 import { ManualVideoPlayer } from "./ManualVideoPlayer";
-import type { VideoEditDraft } from "./VideoEditPanel";
 import {
 	ManualRequestError,
 	postEditedVideo,
@@ -23,6 +22,7 @@ import {
 	renderManualEditedVideo,
 } from "./renderManualEditedVideo";
 import { useManualDetail, useManualSummaries } from "./useManualRepository";
+import type { VideoEditDraft } from "./VideoEditPanel";
 
 const initialVideoEditDraft: VideoEditDraft = {
 	editAction: "cut",

@@ -5,10 +5,10 @@ import {
 	WORK_LIST_FEATURE_FLAG,
 	WORK_SHARING_FEATURE_FLAG,
 } from "../featureFlags";
-import { AppShell } from "./app-shell/AppShell";
-import { adminRouteCodes, routeLabels } from "./app-shell/routes";
 import { useAppRoute } from "./app/useAppRoute";
 import { useCurrentUser } from "./app/useCurrentUser";
+import { AppShell } from "./app-shell/AppShell";
+import { adminRouteCodes, routeLabels } from "./app-shell/routes";
 import type { CurrentUser } from "./currentUser";
 import { LoginPage } from "./login/LoginPage";
 import { ManualPage } from "./manual";

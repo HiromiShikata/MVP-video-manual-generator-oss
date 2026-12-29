@@ -3,6 +3,7 @@ import type { WorkSharingSession } from "../../domain/sharing/WorkSharingSession
 import { WorkSharingRequestAlreadyHasSessionError } from "../../usecase/sharing/sharingPorts";
 import type { D1Like } from "./D1Like";
 import { D1WorkSharingSessionRepository } from "./D1WorkSharingSessionRepository";
+
 class FakeD1 implements D1Like {
 	calls: { query: string; values: unknown[]; method: string }[] = [];
 	rows: Record<string, unknown>[] = [];

@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { describe, expect, it } from "vitest";
 import type { Recording } from "@/domain/recording/Recording";
 import type { RecordingSegment } from "@/domain/recording/RecordingSegment";
 import type { RecordingId, UserId } from "@/domain/shared/ids";
-import { describe, expect, it } from "vitest";
 import { createD1RecordingRepository } from "./D1RecordingRepository";
 
 const fakeDatabase = () => {

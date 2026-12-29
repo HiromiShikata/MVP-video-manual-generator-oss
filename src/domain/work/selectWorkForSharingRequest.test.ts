@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Work } from "./Work";
 import { selectWorkForSharingRequest } from "./selectWorkForSharingRequest";
+import type { Work } from "./Work";
 
 const work = (workId: string, dailyTimeSpentSeconds: number): Work => ({
 	workId,

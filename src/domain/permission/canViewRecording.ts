@@ -1,5 +1,5 @@
-import { canOutrankPosition } from "../position/Position";
 import type { Position } from "../position/Position";
+import { canOutrankPosition } from "../position/Position";
 import type { Role } from "../role/Role";
 import type { User } from "../user/User";
 

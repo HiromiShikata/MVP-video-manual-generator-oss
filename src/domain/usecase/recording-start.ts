@@ -1,5 +1,5 @@
-import { startRecording } from "../recording/Recording";
 import type { Recording } from "../recording/Recording";
+import { startRecording } from "../recording/Recording";
 import type { RecordingSegment } from "../recording/RecordingSegment";
 import type { RecordingId, UserId } from "../shared/ids";
 import type { User } from "../user/User";

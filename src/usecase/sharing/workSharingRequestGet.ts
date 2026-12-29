@@ -1,9 +1,9 @@
+import { canViewSharingConversation } from "../../domain/sharing/canViewSharingConversation";
 import type { WorkSharingRequest } from "../../domain/sharing/WorkSharingRequest";
 import type {
 	WorkSharingRequestRecordingClip,
 	WorkSharingRequestWorkStatistics,
 } from "../../domain/sharing/WorkSharingRequestDetailReader";
-import { canViewSharingConversation } from "../../domain/sharing/canViewSharingConversation";
 import type { User } from "../../domain/user/User";
 import type { SharingUseCaseDependencies } from "./sharingPorts";
 export const workSharingRequestGet = async (

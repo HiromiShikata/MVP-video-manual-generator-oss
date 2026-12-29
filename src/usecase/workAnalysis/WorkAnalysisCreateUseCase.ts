@@ -1,24 +1,24 @@
 import type { Recording } from "../../domain/recording/Recording";
 import { toJstCalendarDate } from "../../domain/shared/toJstCalendarDate";
 import {
-	type WorkSharingRequest,
 	createWorkSharingRequest,
+	type WorkSharingRequest,
 } from "../../domain/sharing/WorkSharingRequest";
 import type { Work } from "../../domain/work/Work";
 import {
-	type WorkOccurrence,
 	createWorkOccurrence,
+	type WorkOccurrence,
 } from "../../domain/work/WorkOccurrence";
-import type { WorkAnalysis } from "../../domain/workAnalysis/WorkAnalysis";
 import { canRunWorkAnalysis } from "../../domain/workAnalysis/canRunWorkAnalysis";
 import {
+	computeWorkUserStatistics,
 	type WorkUserStatistics,
 	type WorkUserStatisticsResult,
 	type WorkUserStatisticsSource,
-	computeWorkUserStatistics,
 } from "../../domain/workAnalysis/computeWorkUserStatistics";
 import { findPreviousDayRecorderUserIds } from "../../domain/workAnalysis/findPreviousDayRecorderUserIds";
 import { planDailyWorkSharingRequests } from "../../domain/workAnalysis/planDailyWorkSharingRequests";
+import type { WorkAnalysis } from "../../domain/workAnalysis/WorkAnalysis";
 import type {
 	ExtractedWork,
 	ExtractionRecording,

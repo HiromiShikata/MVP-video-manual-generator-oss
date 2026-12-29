@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OpenAiGptLiveGateway } from "./OpenAiGptLiveGateway";
+
 type Call = { input: RequestInfo | URL; init?: RequestInit };
 const makeFetch = (response: Response) => {
 	const calls: Call[] = [];

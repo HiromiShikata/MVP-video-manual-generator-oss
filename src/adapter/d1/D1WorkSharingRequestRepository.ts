@@ -1,6 +1,7 @@
 import type { WorkSharingRequest } from "../../domain/sharing/WorkSharingRequest";
 import type { WorkSharingRequestRepository } from "../../usecase/sharing/sharingPorts";
 import type { D1Like } from "./D1Like";
+
 type WorkSharingRequestRow = {
 	work_sharing_request_id: string;
 	recipient_user_id: string;

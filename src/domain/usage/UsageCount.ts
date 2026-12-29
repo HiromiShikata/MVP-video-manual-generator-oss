@@ -1,11 +1,9 @@
-import type { UtcIso8601 } from "../shared/UtcIso8601";
 import type { UserId } from "../shared/ids";
+import type { UtcIso8601 } from "../shared/UtcIso8601";
 
 export const DAILY_OPERATION_LIMIT = 10;
 export type CountedOperation =
-	| "startSharingSession"
-	| "requestVideoEdit"
-	| "regenerateManual";
+	"startSharingSession" | "requestVideoEdit" | "regenerateManual";
 
 export interface UsageCount {
 	userId: UserId;

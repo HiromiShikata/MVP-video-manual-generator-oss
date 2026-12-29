@@ -7,10 +7,10 @@ import {
 } from "./recordingChunkStore";
 import { createRecordingFrameCapture } from "./recordingFrameCapture";
 import {
-	type RecordingUploadQueue,
 	createRecordingUploadQueue,
 	enqueueRecordingUpload,
 	flushRecordingUploadQueue,
+	type RecordingUploadQueue,
 } from "./recordingUploadQueue";
 
 type RecordingStartResponse = { recordingId: string };

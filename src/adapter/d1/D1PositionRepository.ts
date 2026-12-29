@@ -2,6 +2,7 @@ import type { Position } from "../../domain/position/Position";
 import type { PositionRepository } from "../../domain/position/PositionRepository";
 import type { TenantId } from "../../domain/shared/ids";
 import type { D1Database } from "./D1Database";
+
 const map = (row: Record<string, unknown>): Position => ({
 	positionId: row.position_id as string,
 	tenantId: row.tenant_id as TenantId,

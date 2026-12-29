@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-	type ManualFetch,
-	ManualRequestError,
 	fetchManualDetail,
 	fetchManualSummaries,
+	type ManualFetch,
+	ManualRequestError,
 	postEditedVideo,
 	postManualFeedback,
 	postVideoEditInstruction,

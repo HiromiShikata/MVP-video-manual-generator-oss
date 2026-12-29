@@ -4,6 +4,7 @@ import {
 	type WorkSharingSessionRepository,
 } from "../../usecase/sharing/sharingPorts";
 import type { D1Like } from "./D1Like";
+
 type WorkSharingSessionRow = {
 	work_sharing_session_id: string;
 	work_sharing_request_id: string;

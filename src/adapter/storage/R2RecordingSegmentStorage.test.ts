@@ -1,5 +1,5 @@
-import type { RecordingId } from "@/domain/shared/ids";
 import { describe, expect, it } from "vitest";
+import type { RecordingId } from "@/domain/shared/ids";
 import { createR2RecordingSegmentStorage } from "./R2RecordingSegmentStorage";
 import { recordingSegmentObjectKey } from "./recordingSegmentObjectKey";
 

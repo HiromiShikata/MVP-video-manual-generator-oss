@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import type { CurrentUser } from "../currentUser";
 import {
-	type RouteCode,
 	adminRouteCodes,
 	primaryRouteCodes,
+	type RouteCode,
 	routeLabels,
 	routePathOf,
 } from "./routes";

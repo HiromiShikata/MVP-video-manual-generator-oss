@@ -2,6 +2,7 @@ import type { Organization } from "../../domain/organization/Organization";
 import type { OrganizationRepository } from "../../domain/organization/OrganizationRepository";
 import type { TenantId } from "../../domain/shared/ids";
 import type { D1Database } from "./D1Database";
+
 const map = (row: Record<string, unknown>): Organization => ({
 	organizationId: row.organization_id as string,
 	tenantId: row.tenant_id as string,

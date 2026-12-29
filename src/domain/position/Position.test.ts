@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TenantId } from "../shared/ids";
-import { canOutrankPosition } from "./Position";
 import type { Position } from "./Position";
+import { canOutrankPosition } from "./Position";
 
 const position = (tenantId: string, positionRank: number) =>
 	({ tenantId: tenantId as TenantId, positionRank }) as Position;

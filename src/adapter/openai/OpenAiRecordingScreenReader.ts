@@ -4,9 +4,9 @@ import type {
 	RecordingScreenReading,
 } from "../../usecase/workAnalysis/workAnalysisPorts";
 import {
+	extractOpenAiOutputText,
 	type OpenAiFetch,
 	OpenAiRequestError,
-	extractOpenAiOutputText,
 } from "./OpenAiManualStepWriter";
 
 export const openAiRecordingScreenReadingModel = "gpt-6.1-terra";

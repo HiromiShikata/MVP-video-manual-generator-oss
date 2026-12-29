@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { WorkSharingRequest } from "../../domain/sharing/WorkSharingRequest";
 import type { D1Like } from "./D1Like";
 import { D1WorkSharingRequestRepository } from "./D1WorkSharingRequestRepository";
+
 class FakeD1 implements D1Like {
 	calls: { query: string; values: unknown[]; method: string }[] = [];
 	rows: Record<string, unknown>[] = [];

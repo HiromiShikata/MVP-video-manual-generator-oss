@@ -1,7 +1,7 @@
-import { stopRecording } from "../recording/Recording";
-import type { Recording } from "../recording/Recording";
-import { segmentsAreContiguousFromOne } from "../recording/RecordingSegment";
 import { canControlRecording } from "../recording/canControlRecording";
+import type { Recording } from "../recording/Recording";
+import { stopRecording } from "../recording/Recording";
+import { segmentsAreContiguousFromOne } from "../recording/RecordingSegment";
 import type { RecordingId } from "../shared/ids";
 import type { User } from "../user/User";
 import type {

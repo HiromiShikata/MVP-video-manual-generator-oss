@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { ManualFeedback } from "../../domain/manual/ManualFeedback";
 import type { ManualVersion } from "../../domain/manual/ManualVersion";
-import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
 import type { ManualId } from "../../domain/shared/ids";
+import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
 import { manualGenerate } from "./manualGenerate";
 import type {
 	ManualDocumentStore,

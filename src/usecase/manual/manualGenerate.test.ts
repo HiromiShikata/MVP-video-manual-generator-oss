@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Manual } from "../../domain/manual/Manual";
 import type { ManualVersion } from "../../domain/manual/ManualVersion";
-import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
 import type { ManualId, RecordingId, UserId } from "../../domain/shared/ids";
+import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
 import type {
 	CountOperationResult,
 	UsageCount,
