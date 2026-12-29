@@ -1,16 +1,40 @@
 import { describe, expect, it } from "vitest";
+import type { RecordingId } from "../../domain/shared/ids";
 import { selectManualTranscriptSegments } from "./manualTranscriptSegments";
+
+const recordingId = "recording-1" as RecordingId;
 
 describe("selectManualTranscriptSegments", () => {
 	it.each([
 		{
 			label: "overlap in the middle of a recording",
 			segments: [
-				{ segmentSequenceNumber: 1, durationSeconds: 5 },
-				{ segmentSequenceNumber: 2, durationSeconds: 10 },
-				{ segmentSequenceNumber: 3, durationSeconds: 5 },
+				{
+					segmentSequenceNumber: 1,
+					segmentByteSize: 100,
+					receivedAt: "2026-12-29T00:00:00.000Z",
+					durationSeconds: 5,
+				},
+				{
+					segmentSequenceNumber: 2,
+					segmentByteSize: 100,
+					receivedAt: "2026-12-29T00:00:00.000Z",
+					durationSeconds: 10,
+				},
+				{
+					segmentSequenceNumber: 3,
+					segmentByteSize: 100,
+					receivedAt: "2026-12-29T00:00:00.000Z",
+					durationSeconds: 5,
+				},
 			],
-			occurrences: [{ startOffsetSeconds: 7, endOffsetSeconds: 12 }],
+			occurrences: [
+				{
+					recordingId,
+					startOffsetSeconds: 7,
+					endOffsetSeconds: 12,
+				},
+			],
 			expected: [
 				{
 					segmentSequenceNumber: 2,
@@ -21,8 +45,21 @@ describe("selectManualTranscriptSegments", () => {
 		},
 		{
 			label: "the first segment starts at zero",
-			segments: [{ segmentSequenceNumber: 1, durationSeconds: 4 }],
-			occurrences: [{ startOffsetSeconds: 0, endOffsetSeconds: 1 }],
+			segments: [
+				{
+					segmentSequenceNumber: 1,
+					segmentByteSize: 100,
+					receivedAt: "2026-12-29T00:00:00.000Z",
+					durationSeconds: 4,
+				},
+			],
+			occurrences: [
+				{
+					recordingId,
+					startOffsetSeconds: 0,
+					endOffsetSeconds: 1,
+				},
+			],
 			expected: [
 				{
 					segmentSequenceNumber: 1,
@@ -34,10 +71,26 @@ describe("selectManualTranscriptSegments", () => {
 		{
 			label: "starts at the sum of earlier durations",
 			segments: [
-				{ segmentSequenceNumber: 4, durationSeconds: 3 },
-				{ segmentSequenceNumber: 5, durationSeconds: 7 },
+				{
+					segmentSequenceNumber: 4,
+					segmentByteSize: 100,
+					receivedAt: "2026-12-29T00:00:00.000Z",
+					durationSeconds: 3,
+				},
+				{
+					segmentSequenceNumber: 5,
+					segmentByteSize: 100,
+					receivedAt: "2026-12-29T00:00:00.000Z",
+					durationSeconds: 7,
+				},
 			],
-			occurrences: [{ startOffsetSeconds: 3, endOffsetSeconds: 4 }],
+			occurrences: [
+				{
+					recordingId,
+					startOffsetSeconds: 3,
+					endOffsetSeconds: 4,
+				},
+			],
 			expected: [
 				{
 					segmentSequenceNumber: 5,
@@ -48,24 +101,64 @@ describe("selectManualTranscriptSegments", () => {
 		},
 		{
 			label: "excludes a segment that only touches an occurrence boundary",
-			segments: [{ segmentSequenceNumber: 1, durationSeconds: 5 }],
-			occurrences: [{ startOffsetSeconds: 5, endOffsetSeconds: 10 }],
+			segments: [
+				{
+					segmentSequenceNumber: 1,
+					segmentByteSize: 100,
+					receivedAt: "2026-12-29T00:00:00.000Z",
+					durationSeconds: 5,
+				},
+			],
+			occurrences: [
+				{
+					recordingId,
+					startOffsetSeconds: 5,
+					endOffsetSeconds: 10,
+				},
+			],
 			expected: [],
 		},
 		{
 			label: "returns no segments for no occurrences",
-			segments: [{ segmentSequenceNumber: 1, durationSeconds: 5 }],
+			segments: [
+				{
+					segmentSequenceNumber: 1,
+					segmentByteSize: 100,
+					receivedAt: "2026-12-29T00:00:00.000Z",
+					durationSeconds: 5,
+				},
+			],
 			occurrences: [],
 			expected: [],
 		},
 		{
 			label: "excludes a missing-duration segment and every later segment",
 			segments: [
-				{ segmentSequenceNumber: 1, durationSeconds: 5 },
-				{ segmentSequenceNumber: 2 },
-				{ segmentSequenceNumber: 3, durationSeconds: 5 },
+				{
+					segmentSequenceNumber: 1,
+					segmentByteSize: 100,
+					receivedAt: "2026-12-29T00:00:00.000Z",
+					durationSeconds: 5,
+				},
+				{
+					segmentSequenceNumber: 2,
+					segmentByteSize: 100,
+					receivedAt: "2026-12-29T00:00:00.000Z",
+				},
+				{
+					segmentSequenceNumber: 3,
+					segmentByteSize: 100,
+					receivedAt: "2026-12-29T00:00:00.000Z",
+					durationSeconds: 5,
+				},
 			],
-			occurrences: [{ startOffsetSeconds: 0, endOffsetSeconds: 20 }],
+			occurrences: [
+				{
+					recordingId,
+					startOffsetSeconds: 0,
+					endOffsetSeconds: 20,
+				},
+			],
 			expected: [
 				{
 					segmentSequenceNumber: 1,
@@ -77,11 +170,32 @@ describe("selectManualTranscriptSegments", () => {
 		{
 			label: "orders output by sequence number",
 			segments: [
-				{ segmentSequenceNumber: 3, durationSeconds: 5 },
-				{ segmentSequenceNumber: 1, durationSeconds: 5 },
-				{ segmentSequenceNumber: 2, durationSeconds: 5 },
+				{
+					segmentSequenceNumber: 3,
+					segmentByteSize: 100,
+					receivedAt: "2026-12-29T00:00:00.000Z",
+					durationSeconds: 5,
+				},
+				{
+					segmentSequenceNumber: 1,
+					segmentByteSize: 100,
+					receivedAt: "2026-12-29T00:00:00.000Z",
+					durationSeconds: 5,
+				},
+				{
+					segmentSequenceNumber: 2,
+					segmentByteSize: 100,
+					receivedAt: "2026-12-29T00:00:00.000Z",
+					durationSeconds: 5,
+				},
 			],
-			occurrences: [{ startOffsetSeconds: 0, endOffsetSeconds: 20 }],
+			occurrences: [
+				{
+					recordingId,
+					startOffsetSeconds: 0,
+					endOffsetSeconds: 20,
+				},
+			],
 			expected: [
 				{
 					segmentSequenceNumber: 1,
