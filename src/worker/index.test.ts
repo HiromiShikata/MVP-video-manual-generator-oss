@@ -33,6 +33,9 @@ vi.mock("../adapter/endpoint/auditLog/auditLogEndpoint", () => ({
 vi.mock("../application/handleRequest", () => ({
 	handleRequest: applicationRequest,
 }));
+vi.mock("../domain/account/hashPassword", () => ({
+	verifyPassword: vi.fn().mockResolvedValue(true),
+}));
 
 type AssetsBinding = {
 	fetch(request: Request): Promise<Response>;
@@ -543,7 +546,17 @@ describe("audit-log feature flag integration", () => {
 						return statement;
 					},
 					all: async () => ({ results: [] }),
-					first: async () => null,
+					first: async () =>
+						query.includes("SELECT * FROM users")
+							? {
+									user_id: "user-1",
+									tenant_id: "tenant-1",
+									display_name: "Owner",
+									login_email: "owner@example.com",
+									password_hash: "stored-hash",
+									account_status: "active",
+								}
+							: null,
 					run: async () => undefined,
 				};
 				return statement;
@@ -552,9 +565,10 @@ describe("audit-log feature flag integration", () => {
 		auditLogRequest.mockReset().mockResolvedValue(null);
 		workListRequest.mockReset().mockResolvedValue(null);
 		recordingRequest.mockReset().mockResolvedValue(null);
-		applicationRequest
-			.mockReset()
-			.mockResolvedValue(new Response(null, { status: 201 }));
+		const { handleRequest } = await vi.importActual<
+			typeof import("../application/handleRequest")
+		>("../application/handleRequest");
+		applicationRequest.mockReset().mockImplementation(handleRequest);
 		const response = await worker.fetch(
 			new Request("https://example.test/api/sessions", {
 				method: "POST",
@@ -585,6 +599,11 @@ describe("audit-log feature flag integration", () => {
 			query.includes("INSERT INTO audit_log_entries"),
 		);
 		expect(auditStatement).toBeDefined();
+		expect(
+			statements.filter(({ query }) =>
+				query.includes("INSERT INTO audit_log_entries"),
+			),
+		).toHaveLength(1);
 		expect(auditStatement?.values).not.toContain("password-value");
 		expect(auditStatement?.values).not.toContain("one-time-code-value");
 	});

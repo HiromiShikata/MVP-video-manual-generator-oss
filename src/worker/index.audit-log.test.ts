@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AuditLogEntry } from "../domain/auditLog/AuditLogEntry";
+import type { TenantId, UserId } from "../domain/shared/ids";
 import worker from "./index";
 
 const savedEntries = vi.hoisted(() => [] as AuditLogEntry[]);
@@ -19,7 +20,11 @@ vi.mock("../application/handleRequest", () => ({
 	handleRequest: applicationRequest,
 }));
 vi.mock("../adapter/d1/D1AuditLogEntryRepository", () => ({
-	D1AuditLogEntryRepository: vi.fn(() => auditRepository),
+	D1AuditLogEntryRepository: class {
+		saveAuditLogEntry(entry: AuditLogEntry) {
+			return auditRepository.saveAuditLogEntry(entry);
+		}
+	},
 }));
 vi.mock("../adapter/endpoint/auditLog/auditLogEndpoint", () => ({
 	handleAuditLogRequest: auditLogRequest,
@@ -32,8 +37,8 @@ vi.mock("../adapter/endpoint/recording/recordingEndpoint", () => ({
 }));
 
 const user = {
-	userId: "user-1",
-	tenantId: "tenant-1",
+	userId: "user-1" as UserId,
+	tenantId: "tenant-1" as TenantId,
 	roleIds: [],
 	displayName: "Owner",
 	loginEmail: "owner@example.com",
@@ -125,7 +130,22 @@ describe("worker audit-log session recording", () => {
 							tenantId: knownUser ? user.tenantId : null,
 							actorUserId: knownUser ? user.userId : null,
 							operation: "POST /api/sessions",
+							targetKind: null,
+							targetId: null,
 							result: responseStatus === 201 ? "succeeded" : "failed",
+							occurredAt: "2026-12-29T00:00:00Z" as never,
+							clientIpAddress: "198.51.100.2",
+						});
+					}
+					if (method === "DELETE" && viewer !== null) {
+						await dependencies.auditLogEntryRepository?.saveAuditLogEntry({
+							auditLogEntryId: "entry-1",
+							tenantId: viewer.tenantId,
+							actorUserId: viewer.userId,
+							operation: "DELETE /api/sessions",
+							targetKind: null,
+							targetId: null,
+							result: "succeeded",
 							occurredAt: "2026-12-29T00:00:00Z" as never,
 							clientIpAddress: "198.51.100.2",
 						});
