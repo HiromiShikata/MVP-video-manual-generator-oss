@@ -363,12 +363,17 @@ describe("App recording routes", () => {
 		fireEvent.click(screen.getByRole("link", { name: "録画" }));
 		await screen.findByRole("heading", { name: "録画" });
 		fireEvent.click(screen.getByRole("button", { name: "録画を開始" }));
-		await screen.findByRole("button", { name: "停止" });
+		await waitFor(() => expect(screen.getByText("停止")).toBeInTheDocument());
 		fireEvent.click(screen.getByRole("button", { name: "停止" }));
-		await screen.findByRole("button", { name: "録画を開始" });
+		await waitFor(() =>
+			expect(screen.getByText("録画を開始")).toBeInTheDocument(),
+		);
 		await waitFor(() =>
 			expect(screen.getByText("保存済み")).toBeInTheDocument(),
 		);
+		expect(
+			screen.getByRole("button", { name: "録画を開始" }),
+		).toBeInTheDocument();
 		expect(screen.queryByText("録画中")).not.toBeInTheDocument();
 	});
 });
