@@ -2,6 +2,7 @@ import type { VideoEditInstruction } from "../../domain/manual/VideoEditInstruct
 import { createVideoEditInstruction } from "../../domain/manual/VideoEditInstruction";
 import type { ManualId } from "../../domain/shared/ids";
 import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
+import type { UserDirectory } from "../../domain/usecase/ports";
 import type { User } from "../../domain/user/User";
 import { checkManualAccess } from "./manualAccess";
 import type {
@@ -12,6 +13,8 @@ import type {
 
 export type VideoEditInstructionCreateDependencies = {
 	manualLookup: ManualLookup;
+	userDirectory: UserDirectory;
+	featureFlags: ReadonlySet<string>;
 	manualRepository: Pick<
 		ManualRepository,
 		"listManualVersionsByManualId" | "saveVideoEditInstruction"
@@ -48,9 +51,10 @@ export const videoEditInstructionCreate = async (
 	input: VideoEditInstructionCreateInput,
 ): Promise<VideoEditInstructionCreateResult> => {
 	const access = await checkManualAccess(
-		deps.manualLookup,
+		deps,
 		input.viewer,
 		input.manualId,
+		deps.featureFlags,
 	);
 	if (access !== "ok") return { status: access };
 	const versions = await deps.manualRepository.listManualVersionsByManualId({

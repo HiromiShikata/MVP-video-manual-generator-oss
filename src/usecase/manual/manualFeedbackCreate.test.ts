@@ -1,9 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ManualVersion } from "../../domain/manual/ManualVersion";
 import type { ManualId, TenantId, UserId } from "../../domain/shared/ids";
+import type { UserDirectory } from "../../domain/usecase/ports";
 import type { User } from "../../domain/user/User";
 import { manualFeedbackCreate } from "./manualFeedbackCreate";
 import type { ManualLookup, ManualRepository } from "./manualPorts";
+
+const emptyUserDirectory: UserDirectory = {
+	findUserById: async () => null,
+	listUsersByTenantId: async () => [],
+	listPositionsByTenantId: async () => [],
+	listRolesByTenantId: async () => [],
+	listSuperUserRoles: async () => [],
+};
 
 const manualId = "manual-1" as ManualId;
 const tenantId = "tenant-1" as TenantId;
@@ -45,6 +54,7 @@ const setup = (
 				? null
 				: { manualId, workId: "work-1", voiceReuseAllowed: false },
 		),
+		listManualSourceRecorderUserIds: async () => [],
 		findManualTenantId: vi.fn(async () =>
 			overrides.manualTenantId === undefined
 				? tenantId
@@ -77,7 +87,12 @@ describe("manualFeedbackCreate", () => {
 	it("saves feedback from an active same-tenant viewer without consuming a daily operation", async () => {
 		const { lookup, repository, savedFeedbacks } = setup();
 		const result = await manualFeedbackCreate(
-			{ manualLookup: lookup, manualRepository: repository },
+			{
+				manualLookup: lookup,
+				userDirectory: emptyUserDirectory,
+				featureFlags: new Set<string>(),
+				manualRepository: repository,
+			},
 			input("説明を補足してください"),
 		);
 		expect(result.status).toBe("ok");
@@ -95,7 +110,12 @@ describe("manualFeedbackCreate", () => {
 		async (feedbackText) => {
 			const { lookup, repository, savedFeedbacks } = setup();
 			const result = await manualFeedbackCreate(
-				{ manualLookup: lookup, manualRepository: repository },
+				{
+					manualLookup: lookup,
+					userDirectory: emptyUserDirectory,
+					featureFlags: new Set<string>(),
+					manualRepository: repository,
+				},
 				input(feedbackText),
 			);
 			expect(result).toEqual({ status: "emptyFeedbackText" });
@@ -106,7 +126,12 @@ describe("manualFeedbackCreate", () => {
 	it("refuses a viewer from another tenant without saving", async () => {
 		const { lookup, repository, savedFeedbacks } = setup();
 		const result = await manualFeedbackCreate(
-			{ manualLookup: lookup, manualRepository: repository },
+			{
+				manualLookup: lookup,
+				userDirectory: emptyUserDirectory,
+				featureFlags: new Set<string>(),
+				manualRepository: repository,
+			},
 			{ ...input("feedback"), viewer: viewer("active", otherTenantId) },
 		);
 		expect(result).toEqual({ status: "notAllowed" });
@@ -116,7 +141,12 @@ describe("manualFeedbackCreate", () => {
 	it("returns notFound when the manual is missing", async () => {
 		const { lookup, repository, savedFeedbacks } = setup({ manual: false });
 		const result = await manualFeedbackCreate(
-			{ manualLookup: lookup, manualRepository: repository },
+			{
+				manualLookup: lookup,
+				userDirectory: emptyUserDirectory,
+				featureFlags: new Set<string>(),
+				manualRepository: repository,
+			},
 			input("feedback"),
 		);
 		expect(result).toEqual({ status: "notFound" });
@@ -126,7 +156,12 @@ describe("manualFeedbackCreate", () => {
 	it("returns versionNotFound when the manual version is missing", async () => {
 		const { lookup, repository, savedFeedbacks } = setup({ versions: [] });
 		const result = await manualFeedbackCreate(
-			{ manualLookup: lookup, manualRepository: repository },
+			{
+				manualLookup: lookup,
+				userDirectory: emptyUserDirectory,
+				featureFlags: new Set<string>(),
+				manualRepository: repository,
+			},
 			input("feedback"),
 		);
 		expect(result).toEqual({ status: "versionNotFound" });

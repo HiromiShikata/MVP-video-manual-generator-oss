@@ -1,6 +1,8 @@
 import { selectStepFrameOffset } from "../../../domain/manual/selectStepFrameOffset";
 import type { ManualId, RecordingId, UserId } from "../../../domain/shared/ids";
+import type { UserDirectory } from "../../../domain/usecase/ports";
 import type { User } from "../../../domain/user/User";
+import { USER_EDIT_FEATURE_FLAG } from "../../../featureFlags";
 import { checkManualAccess } from "../../../usecase/manual/manualAccess";
 import { manualEditedVideoSave } from "../../../usecase/manual/manualEditedVideoSave";
 import { manualFeedbackCreate } from "../../../usecase/manual/manualFeedbackCreate";
@@ -13,6 +15,7 @@ import type {
 	ManualLookup,
 	ManualRecordingIndex,
 	ManualRepository,
+	ManualSummary,
 	ManualSummaryRepository,
 	ManualVideoReader,
 	ManualVideoStore,
@@ -33,6 +36,8 @@ export type ManualEndpointDependencies = {
 			>
 		>;
 	manualLookup: ManualLookup;
+	userDirectory: UserDirectory;
+	featureFlags: ReadonlySet<string>;
 	manualDocumentStore: ManualDocumentStore;
 	manualVideoStore: ManualVideoStore;
 	manualVideoReader: ManualVideoReader;
@@ -170,12 +175,36 @@ const findStepFrameOffset = async (
 	});
 };
 
+const listVisibleManualSummaries = async (
+	deps: ManualEndpointDependencies,
+	viewer: User,
+	summaries: ManualSummary[],
+): Promise<ManualSummary[]> => {
+	if (!deps.featureFlags.has(USER_EDIT_FEATURE_FLAG)) return summaries;
+	const accesses = await Promise.all(
+		summaries.map((summary) =>
+			checkManualAccess(
+				deps,
+				viewer,
+				summary.manualId as ManualId,
+				deps.featureFlags,
+			),
+		),
+	);
+	return summaries.filter((_, index) => accesses[index] === "ok");
+};
+
 const handleManualGet = async (
 	deps: ManualEndpointDependencies,
 	viewer: User,
 	manualId: ManualId,
 ): Promise<Response> => {
-	const access = await checkManualAccess(deps.manualLookup, viewer, manualId);
+	const access = await checkManualAccess(
+		deps,
+		viewer,
+		manualId,
+		deps.featureFlags,
+	);
 	if (access !== "ok") return accessFailureResponse(access);
 	const [manual, unsortedVersions, voiceOwnerId] = await Promise.all([
 		deps.manualLookup.findManualById({ manualId }),
@@ -270,7 +299,12 @@ const handleManualVideoGet = async (
 	manualId: ManualId,
 	manualVersionNumber: number,
 ): Promise<Response> => {
-	const access = await checkManualAccess(deps.manualLookup, viewer, manualId);
+	const access = await checkManualAccess(
+		deps,
+		viewer,
+		manualId,
+		deps.featureFlags,
+	);
 	if (access !== "ok") return accessFailureResponse(access);
 	const versions = await deps.manualRepository.listManualVersionsByManualId({
 		manualId,
@@ -305,7 +339,12 @@ const handleVoiceReuseUpdate = async (
 	const body = await readJsonObject(request);
 	if (body === null || typeof body.voiceReuseAllowed !== "boolean")
 		return json({ error: "invalidBody" }, 400);
-	const access = await checkManualAccess(deps.manualLookup, viewer, manualId);
+	const access = await checkManualAccess(
+		deps,
+		viewer,
+		manualId,
+		deps.featureFlags,
+	);
 	if (access !== "ok") return accessFailureResponse(access);
 	const ownerId = await deps.manualVoiceOwnerReader.findVoiceOwnerUserId({
 		manualId,
@@ -326,7 +365,12 @@ const handleStepImageGet = async (
 	manualVersionNumber: number,
 	stepNumber: number,
 ): Promise<Response> => {
-	const access = await checkManualAccess(deps.manualLookup, viewer, manualId);
+	const access = await checkManualAccess(
+		deps,
+		viewer,
+		manualId,
+		deps.featureFlags,
+	);
 	if (access !== "ok") return accessFailureResponse(access);
 	const versions = await deps.manualRepository.listManualVersionsByManualId({
 		manualId,
@@ -383,6 +427,8 @@ const handleManualFeedbackCreate = async (
 	const result = await manualFeedbackCreate(
 		{
 			manualLookup: deps.manualLookup,
+			userDirectory: deps.userDirectory,
+			featureFlags: deps.featureFlags,
 			manualRepository: deps.manualRepository,
 			consumeDailyOperation: deps.consumeDailyOperation,
 		},
@@ -439,6 +485,8 @@ const handleVideoEditInstructionCreate = async (
 		const result = await videoEditInstructionCreate(
 			{
 				manualLookup: deps.manualLookup,
+				userDirectory: deps.userDirectory,
+				featureFlags: deps.featureFlags,
 				manualRepository: deps.manualRepository,
 				consumeDailyOperation: deps.consumeDailyOperation,
 			},
@@ -479,7 +527,12 @@ const handleEditedVideoSave = async (
 	sourceManualVersionNumber: number,
 ): Promise<Response> => {
 	try {
-		const access = await checkManualAccess(deps.manualLookup, viewer, manualId);
+		const access = await checkManualAccess(
+			deps,
+			viewer,
+			manualId,
+			deps.featureFlags,
+		);
 		if (access !== "ok") return accessFailureResponse(access);
 		const manual = await deps.manualLookup.findManualById({ manualId });
 		if (manual === null) return json({ error: "notFound" }, 404);
@@ -490,6 +543,8 @@ const handleEditedVideoSave = async (
 		const result = await manualEditedVideoSave(
 			{
 				manualLookup: deps.manualLookup,
+				userDirectory: deps.userDirectory,
+				featureFlags: deps.featureFlags,
 				manualRepository: deps.manualRepository,
 				manualDocumentStore: deps.manualDocumentStore,
 				manualVideoStore: deps.manualVideoStore,
@@ -579,9 +634,13 @@ export const handleManualRequest = async (
 	switch (route.name) {
 		case "manualList":
 			return json(
-				await deps.manualSummaryRepository.listManualSummariesByTenantId({
-					tenantId: viewer.tenantId,
-				}),
+				await listVisibleManualSummaries(
+					deps,
+					viewer,
+					await deps.manualSummaryRepository.listManualSummariesByTenantId({
+						tenantId: viewer.tenantId,
+					}),
+				),
 			);
 		case "manualGet":
 			return handleManualGet(deps, viewer, first as ManualId);

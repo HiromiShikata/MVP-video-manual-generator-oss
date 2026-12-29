@@ -2,9 +2,17 @@ import { describe, expect, it, vi } from "vitest";
 import type { ManualDocument } from "../../../domain/manual/createManualDocument";
 import type { Manual } from "../../../domain/manual/Manual";
 import type { ManualVersion } from "../../../domain/manual/ManualVersion";
-import type { ManualId, TenantId, UserId } from "../../../domain/shared/ids";
+import type {
+	ManualId,
+	OrganizationId,
+	PositionId,
+	TenantId,
+	UserId,
+} from "../../../domain/shared/ids";
 import type { UtcIso8601 } from "../../../domain/shared/UtcIso8601";
+import type { UserDirectory } from "../../../domain/usecase/ports";
 import type { User } from "../../../domain/user/User";
+import { USER_EDIT_FEATURE_FLAG } from "../../../featureFlags";
 import type {
 	ManualDocumentStore,
 	ManualLookup,
@@ -15,6 +23,14 @@ import type {
 } from "../../../usecase/manual/manualPorts";
 import type { ManualEndpointDependencies } from "./manualEndpoint";
 import { handleManualRequest } from "./manualEndpoint";
+
+const emptyUserDirectory: UserDirectory = {
+	findUserById: async () => null,
+	listUsersByTenantId: async () => [],
+	listPositionsByTenantId: async () => [],
+	listRolesByTenantId: async () => [],
+	listSuperUserRoles: async () => [],
+};
 
 const manualId = "manual-1" as ManualId;
 const tenantId = "tenant-1" as TenantId;
@@ -69,6 +85,7 @@ type EndpointFakes = {
 		findManualById: ReturnType<typeof vi.fn>;
 		findWorkTenantId: ReturnType<typeof vi.fn>;
 		findManualTenantId: ReturnType<typeof vi.fn>;
+		listManualSourceRecorderUserIds: ReturnType<typeof vi.fn>;
 	};
 	manualDocumentStore: ManualDocumentStore & {
 		findManualDocument: ReturnType<typeof vi.fn>;
@@ -94,10 +111,12 @@ const makeDependencies = (
 		findManualById: vi.fn().mockResolvedValue(manual),
 		findManualTenantId: vi.fn().mockResolvedValue(tenantId),
 		findWorkTenantId: vi.fn().mockResolvedValue(tenantId),
+		listManualSourceRecorderUserIds: vi.fn().mockResolvedValue([]),
 	} as ManualLookup & {
 		findManualById: ReturnType<typeof vi.fn>;
 		findWorkTenantId: ReturnType<typeof vi.fn>;
 		findManualTenantId: ReturnType<typeof vi.fn>;
+		listManualSourceRecorderUserIds: ReturnType<typeof vi.fn>;
 	};
 	const manualRepository: ManualRepository &
 		Required<
@@ -183,6 +202,8 @@ const makeDependencies = (
 	const base = {
 		viewerResolver,
 		manualLookup,
+		userDirectory: emptyUserDirectory,
+		featureFlags: new Set<string>(),
 		manualRepository,
 		manualDocumentStore,
 		manualVideoStore,
@@ -1162,5 +1183,114 @@ describe("manual detail reads", () => {
 		);
 		expect(response?.status).toBe(404);
 		expect(await response?.json()).toEqual({ error: "notFound" });
+	});
+});
+
+describe("manual visibility with the user-edit flag", () => {
+	const organizationOne = "organization-1" as OrganizationId;
+	const organizationTwo = "organization-2" as OrganizationId;
+	const viewerInOrganizationOne: User = {
+		...viewer,
+		userOrganizations: [{ userId: viewerId, organizationId: organizationOne }],
+	};
+	const recorderIn = (
+		userId: string,
+		organizationId: OrganizationId,
+	): User => ({
+		...viewer,
+		userId: userId as UserId,
+		userOrganizations: [],
+		userOrganizationPositions: [
+			{
+				userId: userId as UserId,
+				organizationId,
+				positionId: "position-1" as PositionId,
+			},
+		],
+	});
+	const recorders = [
+		recorderIn("recorder-visible", organizationOne),
+		recorderIn("recorder-hidden", organizationTwo),
+	];
+	const directory: UserDirectory = {
+		findUserById: async (userId: UserId) =>
+			recorders.find((recorder) => recorder.userId === userId) ?? null,
+		listUsersByTenantId: async () => recorders,
+		listPositionsByTenantId: async () => [],
+		listRolesByTenantId: async () => [],
+		listSuperUserRoles: async () => [],
+	};
+	const flagOnOverrides = {
+		featureFlags: new Set([USER_EDIT_FEATURE_FLAG]),
+		userDirectory: directory,
+	};
+
+	it("refuses a manual built from a recording its viewer cannot see", async () => {
+		const fakes = makeDependencies(viewerInOrganizationOne, flagOnOverrides);
+		fakes.manualLookup.listManualSourceRecorderUserIds.mockResolvedValue([
+			"recorder-hidden",
+		]);
+		const response = await handleManualRequest(
+			request(`/api/manuals/${manualId}`),
+			fakes.dependencies,
+		);
+		expect(response?.status).toBe(403);
+		expect(await response?.json()).toEqual({ error: "notAllowed" });
+	});
+
+	it("serves a manual whose every source recorder the viewer can see", async () => {
+		const fakes = makeDependencies(viewerInOrganizationOne, flagOnOverrides);
+		fakes.manualLookup.listManualSourceRecorderUserIds.mockResolvedValue([
+			"recorder-visible",
+		]);
+		const response = await handleManualRequest(
+			request(`/api/manuals/${manualId}`),
+			fakes.dependencies,
+		);
+		expect(response?.status).toBe(200);
+	});
+
+	it("lists only the manuals the viewer can see", async () => {
+		const fakes = makeDependencies(viewerInOrganizationOne, flagOnOverrides);
+		fakes.manualSummaryRepository.listManualSummariesByTenantId.mockResolvedValue(
+			[
+				{ manualId: "manual-visible", workId: "work-1", workName: "Visible" },
+				{ manualId: "manual-hidden", workId: "work-2", workName: "Hidden" },
+			],
+		);
+		fakes.manualLookup.listManualSourceRecorderUserIds.mockImplementation(
+			async ({ manualId: listedManualId }: { manualId: ManualId }) =>
+				listedManualId === "manual-hidden"
+					? ["recorder-hidden"]
+					: ["recorder-visible"],
+		);
+		const response = await handleManualRequest(
+			request("/api/manuals"),
+			fakes.dependencies,
+		);
+		expect(await response?.json()).toEqual([
+			{ manualId: "manual-visible", workId: "work-1", workName: "Visible" },
+		]);
+	});
+
+	it("lists every tenant manual without recorder checks when the flag is off", async () => {
+		const fakes = makeDependencies(viewerInOrganizationOne, {
+			userDirectory: directory,
+		});
+		const summaries = [
+			{ manualId: "manual-visible", workId: "work-1", workName: "Visible" },
+			{ manualId: "manual-hidden", workId: "work-2", workName: "Hidden" },
+		];
+		fakes.manualSummaryRepository.listManualSummariesByTenantId.mockResolvedValue(
+			summaries,
+		);
+		const response = await handleManualRequest(
+			request("/api/manuals"),
+			fakes.dependencies,
+		);
+		expect(await response?.json()).toEqual(summaries);
+		expect(
+			fakes.manualLookup.listManualSourceRecorderUserIds,
+		).not.toHaveBeenCalled();
 	});
 });

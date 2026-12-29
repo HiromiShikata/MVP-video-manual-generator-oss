@@ -56,6 +56,8 @@ vi.mock("../usecase/manual/manualGenerate", () => ({
 describe("createManualEndpointDependencies", () => {
 	it("connects D1, R2, viewer, clock, and generation dependencies", async () => {
 		const viewerResolver = vi.fn();
+		const userDirectory = {} as never;
+		const featureFlags = new Set(["user-edit"]);
 		const now = vi.fn(() => "2026-12-24T00:00:00Z" as never);
 		const dependencies = createManualEndpointDependencies({
 			database: {} as never,
@@ -64,9 +66,13 @@ describe("createManualEndpointDependencies", () => {
 			viewerResolver,
 			now,
 			runInBackground: vi.fn(),
+			userDirectory,
+			featureFlags,
 		});
 
 		expect(dependencies.viewerResolver).toBe(viewerResolver);
+		expect(dependencies.userDirectory).toBe(userDirectory);
+		expect(dependencies.featureFlags).toBe(featureFlags);
 		expect(dependencies.manualLookup).toBe(instances.lookup);
 		expect(dependencies.manualRecordingIndex).toBe(instances.recordingIndex);
 		expect(dependencies.manualDocumentStore).toBe(instances.documentStore);
@@ -92,6 +98,8 @@ describe("createManualEndpointDependencies", () => {
 			openAiApiKey: undefined,
 			viewerResolver: vi.fn(),
 			now: vi.fn(() => "2026-12-24T00:00:00Z" as never),
+			userDirectory: {} as never,
+			featureFlags: new Set<string>(),
 			runInBackground: vi.fn(),
 		});
 		await expect(dependencies.manualGenerate({} as never)).rejects.toThrow(

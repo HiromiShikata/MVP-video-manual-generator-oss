@@ -2,8 +2,17 @@ import { describe, expect, it, vi } from "vitest";
 import type { ManualDocument } from "../../domain/manual/createManualDocument";
 import type { ManualVersion } from "../../domain/manual/ManualVersion";
 import type { ManualId, TenantId, UserId } from "../../domain/shared/ids";
+import type { UserDirectory } from "../../domain/usecase/ports";
 import type { User } from "../../domain/user/User";
 import { manualEditedVideoSave as implementation } from "./manualEditedVideoSave";
+
+const emptyUserDirectory: UserDirectory = {
+	findUserById: async () => null,
+	listUsersByTenantId: async () => [],
+	listPositionsByTenantId: async () => [],
+	listRolesByTenantId: async () => [],
+	listSuperUserRoles: async () => [],
+};
 
 type SaveDependencies = Parameters<typeof implementation>[0] & {
 	manualDocumentStore: {
@@ -111,12 +120,15 @@ const setup = (
 		}),
 	};
 	return {
+		userDirectory: emptyUserDirectory,
+		featureFlags: new Set<string>(),
 		manualLookup: {
 			findManualById: vi.fn(async () =>
 				options.manual === false
 					? null
 					: { manualId, workId: "work-1", voiceReuseAllowed: false },
 			),
+			listManualSourceRecorderUserIds: async () => [],
 			findManualTenantId: vi.fn(async () => options.manualTenantId ?? tenantId),
 		},
 		manualRepository,
