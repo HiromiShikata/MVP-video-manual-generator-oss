@@ -1144,6 +1144,48 @@ describe("POST /api/sessions attempt limits", () => {
 	const limiter = (allowed: boolean) => ({
 		isWithinLimit: vi.fn(async (_key: string) => allowed),
 	});
+	it("returns 503 and records the error before checking the credential when a limiter cannot run", async () => {
+		const consoleError = vi
+			.spyOn(console, "error")
+			.mockImplementation(() => undefined);
+		const base = new FakeDependencies().asDependencies();
+		const findCredential = vi.spyOn(
+			base.userRepository,
+			"findCredentialByLoginEmail",
+		);
+		const unavailable = {
+			isWithinLimit: vi.fn(async (_key: string): Promise<boolean> => {
+				throw new Error(
+					"rate limit binding LOGIN_ATTEMPT_BY_ADDRESS_AND_EMAIL_RATE_LIMIT is not configured",
+				);
+			}),
+		};
+		const response = await handleRequest(
+			new Request("https://example.test/api/sessions", {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					"cf-connecting-ip": "203.0.113.7",
+				},
+				body: JSON.stringify({
+					loginEmail: "alice@example.com",
+					password: "password",
+				}),
+			}),
+			{
+				...base,
+				loginAttemptRateLimiters: {
+					byAddressAndEmail: unavailable,
+					byAddress: limiter(true),
+				},
+			},
+		);
+		expect(response.status).toBe(503);
+		expect(await json(response)).toEqual({ error: "rateLimitUnavailable" });
+		expect(findCredential).not.toHaveBeenCalled();
+		expect(consoleError).toHaveBeenCalledTimes(1);
+		consoleError.mockRestore();
+	});
 	const loginRequest = (
 		loginEmail: string,
 		headers: Record<string, string> = {},

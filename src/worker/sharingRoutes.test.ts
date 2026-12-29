@@ -985,6 +985,37 @@ describe("POST work-sharing message limits", () => {
 	const limiter = (allowed: boolean) => ({
 		isWithinLimit: vi.fn(async (_key: string) => allowed),
 	});
+	it("returns 503 and records the error before saving when the limiter cannot run", async () => {
+		const consoleError = vi
+			.spyOn(console, "error")
+			.mockImplementation(() => undefined);
+		const sharingMessageRateLimiter = {
+			isWithinLimit: vi.fn(async (_key: string): Promise<boolean> => {
+				throw new Error(
+					"rate limit binding SHARING_MESSAGE_RATE_LIMIT is not configured",
+				);
+			}),
+		};
+		const result = await response(
+			(await handleSharingRoute(
+				json(messagePath, "POST", { messageText: "hello" }),
+				{
+					...(deps as Record<string, unknown>),
+					sharingMessageRateLimiter,
+				} as never,
+				async () => viewer,
+			)) as Response,
+		);
+		expect(result).toEqual({
+			status: 503,
+			body: { error: "rateLimitUnavailable" },
+		});
+		expect(cases.createMessage).not.toHaveBeenCalled();
+		expect(cases.aiReply).not.toHaveBeenCalled();
+		expect(consoleError).toHaveBeenCalledTimes(1);
+		consoleError.mockRestore();
+	});
+
 	beforeEach(() => {
 		vi.clearAllMocks();
 		cases.createMessage.mockResolvedValue({
