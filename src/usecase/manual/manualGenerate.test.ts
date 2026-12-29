@@ -8,6 +8,11 @@ import type {
 	UsageCount,
 } from "../../domain/usage/UsageCount";
 import type { RecordingFrame } from "../workAnalysis/workAnalysisPorts";
+import type {
+	RecordingAudioSource,
+	RecordingSegmentAudio,
+	RecordingSegmentTranscriber,
+} from "../workAnalysis/workAnalysisPorts";
 import {
 	type ManualGenerateDependencies,
 	manualGenerate,
@@ -101,6 +106,14 @@ type FakeOptions = {
 	consumeResult?: CountOperationResult;
 	saveManualVersionError?: Error;
 	recordingFrames?: RecordingFrame[];
+	recordingSegments?: {
+		segmentSequenceNumber: number;
+		segmentByteSize: number;
+		receivedAt: string;
+		durationSeconds?: number;
+	}[];
+	recordingAudioSegments?: RecordingSegmentAudio[];
+	transcriptionErrors?: number[];
 };
 
 const createFakes = (options: FakeOptions = {}) => {
@@ -111,10 +124,51 @@ const createFakes = (options: FakeOptions = {}) => {
 		frameAt(RECORDING_ID, 15),
 		frameAt(RECORDING_ID, 20),
 	];
+	const recordingSegments = options.recordingSegments ?? [
+		{
+			segmentSequenceNumber: 1,
+			segmentByteSize: 1,
+			receivedAt: NOW,
+			durationSeconds: 10,
+		},
+		{
+			segmentSequenceNumber: 2,
+			segmentByteSize: 1,
+			receivedAt: NOW,
+			durationSeconds: 10,
+		},
+		{
+			segmentSequenceNumber: 3,
+			segmentByteSize: 1,
+			receivedAt: NOW,
+			durationSeconds: 10,
+		},
+	];
+	const recordingAudioSegments =
+		options.recordingAudioSegments ??
+		recordingSegments.map((segment) => ({
+			recordingId: RECORDING_ID,
+			segmentSequenceNumber: segment.segmentSequenceNumber,
+			audioBytes: new Uint8Array([segment.segmentSequenceNumber]),
+			audioMimeType: "audio/webm",
+		}));
 	const drafts = [...(options.drafts ?? [])];
 	const consumeDailyOperation = vi.fn<ConsumeDailyOperation>(
 		async () => options.consumeResult ?? countedResult,
 	);
+	const recordingSegmentTranscriber = vi.fn<RecordingSegmentTranscriber>(
+		async (segment) => {
+			if (
+				options.transcriptionErrors?.includes(segment.segmentSequenceNumber)
+			) {
+				throw new Error(
+					`transcription failed for ${segment.segmentSequenceNumber}`,
+				);
+			}
+			return `transcript-${segment.segmentSequenceNumber}`;
+		},
+	);
+	const logError = vi.fn<(message: string) => void>();
 	const dependencies: ManualGenerateDependencies = {
 		sourceReader: {
 			readManualSource: async () => options.source ?? validSource,
@@ -153,11 +207,27 @@ const createFakes = (options: FakeOptions = {}) => {
 			readRecordingFrames: async (recordingId: string) =>
 				recordingFrames.filter((frame) => frame.recordingId === recordingId),
 		},
+		recordingSegmentSource: {
+			listSegments: async () => recordingSegments,
+		},
+		recordingAudioSource: {
+			readRecordingSegments: async (_recordingId: string) =>
+				recordingAudioSegments,
+		} satisfies RecordingAudioSource,
+		recordingSegmentTranscriber,
+		logError,
 		consumeDailyOperation,
 		manualIdGenerator: { generateManualId: () => NEW_MANUAL_ID },
 		clock: { now: () => NOW },
 	};
-	return { dependencies, writes, consumeDailyOperation, stepWriterCalls };
+	return {
+		dependencies,
+		writes,
+		consumeDailyOperation,
+		stepWriterCalls,
+		recordingSegmentTranscriber,
+		logError,
+	};
 };
 
 describe("manualGenerate", () => {
@@ -412,6 +482,141 @@ describe("manualGenerate", () => {
 			},
 		);
 	});
+
+	describe("recording transcripts", () => {
+		it("passes transcripts for overlapping segments to the step writer", async () => {
+			const { dependencies, stepWriterCalls } = createFakes({
+				source: {
+					...validSource,
+					occurrences: [
+						{
+							recordingId: RECORDING_ID,
+							startOffsetSeconds: 5,
+							endOffsetSeconds: 25,
+						},
+					],
+				},
+			});
+
+			await manualGenerate(dependencies)(request);
+
+			expect(stepWriterCalls[0]?.transcripts).toEqual([
+				{
+					recordingId: RECORDING_ID,
+					startOffsetSeconds: 0,
+					endOffsetSeconds: 10,
+					text: "transcript-1",
+				},
+				{
+					recordingId: RECORDING_ID,
+					startOffsetSeconds: 10,
+					endOffsetSeconds: 20,
+					text: "transcript-2",
+				},
+				{
+					recordingId: RECORDING_ID,
+					startOffsetSeconds: 20,
+					endOffsetSeconds: 30,
+					text: "transcript-3",
+				},
+			]);
+		});
+
+		it("omits a failed transcript, logs its sequence number, and continues with frames", async () => {
+			const { dependencies, stepWriterCalls, logError } = createFakes({
+				transcriptionErrors: [2],
+			});
+
+			const result = await manualGenerate(dependencies)(request);
+
+			expect(result).toMatchObject({ status: "ok" });
+			expect(stepWriterCalls[0]?.transcripts).toEqual([
+				{
+					recordingId: RECORDING_ID,
+					startOffsetSeconds: 0,
+					endOffsetSeconds: 10,
+					text: "transcript-1",
+				},
+				{
+					recordingId: RECORDING_ID,
+					startOffsetSeconds: 20,
+					endOffsetSeconds: 30,
+					text: "transcript-3",
+				},
+			]);
+			expect(logError).toHaveBeenCalledWith(expect.stringContaining("2"));
+			expect(stepWriterCalls[0]?.frames).toEqual(
+				expect.arrayContaining([
+					expect.objectContaining({ offsetSeconds: 10 }),
+					expect.objectContaining({ offsetSeconds: 15 }),
+				]),
+			);
+		});
+
+		it("does not transcribe segments after a segment without duration", async () => {
+			const { dependencies, recordingSegmentTranscriber } = createFakes({
+				recordingSegments: [
+					{
+						segmentSequenceNumber: 1,
+						segmentByteSize: 1,
+						receivedAt: NOW,
+						durationSeconds: 10,
+					},
+					{
+						segmentSequenceNumber: 2,
+						segmentByteSize: 1,
+						receivedAt: NOW,
+					},
+					{
+						segmentSequenceNumber: 3,
+						segmentByteSize: 1,
+						receivedAt: NOW,
+						durationSeconds: 10,
+					},
+				],
+			});
+
+			await manualGenerate(dependencies)(request);
+
+			expect(recordingSegmentTranscriber).toHaveBeenCalledTimes(1);
+			expect(recordingSegmentTranscriber).toHaveBeenCalledWith(
+				expect.objectContaining({ segmentSequenceNumber: 1 }),
+			);
+		});
+
+		it("does not transcribe when a recording has no usable frame", async () => {
+			const { dependencies, recordingSegmentTranscriber } = createFakes({
+				recordingFrames: [],
+			});
+
+			await expect(manualGenerate(dependencies)(request)).resolves.toEqual({
+				status: "error",
+				reason: "noRecordingFrames",
+			});
+			expect(recordingSegmentTranscriber).not.toHaveBeenCalled();
+		});
+
+		it("passes no transcripts when no segment overlaps", async () => {
+			const { dependencies, stepWriterCalls } = createFakes({
+				source: {
+					...validSource,
+					occurrences: [
+						{
+							recordingId: RECORDING_ID,
+							startOffsetSeconds: 30,
+							endOffsetSeconds: 40,
+						},
+					],
+				},
+				recordingFrames: [frameAt(RECORDING_ID, 30)],
+				draft: createDraft({ ...defaultStep, sceneRecordingOffsetSeconds: 30 }),
+			});
+
+			await manualGenerate(dependencies)(request);
+
+			expect(stepWriterCalls[0]?.transcripts).toEqual([]);
+		});
+	});
 });
 
 describe("manualGenerate step scene frames", () => {
@@ -499,5 +704,18 @@ describe("manualGenerate step scene frames", () => {
 			[RECORDING_ID, 12],
 			[RECORDING_ID, 18],
 		]);
+	});
+
+	it("uses the frame at exactly the step offset", async () => {
+		const { dependencies, stepWriterCalls } = createFakes({
+			recordingFrames: [frameAt(RECORDING_ID, 12), frameAt(RECORDING_ID, 18)],
+			draft: createDraft({ ...defaultStep, sceneRecordingOffsetSeconds: 18 }),
+		});
+
+		await manualGenerate(dependencies)(request);
+
+		expect(
+			stepWriterCalls[0]?.frames?.some((frame) => frame.offsetSeconds === 18),
+		).toBe(true);
 	});
 });
