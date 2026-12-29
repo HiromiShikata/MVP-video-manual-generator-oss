@@ -12,8 +12,11 @@ import {
 	OpenAiManualStepWriter,
 	openAiManualStepModel,
 } from "../adapter/openai/OpenAiManualStepWriter";
+import { OpenAiRecordingSegmentTranscriber } from "../adapter/openai/OpenAiRecordingSegmentTranscriber";
 import { createR2ManualDocumentStore } from "../adapter/r2/R2ManualDocumentStore";
+import { createD1RecordingRepository } from "../adapter/repository/D1RecordingRepository";
 import { createR2ManualVideoStorage } from "../adapter/storage/R2ManualVideoStorage";
+import { createR2RecordingAudioSource } from "../adapter/storage/R2RecordingAudioSource";
 import { createR2RecordingFrameReader } from "../adapter/storage/R2RecordingFrameReader";
 import { createR2RecordingFrameSource } from "../adapter/storage/R2RecordingFrameSource";
 import type { UtcIso8601 } from "../domain/shared/UtcIso8601";
@@ -52,6 +55,14 @@ export const createManualGenerationRunner = (input: {
 		manualRepository,
 		documentStore: manualDocumentStore,
 		frameSource: createR2RecordingFrameSource(input.recordingsBucket),
+		recordingSegmentSource: createD1RecordingRepository(input.database),
+		recordingAudioSource: createR2RecordingAudioSource(input.recordingsBucket),
+		recordingSegmentTranscriber: new OpenAiRecordingSegmentTranscriber({
+			apiKey: input.openAiApiKey ?? "",
+			model: "gpt-transcribe",
+			fetchFunction: (url, init) => fetch(url, init),
+		}),
+		logError: (message) => console.error(message),
 		consumeDailyOperation: (operationInput) =>
 			consumeDailyOperation({ usageCountRepository, ...operationInput }),
 		manualIdGenerator: {

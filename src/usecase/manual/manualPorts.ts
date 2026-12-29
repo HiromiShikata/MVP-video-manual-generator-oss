@@ -14,6 +14,10 @@ import type {
 	CountedOperation,
 	CountOperationResult,
 } from "../../domain/usage/UsageCount";
+import type {
+	RecordingAudioSource,
+	RecordingSegmentTranscriber,
+} from "../workAnalysis/workAnalysisPorts";
 import type { ManualFrame } from "./manualStepFrames";
 
 export type ManualSourceMessage = {
@@ -34,6 +38,19 @@ export type ManualSourceTranscript = {
 	endOffsetSeconds: number;
 	text: string;
 };
+
+export type ManualRecordingSegment = {
+	segmentSequenceNumber: number;
+	segmentByteSize: number;
+	receivedAt: string;
+	durationSeconds?: number;
+};
+
+export interface ManualRecordingSegmentSource {
+	listSegments(recordingId: string): Promise<ManualRecordingSegment[]>;
+}
+
+export type { RecordingAudioSource, RecordingSegmentTranscriber };
 
 export type ManualSource = {
 	messages: ManualSourceMessage[];

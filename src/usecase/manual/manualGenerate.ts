@@ -17,17 +17,21 @@ import type {
 	ManualClock,
 	ManualDocumentStore,
 	ManualIdGenerator,
+	ManualRecordingSegmentSource,
 	ManualRepository,
 	ManualSource,
 	ManualSourceReader,
 	ManualStepDraft,
 	ManualStepWriter,
+	RecordingAudioSource,
+	RecordingSegmentTranscriber,
 } from "./manualPorts";
 import {
 	type ManualFrame,
 	maxManualStepFrames,
 	selectManualStepFrames,
 } from "./manualStepFrames";
+import { selectManualTranscriptSegments } from "./manualTranscriptSegments";
 
 export type ManualGenerateInput = {
 	workId: string;
@@ -58,6 +62,10 @@ export type ManualGenerateDependencies = {
 	manualRepository: ManualRepository;
 	documentStore: ManualDocumentStore;
 	frameSource: RecordingFrameSource;
+	recordingSegmentSource: ManualRecordingSegmentSource;
+	recordingAudioSource: RecordingAudioSource;
+	recordingSegmentTranscriber: RecordingSegmentTranscriber;
+	logError: (message: string) => void;
 	consumeDailyOperation: ConsumeDailyOperation;
 	manualIdGenerator: ManualIdGenerator;
 	clock: ManualClock;
@@ -109,6 +117,79 @@ const isStepOnSuppliedFrame = (
 			frame.offsetSeconds === step.sceneRecordingOffsetSeconds,
 	);
 
+const readSuppliedTranscripts = async (
+	dependencies: Pick<
+		ManualGenerateDependencies,
+		| "recordingSegmentSource"
+		| "recordingAudioSource"
+		| "recordingSegmentTranscriber"
+		| "logError"
+	>,
+	source: ManualSource,
+): Promise<ManualSource["transcripts"]> => {
+	const transcripts: NonNullable<ManualSource["transcripts"]> = [];
+	const recordingIds = [
+		...new Set(source.occurrences.map((occurrence) => occurrence.recordingId)),
+	];
+	for (const recordingId of recordingIds) {
+		const segments =
+			await dependencies.recordingSegmentSource.listSegments(recordingId);
+		const selectedSegments = selectManualTranscriptSegments({
+			segments,
+			occurrences: source.occurrences.filter(
+				(occurrence) => occurrence.recordingId === recordingId,
+			),
+		});
+		if (selectedSegments.length === 0) continue;
+		let audioSegments: Awaited<
+			ReturnType<RecordingAudioSource["readRecordingSegments"]>
+		>;
+		try {
+			audioSegments =
+				await dependencies.recordingAudioSource.readRecordingSegments(
+					recordingId,
+				);
+		} catch {
+			for (const segment of selectedSegments)
+				dependencies.logError(
+					`Missing recording audio for recording ${recordingId}, segment ${segment.segmentSequenceNumber}`,
+				);
+			continue;
+		}
+		for (const segment of selectedSegments) {
+			const audio = audioSegments.find(
+				(audioSegment) =>
+					audioSegment.segmentSequenceNumber === segment.segmentSequenceNumber,
+			);
+			if (audio === undefined) {
+				dependencies.logError(
+					`Missing recording audio for recording ${recordingId}, segment ${segment.segmentSequenceNumber}`,
+				);
+				continue;
+			}
+			try {
+				const text =
+					await dependencies.recordingSegmentTranscriber.transcribeRecordingSegment(
+						audio,
+					);
+				transcripts.push({
+					recordingId,
+					startOffsetSeconds: segment.startOffsetSeconds,
+					endOffsetSeconds: segment.endOffsetSeconds,
+					text,
+				});
+			} catch {
+				dependencies.logError(
+					`Failed to transcribe recording ${recordingId}, segment ${segment.segmentSequenceNumber}`,
+				);
+			}
+		}
+	}
+	return transcripts.sort(
+		(left, right) => left.startOffsetSeconds - right.startOffsetSeconds,
+	);
+};
+
 export const manualGenerate =
 	(dependencies: ManualGenerateDependencies) =>
 	async (input: ManualGenerateInput): Promise<ManualGenerateResult> => {
@@ -133,10 +214,11 @@ export const manualGenerate =
 		) {
 			return { status: "error", reason: "noRecordingFrames" };
 		}
+		const transcripts = await readSuppliedTranscripts(dependencies, source);
 		const sceneSource: ManualSource = {
 			...source,
 			frames,
-			transcripts: [],
+			transcripts,
 		};
 
 		const occurredAt = dependencies.clock.now();
