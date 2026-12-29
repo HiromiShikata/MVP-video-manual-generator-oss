@@ -3,8 +3,6 @@ import { expect, test } from "@playwright/test";
 import { expectNoVisibleOverflow } from "../../../scripts/e2e/assert-no-visible-overflow";
 import {
 	e2eDisplayName,
-	e2eLoginEmail,
-	e2eLoginPassword,
 	e2eWorkId,
 	e2eWorkName,
 	e2eWorkSharingRequestId,
@@ -12,9 +10,6 @@ import {
 
 const signIn = async (page: Page) => {
 	await page.goto("/");
-	await page.getByLabel("メールアドレス").fill(e2eLoginEmail);
-	await page.getByLabel("パスワード").fill(e2eLoginPassword);
-	await page.getByRole("button", { name: "ログイン" }).click();
 	await expect(page.getByRole("banner")).toContainText(e2eDisplayName);
 };
 

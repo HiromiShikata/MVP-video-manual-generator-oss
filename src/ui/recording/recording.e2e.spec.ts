@@ -1,6 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
 import { expectNoVisibleOverflow } from "../../../scripts/e2e/assert-no-visible-overflow";
-import { e2eLoginEmail, e2eLoginPassword } from "../../e2e/loginFixture";
 
 const fakeCaptureDevices = () => {
 	const width = 640;
@@ -31,9 +30,6 @@ const fakeCaptureDevices = () => {
 const login = async (page: Page) => {
 	await page.addInitScript(fakeCaptureDevices);
 	await page.goto("/");
-	await page.getByLabel("メールアドレス").fill(e2eLoginEmail);
-	await page.getByLabel("パスワード").fill(e2eLoginPassword);
-	await page.getByRole("button", { name: "ログイン" }).click();
 	await expect(page.getByRole("banner")).toContainText("AIマニュアル自動作成");
 };
 
