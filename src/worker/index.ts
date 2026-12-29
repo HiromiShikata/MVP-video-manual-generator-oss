@@ -264,9 +264,11 @@ const worker = {
 			roleRepository: new D1RoleRepository(environment.DB),
 			tenantRepository: new D1TenantRepository(environment.DB),
 			now: () => new Date().toISOString() as UtcIso8601,
-			auditLogEntryRepository: undefined,
+			auditLogEntryRepository: auditLogEnabled
+				? new D1AuditLogEntryRepository(environment.DB)
+				: undefined,
 		});
-		return recordResponse(response, requestUrl.pathname === "/api/sessions");
+		return recordResponse(response);
 	},
 	async scheduled(
 		controller: { scheduledTime: number },
