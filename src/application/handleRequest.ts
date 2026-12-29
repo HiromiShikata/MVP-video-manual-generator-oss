@@ -121,12 +121,19 @@ export const handleRequest = async (
 			const clientAddress =
 				request.headers.get("cf-connecting-ip") ?? "unknown";
 			const emailKey = body.loginEmail.trim().toLowerCase();
-			const [withinPairLimit, withinAddressLimit] = await Promise.all([
-				loginAttemptRateLimiters.byAddressAndEmail.isWithinLimit(
-					`${clientAddress}|${emailKey}`,
-				),
-				loginAttemptRateLimiters.byAddress.isWithinLimit(clientAddress),
-			]);
+			let limits: [boolean, boolean];
+			try {
+				limits = await Promise.all([
+					loginAttemptRateLimiters.byAddressAndEmail.isWithinLimit(
+						`${clientAddress}|${emailKey}`,
+					),
+					loginAttemptRateLimiters.byAddress.isWithinLimit(clientAddress),
+				]);
+			} catch (error) {
+				console.error("sign-in attempt rate limiter failed", error);
+				return json({ error: "rateLimitUnavailable" }, 503);
+			}
+			const [withinPairLimit, withinAddressLimit] = limits;
 			if (!withinPairLimit || !withinAddressLimit)
 				return json({ error: "rateLimited" }, 429);
 		}

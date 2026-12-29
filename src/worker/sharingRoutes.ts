@@ -173,13 +173,18 @@ export const handleSharingRoute = async (
 				return json({ error: "badRequest" }, 400);
 			if ([...body.messageText].length > sharingMessageMaximumCharacters)
 				return json({ error: "messageTooLong" }, 413);
-			if (
-				deps.sharingMessageRateLimiter !== undefined &&
-				!(await deps.sharingMessageRateLimiter.isWithinLimit(
-					`user:${viewer.userId}`,
-				))
-			)
-				return json({ error: "rateLimited" }, 429);
+			if (deps.sharingMessageRateLimiter !== undefined) {
+				let withinLimit: boolean;
+				try {
+					withinLimit = await deps.sharingMessageRateLimiter.isWithinLimit(
+						`user:${viewer.userId}`,
+					);
+				} catch (error) {
+					console.error("work-sharing message rate limiter failed", error);
+					return json({ error: "rateLimitUnavailable" }, 503);
+				}
+				if (!withinLimit) return json({ error: "rateLimited" }, 429);
+			}
 			const result = await sharingMessageCreate(deps, {
 				viewer,
 				workSharingSessionId: decodedId,
