@@ -1,5 +1,11 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 
 const desktopChromeUserAgent =
@@ -63,6 +69,14 @@ const installMediaFakes = () => {
 };
 
 describe("App recording routes", () => {
+	beforeAll(() => {
+		// The first role query in a test file pays a one-time jsdom cold start;
+		// paying it here keeps that cost out of the first timed test.
+		render(<button type="button">warm</button>);
+		screen.getByRole("button", { name: "warm" });
+		cleanup();
+	});
+
 	afterEach(() => {
 		vi.restoreAllMocks();
 		vi.unstubAllGlobals();
