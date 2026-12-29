@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { CURRENT_PRODUCT_NAME } from "../brand/brand";
 import type { CurrentUser } from "../currentUser";
 import {
 	type RouteCode,
@@ -12,12 +13,14 @@ export function AppShell({
 	activeRoute,
 	onNavigate,
 	recordingControlSlot,
+	productName = CURRENT_PRODUCT_NAME,
 	children,
 }: {
 	currentUser: CurrentUser;
 	activeRoute: RouteCode;
 	onNavigate?: (code: RouteCode) => void;
 	recordingControlSlot: ReactNode;
+	productName?: string;
 	children: ReactNode;
 }) {
 	const showAdmin =
@@ -42,7 +45,7 @@ export function AppShell({
 				event.preventDefault();
 				onNavigate?.(code);
 			}}
-			className="block whitespace-nowrap rounded-md px-3 py-2 text-sm hover:bg-neutral-100"
+			className="block whitespace-nowrap rounded-md px-3 py-2 text-sm hover:bg-sidebar-hover aria-[current=page]:bg-sidebar-active"
 		>
 			{routeLabels[code]}
 		</a>
@@ -51,7 +54,8 @@ export function AppShell({
 		<div className="min-h-screen max-w-full bg-neutral-50 text-neutral-950">
 			<header className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-neutral-200 bg-white px-4 py-3 md:h-16 md:px-6">
 				<div className="flex min-w-0 items-center gap-3 font-semibold">
-					<span aria-hidden="true">▣</span>AIマニュアル自動作成
+					<span aria-hidden="true">▣</span>
+					{productName}
 				</div>
 				<div className="flex min-w-0 max-w-full flex-wrap items-center gap-3 text-sm md:gap-5">
 					{recordingControlSlot}
@@ -79,7 +83,7 @@ export function AppShell({
 				</div>
 			</header>
 			<div className="flex min-h-[calc(100vh-4rem)] flex-col md:flex-row">
-				<aside className="w-full border-b border-neutral-200 bg-white p-4 md:w-64 md:shrink-0 md:border-b-0 md:border-r">
+				<aside className="w-full border-b border-sidebar-line bg-sidebar p-4 text-sidebar-ink md:w-64 md:shrink-0 md:border-b-0 md:border-r md:border-sidebar-line">
 					<nav
 						aria-label="メインメニュー"
 						className="flex flex-wrap gap-1 md:block md:space-y-1"
@@ -87,8 +91,8 @@ export function AppShell({
 						{primaryRouteCodes.map(link)}
 					</nav>
 					{showAdmin ? (
-						<div className="mt-4 border-t border-neutral-200 pt-3 md:mt-8 md:pt-5">
-							<h2 className="mb-2 px-3 text-xs font-semibold text-neutral-500">
+						<div className="mt-4 border-t border-sidebar-line pt-3 md:mt-8 md:pt-5">
+							<h2 className="mb-2 px-3 text-xs font-semibold text-sidebar-muted">
 								管理
 							</h2>
 							<nav

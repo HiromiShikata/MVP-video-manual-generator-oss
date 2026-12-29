@@ -2,10 +2,60 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Colour tokens. The values here are the colours used before the brand flag,
+ * so the page looks the same while :root has no data-brand attribute. The
+ * brand flag overrides them below (the approved indigo palette).
+ */
 :root {
+	--color-neutral-50: #fafafa;
+	--color-neutral-100: #f5f5f5;
+	--color-neutral-200: #e5e5e5;
+	--color-neutral-300: #d4d4d4;
+	--color-neutral-400: #a3a3a3;
+	--color-neutral-500: #737373;
+	--color-neutral-600: #525252;
+	--color-neutral-700: #404040;
+	--color-neutral-800: #262626;
+	--color-neutral-900: #171717;
+	--color-neutral-950: #0a0a0a;
+	--color-action: #0a0a0a;
+	--color-action-hover: #262626;
+	--color-login-action: #404040;
+	--color-sidebar: #ffffff;
+	--color-sidebar-ink: #0a0a0a;
+	--color-sidebar-muted: #737373;
+	--color-sidebar-line: #e5e5e5;
+	--color-sidebar-hover: #f5f5f5;
+	--color-sidebar-active: transparent;
+
 	color: #171717;
 	background: #ffffff;
 	font-family: ui-sans-serif, system-ui, sans-serif;
+}
+
+:root[data-brand="on"] {
+	--color-neutral-50: #fbfaf7;
+	--color-neutral-100: #e9eff6;
+	--color-neutral-200: #d9d7d1;
+	--color-neutral-300: #bdbab2;
+	--color-neutral-400: #657183;
+	--color-neutral-500: #596579;
+	--color-neutral-600: #4b5565;
+	--color-neutral-700: #374151;
+	--color-neutral-800: #1d4e89;
+	--color-neutral-900: #163b65;
+	--color-neutral-950: #1f2937;
+	--color-action: #1d4e89;
+	--color-action-hover: #163b65;
+	--color-login-action: #1d4e89;
+	--color-sidebar: #163b65;
+	--color-sidebar-ink: #f8fafc;
+	--color-sidebar-muted: #a9b8cc;
+	--color-sidebar-line: #2c4a70;
+	--color-sidebar-hover: #1f4a7d;
+	--color-sidebar-active: #1d4e89;
+	color: #1f2937;
 }
 
 body {

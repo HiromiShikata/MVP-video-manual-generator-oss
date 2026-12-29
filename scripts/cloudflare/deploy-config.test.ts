@@ -81,18 +81,24 @@ describe("parseEnvironmentName", () => {
 });
 
 describe("FEATURE_FLAGS deployment declarations", () => {
-	it("enables every feature in staging and in production", () => {
+	it("enables every released feature in staging and in production", () => {
 		const expectedFeatureFlags = "manual,recording,work-list,work-sharing";
 
 		expect(declaredWranglerConfig.vars?.FEATURE_FLAGS).toBe(
 			expectedFeatureFlags,
 		);
-		expect(declaredWranglerConfig.env.staging.vars?.FEATURE_FLAGS).toBe(
-			expectedFeatureFlags,
-		);
 		expect(declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS).toBe(
 			expectedFeatureFlags,
 		);
+	});
+
+	it("enables the brand flag in staging and pull request environments only", () => {
+		expect(declaredWranglerConfig.env.staging.vars?.FEATURE_FLAGS).toBe(
+			"manual,recording,work-list,work-sharing,brand",
+		);
+		expect(
+			declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS,
+		).not.toContain("brand");
 	});
 });
 
