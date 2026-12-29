@@ -41,8 +41,6 @@ export function App({
 	const [loadedFeatureFlags, setLoadedFeatureFlags] = useState<
 		readonly string[] | null
 	>(null);
-	// The flags are public and load once on mount, so the login page can show
-	// the brand flag's name and colours before anyone has signed in.
 	useEffect(() => {
 		if (
 			workSharingEnabled !== undefined ||

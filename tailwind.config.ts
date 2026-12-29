@@ -1,7 +1,5 @@
 import type { Config } from "tailwindcss";
 
-// Colours are read from CSS variables defined in src/ui/styles.css, so the
-// brand flag changes them at the root without touching the components.
 const variable = (name: string) => `var(--color-${name})`;
 
 const neutralShades = [
