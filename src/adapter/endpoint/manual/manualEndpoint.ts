@@ -24,6 +24,10 @@ export type ManualGenerateRunner = (
 ) => Promise<ManualGenerateResult>;
 
 export type ManualEndpointDependencies = {
+	reportOperatorError?: (input: {
+		kind: "manual-video-edit-instruction" | "manual-edited-video-save";
+		occurredAt: Date;
+	}) => Promise<void>;
 	viewerResolver: (request: Request) => Promise<User | null>;
 	manualRepository: ManualRepository &
 		Required<
@@ -464,6 +468,10 @@ const handleVideoEditInstructionCreate = async (
 		}
 	} catch (error) {
 		console.error("video edit instruction could not be created", error);
+		void deps.reportOperatorError?.({
+			kind: "manual-video-edit-instruction",
+			occurredAt: new Date(),
+		});
 		return json({ error: "internalError" }, 500);
 	}
 };
@@ -512,6 +520,10 @@ const handleEditedVideoSave = async (
 		}
 	} catch (error) {
 		console.error("edited manual video could not be saved", error);
+		void deps.reportOperatorError?.({
+			kind: "manual-edited-video-save",
+			occurredAt: new Date(),
+		});
 		return json({ error: "internalError" }, 500);
 	}
 };

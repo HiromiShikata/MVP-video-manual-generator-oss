@@ -538,3 +538,93 @@ describe("work list navigation", () => {
 		expect(fetchMock).not.toHaveBeenCalledWith("/api/works");
 	});
 });
+
+describe("sign-in with feature flags read before login", () => {
+	const signedInUser = {
+		displayName: "Alice",
+		tenantName: "Acme",
+		organizationNames: [],
+		positionNames: [],
+		roleKind: "tenantDefined" as const,
+		permissionCodes: [],
+	};
+
+	afterEach(() => {
+		window.history.replaceState({}, "", "/");
+	});
+
+	it("signs in unchanged and sends only the session and flag requests when password-reset is off", async () => {
+		const requestedUrls: string[] = [];
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			const url = String(input);
+			requestedUrls.push(url);
+			if (url === "/api/me") return new Response("", { status: 401 });
+			if (url === "/api/feature-flags")
+				return Response.json({ enabledFeatureFlags: ["manual"] });
+			if (url === "/api/sessions")
+				return Response.json({ user: signedInUser }, { status: 201 });
+			return new Response("[]");
+		});
+		render(<App />);
+		await waitFor(() => expect(requestedUrls).toContain("/api/feature-flags"));
+		expect(
+			screen.queryByRole("link", { name: "パスワードを忘れた場合" }),
+		).not.toBeInTheDocument();
+		fireEvent.change(await screen.findByLabelText("メールアドレス"), {
+			target: { value: "alice@example.test" },
+		});
+		fireEvent.change(screen.getByLabelText("パスワード"), {
+			target: { value: "password" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "ログイン" }));
+		await screen.findByText("Alice");
+		expect([...requestedUrls].sort()).toEqual([
+			"/api/feature-flags",
+			"/api/me",
+			"/api/sessions",
+		]);
+	});
+
+	it("keeps the sign-in form on /password-reset when password-reset is off", async () => {
+		window.history.replaceState({}, "", "/password-reset");
+		const requestedUrls: string[] = [];
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			const url = String(input);
+			requestedUrls.push(url);
+			if (url === "/api/me") return new Response("", { status: 401 });
+			if (url === "/api/feature-flags")
+				return Response.json({ enabledFeatureFlags: [] });
+			return new Response("[]");
+		});
+		render(<App />);
+		await waitFor(() => expect(requestedUrls).toContain("/api/feature-flags"));
+		expect(
+			await screen.findByRole("button", { name: "ログイン" }),
+		).toBeInTheDocument();
+		expect(
+			screen.queryByRole("button", { name: "メールを送信" }),
+		).not.toBeInTheDocument();
+		expect(requestedUrls).not.toContain("/api/password-reset-requests");
+	});
+
+	it.each([
+		{ enabledFeatureFlags: [], expectedLinkCount: 0 },
+		{ enabledFeatureFlags: ["password-reset"], expectedLinkCount: 1 },
+	])(
+		"shows the reset link before login only when password-reset is enabled ($enabledFeatureFlags)",
+		async ({ enabledFeatureFlags, expectedLinkCount }) => {
+			vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+				if (input === "/api/me") return new Response("", { status: 401 });
+				if (input === "/api/feature-flags")
+					return Response.json({ enabledFeatureFlags });
+				return new Response("[]");
+			});
+			render(<App />);
+			await waitFor(() =>
+				expect(
+					screen.queryAllByRole("link", { name: "パスワードを忘れた場合" }),
+				).toHaveLength(expectedLinkCount),
+			);
+		},
+	);
+});

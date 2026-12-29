@@ -81,17 +81,17 @@ describe("parseEnvironmentName", () => {
 });
 
 describe("FEATURE_FLAGS deployment declarations", () => {
-	it("enables every feature in staging and in production", () => {
-		const expectedFeatureFlags = "manual,recording,work-list,work-sharing";
+	it("enables every feature in staging and keeps the unreleased features off in production", () => {
+		const everyFeatureFlag =
+			"manual,recording,work-list,work-sharing,password-reset,error-notification";
+		const releasedFeatureFlags = "manual,recording,work-list,work-sharing";
 
-		expect(declaredWranglerConfig.vars?.FEATURE_FLAGS).toBe(
-			expectedFeatureFlags,
-		);
+		expect(declaredWranglerConfig.vars?.FEATURE_FLAGS).toBe(everyFeatureFlag);
 		expect(declaredWranglerConfig.env.staging.vars?.FEATURE_FLAGS).toBe(
-			expectedFeatureFlags,
+			everyFeatureFlag,
 		);
 		expect(declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS).toBe(
-			expectedFeatureFlags,
+			releasedFeatureFlags,
 		);
 	});
 });

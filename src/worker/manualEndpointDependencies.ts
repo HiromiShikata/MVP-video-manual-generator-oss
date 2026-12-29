@@ -35,6 +35,10 @@ export const createManualGenerationRunner = (input: {
 	recordingsBucket: unknown;
 	openAiApiKey: string | undefined;
 	now: () => UtcIso8601;
+	reportOperatorError?: (input: {
+		kind: "manual-generation";
+		occurredAt: Date;
+	}) => Promise<void>;
 }): ManualGenerationRunner => {
 	const usageCountRepository = new D1UsageCountRepository(input.database);
 	const manualRepository = new D1ManualRepository(input.database);
@@ -62,7 +66,13 @@ export const createManualGenerationRunner = (input: {
 		failureRepository: new D1ManualGenerationFailureRepository(input.database),
 		failureIdGenerator: () => crypto.randomUUID(),
 		clock: { now: input.now },
-		logError: (message) => console.error(message),
+		logError: (message) => {
+			console.error(message);
+			void input.reportOperatorError?.({
+				kind: "manual-generation",
+				occurredAt: new Date(),
+			});
+		},
 	});
 	return async (runInput) => {
 		if (input.openAiApiKey === undefined)
@@ -72,6 +82,13 @@ export const createManualGenerationRunner = (input: {
 };
 
 export const createManualEndpointDependencies = (input: {
+	reportOperatorError?: (input: {
+		kind:
+			| "manual-generation"
+			| "manual-video-edit-instruction"
+			| "manual-edited-video-save";
+		occurredAt: Date;
+	}) => Promise<void>;
 	database: D1Database;
 	recordingsBucket: unknown;
 	openAiApiKey: string | undefined;
@@ -88,6 +105,7 @@ export const createManualEndpointDependencies = (input: {
 	const manualClock = { now: input.now };
 	const runManualGeneration = createManualGenerationRunner(input);
 	return {
+		reportOperatorError: input.reportOperatorError,
 		viewerResolver: input.viewerResolver,
 		manualRepository,
 		manualLookup: new D1ManualLookup(input.database),
