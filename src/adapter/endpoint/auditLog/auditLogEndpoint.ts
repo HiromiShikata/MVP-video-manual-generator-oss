@@ -32,12 +32,6 @@ export const handleAuditLogRequest = async (
 			.some((role) => role.permissionCodes.includes("viewAuditLog"))
 	)
 		return json({ error: "forbidden" }, 403);
-	const includeUnassigned = roles.some(
-		(role) =>
-			role.roleId !== undefined &&
-			roleIds.has(role.roleId) &&
-			role.roleKind === "superUser",
-	);
 	const date = (key: string) => {
 		const value = url.searchParams.get(key);
 		if (value === null) return undefined;
@@ -67,7 +61,6 @@ export const handleAuditLogRequest = async (
 	const operation = url.searchParams.get("operation") ?? undefined;
 	const filter = {
 		tenantId: viewer.tenantId,
-		includeUnassigned,
 		...(from === undefined ? {} : { from: from as never }),
 		...(to === undefined ? {} : { to: to as never }),
 		...(actorUserId === undefined ? {} : { actorUserId: actorUserId as never }),
@@ -110,7 +103,6 @@ export const handleAuditLogRequest = async (
 		dependencies.auditLogEntryRepository.listAuditLogEntries(filter),
 		dependencies.auditLogEntryRepository.listAuditLogOperations(
 			viewer.tenantId,
-			includeUnassigned,
 		),
 		listUsers(viewer.tenantId),
 	]);

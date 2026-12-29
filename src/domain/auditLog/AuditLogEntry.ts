@@ -15,7 +15,6 @@ export type AuditLogEntry = {
 };
 export type AuditLogEntryFilter = {
 	tenantId: TenantId;
-	includeUnassigned: boolean;
 	from?: UtcIso8601;
 	to?: UtcIso8601;
 	actorUserId?: UserId;
@@ -26,8 +25,5 @@ export type AuditLogEntryFilter = {
 export type AuditLogEntryRepository = {
 	saveAuditLogEntry(entry: AuditLogEntry): Promise<void>;
 	listAuditLogEntries(filter: AuditLogEntryFilter): Promise<AuditLogEntry[]>;
-	listAuditLogOperations(
-		tenantId: TenantId,
-		includeUnassigned: boolean,
-	): Promise<string[]>;
+	listAuditLogOperations(tenantId: TenantId): Promise<string[]>;
 };

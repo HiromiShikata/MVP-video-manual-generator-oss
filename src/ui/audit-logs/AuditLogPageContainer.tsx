@@ -28,11 +28,19 @@ export function AuditLogPageContainer() {
 	const [actorUserId, setActorUserId] = useState("");
 	const [operation, setOperation] = useState("");
 	const [pageOffset, setPageOffset] = useState(0);
+	const [errorMessage, setErrorMessage] = useState<string>();
 	const load = useCallback(async () => {
 		const params = auditLogParamsOf({ from, to, actorUserId, operation });
 		params.set("limit", String(AUDIT_LOG_PAGE_SIZE));
 		params.set("offset", String(pageOffset));
 		const response = await fetch(`/api/audit-logs?${params}`);
+		if (!response.ok) {
+			setEntries([]);
+			setOperations([]);
+			setActors([]);
+			setErrorMessage("監査ログを表示できません");
+			return;
+		}
 		const body = (await response.json()) as {
 			entries: AuditLogPageEntry[];
 			operations: string[];
@@ -41,6 +49,7 @@ export function AuditLogPageContainer() {
 		setEntries(body.entries);
 		setOperations(body.operations);
 		setActors(body.actors);
+		setErrorMessage(undefined);
 	}, [actorUserId, from, operation, pageOffset, to]);
 	useEffect(() => {
 		void load();
@@ -87,6 +96,7 @@ export function AuditLogPageContainer() {
 			pageOffset={pageOffset}
 			hasNextPage={entries.length === AUDIT_LOG_PAGE_SIZE}
 			onPageOffsetChange={setPageOffset}
+			errorMessage={errorMessage}
 		/>
 	);
 }

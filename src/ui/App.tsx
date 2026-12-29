@@ -86,6 +86,7 @@ export function App({
 	const recordingScreenShown =
 		recordingFeatureEnabled && activeRoute === "recordings";
 	const auditLogEnabled = enabledFeatureFlags.includes(AUDIT_LOG_FEATURE_FLAG);
+	const canViewAuditLog = user.permissionCodes.includes("viewAuditLog");
 	const showsPlaceholder =
 		!adminRouteCodes.includes(activeRoute) &&
 		!showsWorkSharingInbox &&
@@ -117,7 +118,10 @@ export function App({
 				<PositionsPageContainer currentUser={user} />
 			) : null}
 			{activeRoute === "roles" ? (
-				<RolesPageContainer currentUser={user} />
+				<RolesPageContainer
+					currentUser={user}
+					auditLogEnabled={auditLogEnabled}
+				/>
 			) : null}
 			{showsWorkSharingInbox ? (
 				<WorkSharingRequestInboxPage
@@ -148,7 +152,7 @@ export function App({
 					onSelectManual={(manualId) => navigateTo("manuals", manualId)}
 				/>
 			) : null}
-			{activeRoute === "auditLogs" && auditLogEnabled ? (
+			{activeRoute === "auditLogs" && auditLogEnabled && canViewAuditLog ? (
 				<AuditLogPageContainer />
 			) : null}
 			{showsPlaceholder ? (

@@ -10,4 +10,3 @@ CREATE TABLE audit_log_entries (
   client_ip_address TEXT
 );
 CREATE INDEX audit_log_entries_tenant_occurred_at ON audit_log_entries (tenant_id, occurred_at);
-UPDATE roles SET permission_codes = json_insert(permission_codes, '$[#]', 'viewAuditLog') WHERE role_kind = 'tenantAdministrator' AND NOT EXISTS (SELECT 1 FROM json_each(roles.permission_codes) WHERE json_each.value = 'viewAuditLog');

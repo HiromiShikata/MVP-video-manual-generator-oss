@@ -39,11 +39,7 @@ export class D1AuditLogEntryRepository implements AuditLogEntryRepository {
 	async listAuditLogEntries(
 		filter: AuditLogEntryFilter,
 	): Promise<AuditLogEntry[]> {
-		const conditions = [
-			filter.includeUnassigned
-				? "(tenant_id = ? OR tenant_id IS NULL)"
-				: "tenant_id = ?",
-		];
+		const conditions = ["tenant_id = ?"];
 		const values: unknown[] = [filter.tenantId];
 		if (filter.from !== undefined) {
 			conditions.push("occurred_at >= ?");
@@ -70,17 +66,10 @@ export class D1AuditLogEntryRepository implements AuditLogEntryRepository {
 			.all<Record<string, unknown>>();
 		return result.results.map(map);
 	}
-	async listAuditLogOperations(
-		tenantId: TenantId,
-		includeUnassigned: boolean,
-	): Promise<string[]> {
+	async listAuditLogOperations(tenantId: TenantId): Promise<string[]> {
 		const result = await this.database
 			.prepare(
-				`SELECT DISTINCT operation FROM audit_log_entries WHERE ${
-					includeUnassigned
-						? "(tenant_id = ? OR tenant_id IS NULL)"
-						: "tenant_id = ?"
-				} ORDER BY operation`,
+				"SELECT DISTINCT operation FROM audit_log_entries WHERE tenant_id = ? ORDER BY operation",
 			)
 			.bind(tenantId)
 			.all<{ operation: string }>();

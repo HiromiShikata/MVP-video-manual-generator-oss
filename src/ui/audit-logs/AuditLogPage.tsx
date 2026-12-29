@@ -25,11 +25,13 @@ export type AuditLogPageProps = {
 	pageOffset: number;
 	hasNextPage: boolean;
 	onPageOffsetChange: (offset: number) => void;
+	errorMessage?: string;
 };
 export function AuditLogPage(props: AuditLogPageProps) {
 	return (
 		<section>
 			<h1 className="mb-6 text-2xl font-semibold">監査ログ</h1>
+			{props.errorMessage ? <div role="alert">{props.errorMessage}</div> : null}
 			<div className="mb-6 grid gap-3 md:grid-cols-4">
 				<label>
 					開始
