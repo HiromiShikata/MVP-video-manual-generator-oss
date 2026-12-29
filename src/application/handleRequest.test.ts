@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
+import type { AuditLogEntry } from "../domain/auditLog/AuditLogEntry";
 import type { Organization } from "../domain/organization/Organization";
 import type { Position } from "../domain/position/Position";
 import type { Role } from "../domain/role/Role";
@@ -50,6 +51,20 @@ class FakeDependencies {
 	sessions = new Map<string, { userId: UserId; expiresAt: UtcIso8601 }>();
 	savedUsers: { user: User; passwordHash: string }[] = [];
 	savedRoles: Role[] = [];
+	auditLogEntries: AuditLogEntry[] = [
+		{
+			auditLogEntryId: "audit-1",
+			tenantId: tenantOne,
+			actorUserId: userId,
+			operation: "GET /api/users",
+			targetKind: "users",
+			targetId: null,
+			result: "succeeded",
+			occurredAt: "2026-12-23T11:00:00Z" as UtcIso8601,
+			clientIpAddress: "203.0.113.1",
+		},
+	];
+	auditLogSaveCalls: AuditLogEntry[] = [];
 	readonly now = () => "2026-12-23T12:00:00Z" as UtcIso8601;
 
 	asDependencies(): ApplicationDependencies {
@@ -119,6 +134,13 @@ class FakeDependencies {
 				findTenantById: async (tenantId: TenantId) =>
 					this.tenant.tenantId === tenantId ? this.tenant : null,
 				listTenants: async (): Promise<Tenant[]> => this.tenants,
+			},
+			auditLogEntryRepository: {
+				saveAuditLogEntry: async (entry) => {
+					this.auditLogSaveCalls.push(entry);
+				},
+				listAuditLogEntries: async () => [...this.auditLogEntries],
+				listAuditLogOperations: async () => [],
 			},
 			now: this.now,
 		} as ApplicationDependencies;
@@ -382,6 +404,31 @@ describe("authorization and management", () => {
 		);
 		return dependencies;
 	};
+
+	it.each(
+		["PUT", "PATCH", "DELETE", "POST"].flatMap((method) =>
+			["/api/audit-logs", "/api/audit-logs/csv", "/api/audit-logs/audit-1"].map(
+				(path) => ({ method, path }),
+			),
+		),
+	)(
+		"rejects $method $path requests without storing audit-log changes",
+		async ({ method, path }) => {
+			const dependencies = authenticated({
+				...ownerRole,
+				permissionCodes: ["viewAuditLog"],
+			});
+			const before = [...dependencies.auditLogEntries];
+			const response = await handleRequest(
+				request(method, path, undefined, "session=known"),
+				dependencies.asDependencies(),
+			);
+
+			expect(response.status < 200 || response.status >= 300).toBe(true);
+			expect(dependencies.auditLogEntries).toEqual(before);
+			expect(dependencies.auditLogSaveCalls).toEqual([]);
+		},
+	);
 
 	it("denies tenantDefined users without registerUser and allows tenant administrators", async () => {
 		const denied = authenticated({
@@ -1137,4 +1184,120 @@ describe("authorization and management", () => {
 			);
 		},
 	);
+});
+
+describe("audit log recording in handleRequest", () => {
+	const repository = () => ({
+		saveAuditLogEntry: vi.fn().mockResolvedValue(undefined),
+		listAuditLogEntries: vi.fn(),
+		listAuditLogOperations: vi.fn(),
+	});
+	it.each([
+		[
+			"successful login",
+			{ loginEmail: "alice@example.com", password: "password" },
+			201,
+			"tenant-1",
+			"user-1",
+			"succeeded",
+		],
+		[
+			"wrong password",
+			{ loginEmail: "alice@example.com", password: "wrong" },
+			401,
+			"tenant-1",
+			"user-1",
+			"failed",
+		],
+		[
+			"unknown email",
+			{ loginEmail: "unknown@example.com", password: "wrong" },
+			401,
+			null,
+			null,
+			"failed",
+		],
+	])(
+		"records $0 with tenant and actor values",
+		async (_label, body, status, tenantId, actorUserId, result) => {
+			const dependencies = new FakeDependencies();
+			const auditLogEntryRepository = repository();
+			const response = await handleRequest(
+				request("POST", "/api/sessions", body, undefined),
+				{
+					...dependencies.asDependencies(),
+					auditLogEntryRepository,
+				} as never,
+			);
+			expect(response.status).toBe(status);
+			expect(auditLogEntryRepository.saveAuditLogEntry).toHaveBeenCalledWith(
+				expect.objectContaining({
+					tenantId,
+					actorUserId,
+					operation: "POST /api/sessions",
+					targetKind: "sessions",
+					targetId: null,
+					result,
+					clientIpAddress: null,
+				}),
+			);
+		},
+	);
+	it("does not record an invalid body and records a signed-in logout", async () => {
+		const dependencies = new FakeDependencies();
+		const auditLogEntryRepository = repository();
+		const applicationDependencies = {
+			...dependencies.asDependencies(),
+			auditLogEntryRepository,
+		} as never;
+		await handleRequest(
+			request("POST", "/api/sessions", { loginEmail: "bad" }),
+			applicationDependencies,
+		);
+		expect(auditLogEntryRepository.saveAuditLogEntry).not.toHaveBeenCalled();
+		dependencies.sessions.set(
+			createHash("sha256").update("known").digest("hex"),
+			{ userId, expiresAt: "2026-12-24T00:00:00Z" as UtcIso8601 },
+		);
+		await handleRequest(
+			request("DELETE", "/api/sessions", undefined, "session=known"),
+			applicationDependencies,
+		);
+		expect(auditLogEntryRepository.saveAuditLogEntry).toHaveBeenCalledWith(
+			expect.objectContaining({
+				tenantId: tenantOne,
+				actorUserId: userId,
+				operation: "DELETE /api/sessions",
+				result: "succeeded",
+			}),
+		);
+	});
+	it("does not record when no repository is provided and preserves the response when saving fails", async () => {
+		const dependencies = new FakeDependencies();
+		const withoutRepository = await handleRequest(
+			request("POST", "/api/sessions", {
+				loginEmail: "unknown@example.com",
+				password: "wrong",
+			}),
+			dependencies.asDependencies(),
+		);
+		expect(withoutRepository.status).toBe(401);
+		const auditLogEntryRepository = {
+			...repository(),
+			saveAuditLogEntry: vi.fn().mockRejectedValue(new Error("save failed")),
+		};
+		const consoleError = vi
+			.spyOn(console, "error")
+			.mockImplementation(() => undefined);
+		const response = await handleRequest(
+			request("POST", "/api/sessions", {
+				loginEmail: "alice@example.com",
+				password: "password",
+			}),
+			{ ...dependencies.asDependencies(), auditLogEntryRepository } as never,
+		);
+		expect(response.status).toBe(201);
+		expect(consoleError).toHaveBeenCalledWith(expect.any(Error));
+		consoleError.mockRestore();
+	});
 });

@@ -18,7 +18,13 @@ describe("roles page", () => {
 				],
 			},
 		];
-		render(<RolesPage roles={roles} onCreateRole={onCreateRole} />);
+		render(
+			<RolesPage
+				roles={roles}
+				onCreateRole={onCreateRole}
+				auditLogEnabled={true}
+			/>,
+		);
 		expect(screen.getByRole("heading", { name: "ロール" })).toBeInTheDocument();
 		expect(
 			screen.getByRole("columnheader", { name: "ロール名" }),
@@ -54,4 +60,20 @@ describe("roles page", () => {
 			permissionCodes: ["shareKnowledge", "registerUser"],
 		});
 	});
+});
+
+describe("audit log permission", () => {
+	it.each([
+		{ auditLogEnabled: false, rendered: false },
+		{ auditLogEnabled: true, rendered: true },
+	])(
+		"renders the audit log permission only when the feature flag is $auditLogEnabled",
+		({ auditLogEnabled, rendered }) => {
+			render(<RolesPage roles={[]} auditLogEnabled={auditLogEnabled} />);
+			fireEvent.click(screen.getByRole("button", { name: "ロールを追加" }));
+			if (rendered)
+				expect(screen.getByLabelText("監査ログの閲覧")).toBeInTheDocument();
+			else expect(screen.queryByLabelText("監査ログの閲覧")).toBeNull();
+		},
+	);
 });

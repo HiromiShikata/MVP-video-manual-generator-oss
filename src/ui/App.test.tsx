@@ -21,6 +21,10 @@ vi.mock("./manual", () => ({
 	),
 }));
 
+vi.mock("./audit-logs/AuditLogPageContainer", () => ({
+	AuditLogPageContainer: () => <h1>監査ログ</h1>,
+}));
+
 describe("application root", () => {
 	it("opens the manual list from the sidebar for a logged-in user", async () => {
 		const fetchMock = vi
@@ -294,6 +298,28 @@ describe("URL-addressed screens", () => {
 		expect(
 			screen.getByRole("heading", { level: 1, name: "マニュアル" }),
 		).toBeInTheDocument();
+	});
+
+	it("does not render the audit log route without view permission", async () => {
+		window.history.pushState({}, "", "/audit-logs");
+		vi.restoreAllMocks();
+		const fetchMock = vi
+			.spyOn(globalThis, "fetch")
+			.mockImplementation(async (input) => {
+				if (input === "/api/feature-flags")
+					return Response.json({ enabledFeatureFlags: ["audit-log"] });
+				return Response.json({ entries: [], operations: [], actors: [] });
+			});
+
+		render(<App initialUser={administrator} />);
+
+		await waitFor(() =>
+			expect(fetchMock).toHaveBeenCalledWith("/api/feature-flags"),
+		);
+		expect(screen.queryByRole("table")).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole("button", { name: "CSVをダウンロード" }),
+		).not.toBeInTheDocument();
 	});
 });
 

@@ -3,7 +3,8 @@ import type { TenantOption } from "../users/UsersPage";
 export type PermissionCode =
 	| "shareKnowledge"
 	| "registerUser"
-	| "viewAcrossOrganizations";
+	| "viewAcrossOrganizations"
+	| "viewAuditLog";
 export type RoleRow = {
 	roleId: string;
 	roleName: string;
@@ -14,16 +15,19 @@ const permissions: [string, PermissionCode][] = [
 	["知識を共有する", "shareKnowledge"],
 	["ユーザーを登録する", "registerUser"],
 	["組織を横断して見る", "viewAcrossOrganizations"],
+	["監査ログの閲覧", "viewAuditLog"],
 ];
 export function RolesPage({
 	roles,
 	tenants,
 	errorMessage,
+	auditLogEnabled,
 	onCreateRole,
 }: {
 	roles: RoleRow[];
 	tenants?: TenantOption[];
 	errorMessage?: string;
+	auditLogEnabled: boolean;
 	onCreateRole?: (input: {
 		roleName: string;
 		permissionCodes: PermissionCode[];
@@ -85,23 +89,25 @@ export function RolesPage({
 							className="ml-2 rounded border p-2"
 						/>
 					</label>
-					{permissions.map(([label, code]) => (
-						<label key={code}>
-							<input
-								type="checkbox"
-								aria-label={label}
-								checked={checked.includes(code)}
-								onChange={(event) =>
-									setChecked((current) =>
-										event.target.checked
-											? [...current, code]
-											: current.filter((value) => value !== code),
-									)
-								}
-							/>{" "}
-							{label}
-						</label>
-					))}
+					{permissions
+						.filter(([, code]) => auditLogEnabled || code !== "viewAuditLog")
+						.map(([label, code]) => (
+							<label key={code}>
+								<input
+									type="checkbox"
+									aria-label={label}
+									checked={checked.includes(code)}
+									onChange={(event) =>
+										setChecked((current) =>
+											event.target.checked
+												? [...current, code]
+												: current.filter((value) => value !== code),
+										)
+									}
+								/>{" "}
+								{label}
+							</label>
+						))}
 					<button type="submit">保存</button>
 				</form>
 			) : null}

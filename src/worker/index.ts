@@ -1,3 +1,4 @@
+import { D1AuditLogEntryRepository } from "../adapter/d1/D1AuditLogEntryRepository";
 import { D1OrganizationRepository } from "../adapter/d1/D1OrganizationRepository";
 import { D1PositionRepository } from "../adapter/d1/D1PositionRepository";
 import { D1RoleRepository } from "../adapter/d1/D1RoleRepository";
@@ -12,6 +13,7 @@ import { D1WorkListRepository } from "../adapter/d1/D1WorkListRepository";
 import { D1WorkSharingRequestDetailReader } from "../adapter/d1/D1WorkSharingRequestDetailReader";
 import { D1WorkSharingRequestRepository } from "../adapter/d1/D1WorkSharingRequestRepository";
 import { D1WorkSharingSessionRepository } from "../adapter/d1/D1WorkSharingSessionRepository";
+import { handleAuditLogRequest } from "../adapter/endpoint/auditLog/auditLogEndpoint";
 import { handleManualRequest } from "../adapter/endpoint/manual/manualEndpoint";
 import { handleRecordingRequest } from "../adapter/endpoint/recording/recordingEndpoint";
 import { handleWorkListRequest } from "../adapter/endpoint/workList/workListEndpoint";
@@ -25,11 +27,13 @@ import type { UtcIso8601 } from "../domain/shared/UtcIso8601";
 import type { RecordingId } from "../domain/shared/ids";
 import { consumeDailyOperation } from "../domain/usage/consumeDailyOperation";
 import {
+	AUDIT_LOG_FEATURE_FLAG,
 	MANUAL_FEATURE_FLAG,
 	RECORDING_FEATURE_FLAG,
 	WORK_LIST_FEATURE_FLAG,
 	WORK_SHARING_FEATURE_FLAG,
 } from "../featureFlags";
+import { recordDataChangeAuditLog } from "./auditLogRecording";
 import { runDailyWorkAnalysis } from "./dailyWorkAnalysis";
 import type { WorkerEnvironment } from "./environment";
 import { isFeatureFlagEnabled, parseFeatureFlags } from "./featureFlags";
@@ -45,6 +49,34 @@ const worker = {
 	): Promise<Response> {
 		const requestUrl = new URL(request.url);
 		const featureFlags = parseFeatureFlags(environment.FEATURE_FLAGS);
+		const auditLogEnabled = isFeatureFlagEnabled(
+			featureFlags,
+			AUDIT_LOG_FEATURE_FLAG,
+		);
+		const recordResponse = async (
+			response: Response,
+			allowSessionRoutes = false,
+		): Promise<Response> => {
+			if (!auditLogEnabled || environment.DB === undefined) return response;
+			try {
+				await recordDataChangeAuditLog({
+					request,
+					response,
+					viewer: await (
+						environment.viewerResolver ?? createD1ViewerResolver(environment.DB)
+					)(request),
+					auditLogEntryRepository: new D1AuditLogEntryRepository(
+						environment.DB,
+					),
+					now: () => new Date().toISOString() as UtcIso8601,
+					auditLogEntryIdOf: () => crypto.randomUUID(),
+					allowSessionRoutes,
+				});
+			} catch (error) {
+				console.error(error);
+			}
+			return response;
+		};
 
 		if (request.method === "GET" && requestUrl.pathname === "/api/health")
 			return Response.json({ status: "ok" });
@@ -65,6 +97,20 @@ const worker = {
 		)
 			return Response.json({ error: "notFound" }, { status: 404 });
 		if (environment.DB !== undefined) {
+			const auditLogResponse = auditLogEnabled
+				? await handleAuditLogRequest(request, {
+						viewerResolver:
+							environment.viewerResolver ??
+							createD1ViewerResolver(environment.DB),
+						roleRepository: new D1RoleRepository(environment.DB),
+						auditLogEntryRepository: new D1AuditLogEntryRepository(
+							environment.DB,
+						),
+						userDirectory:
+							environment.userDirectory ?? new D1UserDirectory(environment.DB),
+					})
+				: null;
+			if (auditLogResponse !== null) return recordResponse(auditLogResponse);
 			const recordingRepository = createD1RecordingRepository(environment.DB);
 			const viewerResolver =
 				environment.viewerResolver ?? createD1ViewerResolver(environment.DB);
@@ -76,7 +122,7 @@ const worker = {
 				recordingRepository,
 				userDirectory,
 			});
-			if (workListResponse !== null) return workListResponse;
+			if (workListResponse !== null) return recordResponse(workListResponse);
 		}
 		if (
 			isFeatureFlagEnabled(featureFlags, RECORDING_FEATURE_FLAG) &&
@@ -101,7 +147,7 @@ const worker = {
 				clock: () => new Date(),
 				idGenerator: () => crypto.randomUUID() as RecordingId,
 			});
-			if (response !== null) return response;
+			if (response !== null) return recordResponse(response);
 		}
 		if (
 			environment.DB !== undefined &&
@@ -153,7 +199,8 @@ const worker = {
 				},
 				viewerResolver,
 			);
-			if (sharingRouteResponse !== null) return sharingRouteResponse;
+			if (sharingRouteResponse !== null)
+				return recordResponse(sharingRouteResponse);
 		}
 
 		if (
@@ -177,7 +224,7 @@ const worker = {
 					},
 				}),
 			);
-			if (manualResponse !== null) return manualResponse;
+			if (manualResponse !== null) return recordResponse(manualResponse);
 		}
 
 		if (!requestUrl.pathname.startsWith("/api/")) {
@@ -188,7 +235,27 @@ const worker = {
 
 		if (environment.DB === undefined)
 			return new Response(null, { status: 404 });
-		return handleRequest(request, {
+		if (
+			requestUrl.pathname.startsWith("/api/audit-logs") &&
+			!isFeatureFlagEnabled(featureFlags, AUDIT_LOG_FEATURE_FLAG)
+		)
+			return Response.json({ error: "notFound" }, { status: 404 });
+		if (
+			requestUrl.pathname.startsWith("/api/work-sharing-") &&
+			!isFeatureFlagEnabled(featureFlags, WORK_SHARING_FEATURE_FLAG)
+		)
+			return Response.json({ error: "notFound" }, { status: 404 });
+		if (
+			requestUrl.pathname.startsWith("/api/recordings") &&
+			!isFeatureFlagEnabled(featureFlags, RECORDING_FEATURE_FLAG)
+		)
+			return Response.json({ error: "notFound" }, { status: 404 });
+		if (
+			requestUrl.pathname.startsWith("/api/manual") &&
+			!isFeatureFlagEnabled(featureFlags, MANUAL_FEATURE_FLAG)
+		)
+			return Response.json({ error: "notFound" }, { status: 404 });
+		const response = await handleRequest(request, {
 			userRepository: new D1UserRepository(environment.DB),
 			sessionRepository: new D1SessionRepository(environment.DB),
 			usageCountRepository: new D1UsageCountRepository(environment.DB),
@@ -197,7 +264,11 @@ const worker = {
 			roleRepository: new D1RoleRepository(environment.DB),
 			tenantRepository: new D1TenantRepository(environment.DB),
 			now: () => new Date().toISOString() as UtcIso8601,
+			auditLogEntryRepository: auditLogEnabled
+				? new D1AuditLogEntryRepository(environment.DB)
+				: undefined,
 		});
+		return recordResponse(response);
 	},
 	async scheduled(
 		controller: { scheduledTime: number },

@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import worker from "./index";
-
 const workListRequest = vi.hoisted(() => vi.fn().mockResolvedValue(null));
 const recordingRequest = vi.hoisted(() => vi.fn());
 const manualRequest = vi.hoisted(() => vi.fn());
 const captureStorageFactory = vi.hoisted(() => vi.fn());
 const sharingRoute = vi.hoisted(() => vi.fn());
+const auditLogRequest = vi.hoisted(() => vi.fn().mockResolvedValue(null));
+const applicationRequest = vi.hoisted(() =>
+	vi.fn().mockResolvedValue(Response.json({ status: "ok" })),
+);
 vi.mock("../adapter/endpoint/workList/workListEndpoint", () => ({
 	handleWorkListRequest: workListRequest,
 }));
@@ -23,6 +26,15 @@ vi.mock("../adapter/storage/R2RecordingCaptureStorage", () => ({
 }));
 vi.mock("./sharingRoutes", () => ({
 	handleSharingRoute: sharingRoute,
+}));
+vi.mock("../adapter/endpoint/auditLog/auditLogEndpoint", () => ({
+	handleAuditLogRequest: auditLogRequest,
+}));
+vi.mock("../application/handleRequest", () => ({
+	handleRequest: applicationRequest,
+}));
+vi.mock("../domain/account/hashPassword", () => ({
+	verifyPassword: vi.fn().mockResolvedValue(true),
 }));
 
 type AssetsBinding = {
@@ -425,4 +437,174 @@ describe("worker asset routes", () => {
 			expect(response.status).toBe(expectedStatus);
 		},
 	);
+});
+
+describe("audit-log feature flag integration", () => {
+	it("returns 404 and does not save when audit-log is off", async () => {
+		const queries: string[] = [];
+		const database = {
+			prepare(query: string) {
+				queries.push(query);
+				const statement = {
+					bind: () => statement,
+					all: async () => ({ results: [] }),
+					first: async () => null,
+					run: async () => undefined,
+				};
+				return statement;
+			},
+		};
+		const response = await worker.fetch(
+			new Request("https://example.test/api/audit-logs"),
+			{
+				DB: database as never,
+				FEATURE_FLAGS: "",
+				viewerResolver: async () => null,
+			} as never,
+		);
+		expect(response.status).toBe(404);
+		expect(queries.some((query) => query.includes("audit_log_entries"))).toBe(
+			false,
+		);
+		expect(auditLogRequest).not.toHaveBeenCalled();
+	});
+
+	it("routes the audit-log endpoint only when the flag is on", async () => {
+		auditLogRequest
+			.mockReset()
+			.mockResolvedValue(
+				Response.json({ entries: [], operations: [], actors: [] }),
+			);
+		const response = await worker.fetch(
+			new Request("https://example.test/api/audit-logs"),
+			{
+				DB: {} as never,
+				FEATURE_FLAGS: "audit-log",
+				viewerResolver: async () => null,
+			} as never,
+		);
+		expect(response.status).toBe(200);
+		expect(auditLogRequest).toHaveBeenCalledWith(
+			expect.any(Request),
+			expect.objectContaining({ auditLogEntryRepository: expect.any(Object) }),
+		);
+	});
+
+	it("records an authenticated data-changing request when the flag is on", async () => {
+		const statements: { query: string; values: unknown[] }[] = [];
+		const database = {
+			prepare(query: string) {
+				const statement = {
+					bind(...values: unknown[]) {
+						statements.push({ query, values });
+						return statement;
+					},
+					all: async () => ({ results: [] }),
+					first: async () => null,
+					run: async () => undefined,
+				};
+				return statement;
+			},
+		};
+		auditLogRequest.mockReset().mockResolvedValue(null);
+		applicationRequest
+			.mockReset()
+			.mockResolvedValue(new Response(null, { status: 201 }));
+		const viewer = {
+			userId: "user-1",
+			tenantId: "tenant-1",
+			roleIds: [],
+			displayName: "Owner",
+			loginEmail: "owner@example.com",
+			userOrganizationPositions: [],
+			accountStatus: "active",
+		};
+		const response = await worker.fetch(
+			new Request("https://example.test/api/users", { method: "POST" }),
+			{
+				DB: database as never,
+				FEATURE_FLAGS: "audit-log",
+				viewerResolver: async () => viewer,
+				userDirectory: {} as never,
+			} as never,
+		);
+		expect(response.status).toBe(201);
+		expect(
+			statements.some(({ query }) =>
+				query.includes("INSERT INTO audit_log_entries"),
+			),
+		).toBe(true);
+	});
+
+	it("does not persist login credentials or second-factor codes in an audit row", async () => {
+		const statements: { query: string; values: unknown[] }[] = [];
+		const database = {
+			prepare(query: string) {
+				const statement = {
+					bind(...values: unknown[]) {
+						statements.push({ query, values });
+						return statement;
+					},
+					all: async () => ({ results: [] }),
+					first: async () =>
+						query.includes("SELECT * FROM users")
+							? {
+									user_id: "user-1",
+									tenant_id: "tenant-1",
+									display_name: "Owner",
+									login_email: "owner@example.com",
+									password_hash: "stored-hash",
+									account_status: "active",
+								}
+							: null,
+					run: async () => undefined,
+				};
+				return statement;
+			},
+		};
+		auditLogRequest.mockReset().mockResolvedValue(null);
+		workListRequest.mockReset().mockResolvedValue(null);
+		recordingRequest.mockReset().mockResolvedValue(null);
+		const { handleRequest } = await vi.importActual<
+			typeof import("../application/handleRequest")
+		>("../application/handleRequest");
+		applicationRequest.mockReset().mockImplementation(handleRequest);
+		const response = await worker.fetch(
+			new Request("https://example.test/api/sessions", {
+				method: "POST",
+				body: JSON.stringify({
+					loginEmail: "owner@example.com",
+					password: "password-value",
+					oneTimeCode: "one-time-code-value",
+				}),
+				headers: { "content-type": "application/json" },
+			}),
+			{
+				DB: database as never,
+				FEATURE_FLAGS: "audit-log",
+				viewerResolver: async () => ({
+					userId: "user-1",
+					tenantId: "tenant-1",
+					roleIds: [],
+					displayName: "Owner",
+					loginEmail: "owner@example.com",
+					userOrganizationPositions: [],
+					accountStatus: "active",
+				}),
+				userDirectory: {} as never,
+			} as never,
+		);
+		expect(response.status).toBe(201);
+		const auditStatement = statements.find(({ query }) =>
+			query.includes("INSERT INTO audit_log_entries"),
+		);
+		expect(auditStatement).toBeDefined();
+		expect(
+			statements.filter(({ query }) =>
+				query.includes("INSERT INTO audit_log_entries"),
+			),
+		).toHaveLength(1);
+		expect(auditStatement?.values).not.toContain("password-value");
+		expect(auditStatement?.values).not.toContain("one-time-code-value");
+	});
 });

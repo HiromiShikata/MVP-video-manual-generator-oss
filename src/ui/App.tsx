@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+	AUDIT_LOG_FEATURE_FLAG,
 	MANUAL_FEATURE_FLAG,
 	RECORDING_FEATURE_FLAG,
 	WORK_LIST_FEATURE_FLAG,
@@ -9,6 +10,7 @@ import { AppShell } from "./app-shell/AppShell";
 import { adminRouteCodes, routeLabels } from "./app-shell/routes";
 import { useAppRoute } from "./app/useAppRoute";
 import { useCurrentUser } from "./app/useCurrentUser";
+import { AuditLogPageContainer } from "./audit-logs/AuditLogPageContainer";
 import type { CurrentUser } from "./currentUser";
 import { LoginPage } from "./login/LoginPage";
 import { ManualPage } from "./manual";
@@ -83,6 +85,8 @@ export function App({
 		recordingEnabled ?? enabledFeatureFlags.includes(RECORDING_FEATURE_FLAG);
 	const recordingScreenShown =
 		recordingFeatureEnabled && activeRoute === "recordings";
+	const auditLogEnabled = enabledFeatureFlags.includes(AUDIT_LOG_FEATURE_FLAG);
+	const canViewAuditLog = user.permissionCodes.includes("viewAuditLog");
 	const showsPlaceholder =
 		!adminRouteCodes.includes(activeRoute) &&
 		!showsWorkSharingInbox &&
@@ -101,6 +105,8 @@ export function App({
 					<RecordingControlContainer currentUserId={user.userId} />
 				) : null
 			}
+			auditLogEnabled={auditLogEnabled}
+			canViewAuditLog={user.permissionCodes.includes("viewAuditLog")}
 		>
 			{activeRoute === "users" ? (
 				<UsersPageContainer currentUser={user} />
@@ -112,7 +118,10 @@ export function App({
 				<PositionsPageContainer currentUser={user} />
 			) : null}
 			{activeRoute === "roles" ? (
-				<RolesPageContainer currentUser={user} />
+				<RolesPageContainer
+					currentUser={user}
+					auditLogEnabled={auditLogEnabled}
+				/>
 			) : null}
 			{showsWorkSharingInbox ? (
 				<WorkSharingRequestInboxPage
@@ -142,6 +151,9 @@ export function App({
 					selectedManualId={activeDetailId}
 					onSelectManual={(manualId) => navigateTo("manuals", manualId)}
 				/>
+			) : null}
+			{activeRoute === "auditLogs" && auditLogEnabled && canViewAuditLog ? (
+				<AuditLogPageContainer />
 			) : null}
 			{showsPlaceholder ? (
 				<h1 className="text-2xl font-semibold">{routeLabels[activeRoute]}</h1>

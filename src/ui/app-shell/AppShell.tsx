@@ -13,12 +13,16 @@ export function AppShell({
 	onNavigate,
 	recordingControlSlot,
 	children,
+	auditLogEnabled = false,
+	canViewAuditLog = false,
 }: {
 	currentUser: CurrentUser;
 	activeRoute: RouteCode;
 	onNavigate?: (code: RouteCode) => void;
 	recordingControlSlot: ReactNode;
 	children: ReactNode;
+	auditLogEnabled?: boolean;
+	canViewAuditLog?: boolean;
 }) {
 	const showAdmin =
 		currentUser.roleKind === "superUser" ||
@@ -96,6 +100,7 @@ export function AppShell({
 								className="flex flex-wrap gap-1 md:block md:space-y-1"
 							>
 								{adminRouteCodes.map(link)}
+								{auditLogEnabled && canViewAuditLog ? link("auditLogs") : null}
 							</nav>
 						</div>
 					) : null}

@@ -4,7 +4,8 @@ import type { TenantOption } from "../users/UsersPage";
 import { type RoleRow, RolesPage } from "./RolesPage";
 export function RolesPageContainer({
 	currentUser,
-}: { currentUser: CurrentUser }) {
+	auditLogEnabled,
+}: { currentUser: CurrentUser; auditLogEnabled: boolean }) {
 	const [roles, setRoles] = useState<RoleRow[]>([]);
 	const [tenants, setTenants] = useState<TenantOption[] | undefined>();
 	const [errorMessage, setErrorMessage] = useState<string>();
@@ -25,6 +26,7 @@ export function RolesPageContainer({
 	return (
 		<RolesPage
 			roles={roles}
+			auditLogEnabled={auditLogEnabled}
 			onCreateRole={async (input) => {
 				const response = await fetch("/api/roles", {
 					method: "POST",

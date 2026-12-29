@@ -7,9 +7,17 @@ const map = (row: Record<string, unknown>): Role => ({
 	roleKind: row.role_kind as Role["roleKind"],
 	tenantId: row.tenant_id as TenantId | null,
 	roleName: row.role_name as string,
-	permissionCodes: JSON.parse(
-		row.permission_codes as string,
-	) as Role["permissionCodes"],
+	permissionCodes: (() => {
+		const permissionCodes = JSON.parse(
+			row.permission_codes as string,
+		) as Role["permissionCodes"];
+		if (
+			row.role_kind === "tenantAdministrator" &&
+			!permissionCodes.includes("viewAuditLog")
+		)
+			return [...permissionCodes, "viewAuditLog"];
+		return permissionCodes;
+	})(),
 });
 export class D1RoleRepository implements RoleRepository {
 	constructor(private readonly database: D1Database) {}

@@ -3,7 +3,8 @@ import type { RoleId, TenantId } from "../shared/ids";
 export type PermissionCode =
 	| "shareKnowledge"
 	| "registerUser"
-	| "viewAcrossOrganizations";
+	| "viewAcrossOrganizations"
+	| "viewAuditLog";
 
 export interface Role {
 	roleId?: RoleId;
@@ -27,11 +28,13 @@ const administratorPermissionCodes: PermissionCode[] = [
 	"shareKnowledge",
 	"registerUser",
 	"viewAcrossOrganizations",
+	"viewAuditLog",
 ];
 
 const tenantAdministratorPermissionCodes: PermissionCode[] = [
 	"shareKnowledge",
 	"registerUser",
+	"viewAuditLog",
 ];
 
 export const createSuperUserRole = (): Role => ({

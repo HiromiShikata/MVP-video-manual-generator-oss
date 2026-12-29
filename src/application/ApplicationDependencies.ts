@@ -1,3 +1,4 @@
+import type { AuditLogEntryRepository } from "../domain/auditLog/AuditLogEntry";
 import type { OrganizationRepository } from "../domain/organization/OrganizationRepository";
 import type { PositionRepository } from "../domain/position/PositionRepository";
 import type { RoleRepository } from "../domain/role/RoleRepository";
@@ -15,4 +16,5 @@ export type ApplicationDependencies = {
 	roleRepository: RoleRepository;
 	tenantRepository: TenantRepository;
 	now: () => UtcIso8601;
+	auditLogEntryRepository?: AuditLogEntryRepository;
 };
