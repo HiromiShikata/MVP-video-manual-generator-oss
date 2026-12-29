@@ -1056,4 +1056,41 @@ describe("POST work-sharing message limits", () => {
 		expect(cases.createMessage).not.toHaveBeenCalled();
 		expect(cases.aiReply).not.toHaveBeenCalled();
 	});
+
+	it("stops reading a streamed body that passes the size limit, before parsing it", async () => {
+		const halfDuplex = { duplex: "half" } as const;
+		const chunk = new TextEncoder().encode("a".repeat(65536));
+		let bytesPulled = 0;
+		const body = new ReadableStream<Uint8Array>({
+			pull(controller) {
+				if (bytesPulled >= 10 * 1024 * 1024) {
+					controller.close();
+					return;
+				}
+				bytesPulled += chunk.byteLength;
+				controller.enqueue(chunk);
+			},
+		});
+		const request = new Request(`https://example.test${messagePath}`, {
+			method: "POST",
+			body,
+			headers: { "content-type": "application/json" },
+			...halfDuplex,
+		});
+		const sharingMessageRateLimiter = limiter(true);
+		const result = await response(
+			(await handleSharingRoute(
+				request,
+				{
+					...(deps as Record<string, unknown>),
+					sharingMessageRateLimiter,
+				} as never,
+				async () => viewer,
+			)) as Response,
+		);
+		expect(result).toEqual({ status: 413, body: { error: "messageTooLong" } });
+		expect(bytesPulled).toBeLessThan(1024 * 1024);
+		expect(cases.createMessage).not.toHaveBeenCalled();
+		expect(cases.aiReply).not.toHaveBeenCalled();
+	});
 });
