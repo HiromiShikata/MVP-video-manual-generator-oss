@@ -57,14 +57,27 @@ export class D1PasswordResetRepository implements PasswordResetRepository {
 			.bind(now, input.tokenHash, now)
 			.first<{ user_id: string }>();
 		if (!marked) return "invalid-or-expired";
-		await this.database.batch([
-			this.database
-				.prepare("UPDATE users SET password_hash = ? WHERE user_id = ?")
-				.bind(input.passwordHash, marked.user_id),
-			this.database
-				.prepare("DELETE FROM sessions WHERE user_id = ?")
-				.bind(marked.user_id),
-		]);
+		try {
+			// One batch is one transaction: the password change and the session
+			// revocation both apply, or neither does.
+			await this.database.batch([
+				this.database
+					.prepare("UPDATE users SET password_hash = ? WHERE user_id = ?")
+					.bind(input.passwordHash, marked.user_id),
+				this.database
+					.prepare("DELETE FROM sessions WHERE user_id = ?")
+					.bind(marked.user_id),
+			]);
+		} catch (error) {
+			// Give the link back so the user can retry: a failed reset must not spend it.
+			await this.database
+				.prepare(
+					"UPDATE password_reset_tokens SET used_at = NULL WHERE token_hash = ? AND used_at = ?",
+				)
+				.bind(input.tokenHash, now)
+				.run();
+			throw error;
+		}
 		return "reset";
 	}
 }

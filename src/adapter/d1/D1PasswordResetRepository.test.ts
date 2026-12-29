@@ -135,3 +135,44 @@ describe("D1PasswordResetRepository", () => {
 		).toEqual({ password_hash: "old" });
 	});
 });
+
+describe("D1PasswordResetRepository failed reset", () => {
+	it("gives the link back and keeps the password when the reset batch fails", async () => {
+		const sqlite = database();
+		sqlite
+			.prepare("INSERT INTO users VALUES (?, ?, ?, ?, ?, ?)")
+			.run("u1", "t", "A", "a@example.com", "old", "active");
+		const failingDatabase = {
+			...d1(sqlite),
+			batch: async () => {
+				throw new Error("batch failed");
+			},
+		};
+		const repository = new D1PasswordResetRepository(failingDatabase as never);
+		await repository.saveToken({
+			tokenHash: "live",
+			userId: "u1",
+			expiresAt: new Date("2026-12-29T01:00:00Z"),
+			usedAt: null,
+		});
+		await expect(
+			repository.completeReset({
+				tokenHash: "live",
+				passwordHash: "new",
+				now: new Date("2026-12-29T00:00:00Z"),
+			}),
+		).rejects.toThrow("batch failed");
+		expect(
+			sqlite
+				.prepare(
+					"SELECT used_at FROM password_reset_tokens WHERE token_hash = ?",
+				)
+				.get("live"),
+		).toEqual({ used_at: null });
+		expect(
+			sqlite
+				.prepare("SELECT password_hash FROM users WHERE user_id = ?")
+				.get("u1"),
+		).toEqual({ password_hash: "old" });
+	});
+});
