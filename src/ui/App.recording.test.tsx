@@ -214,7 +214,7 @@ describe("App recording routes", () => {
 		await waitFor(() =>
 			expect(screen.getByRole("heading", { name: "録画" })).toBeInTheDocument(),
 		);
-		fireEvent.click(screen.getByRole("link", { name: /recording-9/ }));
+		fireEvent.click(await screen.findByRole("link", { name: /recording-9/ }));
 		await waitFor(() =>
 			expect(
 				screen.getByRole("navigation", { name: "パンくず" }),
