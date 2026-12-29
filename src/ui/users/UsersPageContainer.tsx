@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { CurrentUser } from "../currentUser";
+import { toUserEditForm } from "./toUserEditForm";
 import { toUserRows, type UserResponseItem } from "./toUserRows";
 import {
 	type CreateUserInput,
@@ -10,7 +11,6 @@ import {
 	type UpdateUserInput,
 	UsersPage,
 } from "./UsersPage";
-import { toUserEditForm } from "./toUserEditForm";
 
 export function UsersPageContainer({
 	currentUser,

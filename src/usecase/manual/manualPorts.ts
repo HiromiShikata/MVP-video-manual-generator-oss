@@ -103,9 +103,9 @@ export interface ManualLookup {
 	findManualById(input: { manualId: ManualId }): Promise<Manual | null>;
 	findManualTenantId(input: { manualId: ManualId }): Promise<TenantId | null>;
 	/** The distinct user ids who recorded the recordings a manual's work occurrences come from. */
-	listManualSourceRecorderUserIds(input: { manualId: ManualId }): Promise<
-		UserId[]
-	>;
+	listManualSourceRecorderUserIds(input: {
+		manualId: ManualId;
+	}): Promise<UserId[]>;
 	findWorkTenantId?(input: { workId: string }): Promise<TenantId | null>;
 }
 
