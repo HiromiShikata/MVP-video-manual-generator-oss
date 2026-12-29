@@ -82,8 +82,6 @@ const createWriter = (fetch: OpenAiFetch) =>
 		fetch,
 	});
 
-// The request input is one user item whose content holds scene parts and one
-// input_text part carrying the JSON payload (messages, occurrences, ...).
 const requestPayload = (input: RequestInputItem[]): Record<string, unknown> => {
 	const payloads = input
 		.flatMap((item) => ("content" in item ? item.content : [item]))

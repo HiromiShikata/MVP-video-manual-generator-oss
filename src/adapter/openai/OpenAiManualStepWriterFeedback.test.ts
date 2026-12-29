@@ -4,7 +4,6 @@ import { buildOpenAiManualStepRequestBody } from "./OpenAiManualStepWriter";
 type InputPart = { type: string; text?: string };
 type InputItem = InputPart | { content: InputPart[] };
 
-// The payload is the input_text part whose JSON carries messages.
 const requestPayload = (input: InputItem[]): Record<string, unknown> => {
 	const payloads = input
 		.flatMap((item) => ("content" in item ? item.content : [item]))

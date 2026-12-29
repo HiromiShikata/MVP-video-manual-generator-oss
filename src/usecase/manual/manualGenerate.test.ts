@@ -106,8 +106,6 @@ type FakeOptions = {
 const createFakes = (options: FakeOptions = {}) => {
 	const writes: string[] = [];
 	const stepWriterCalls: ManualSourceWithFrames[] = [];
-	// Default frames cover the offsets the default step and occurrence
-	// boundaries use, so every draft in the shared fixtures has a frame.
 	const recordingFrames = options.recordingFrames ?? [
 		frameAt(RECORDING_ID, 10),
 		frameAt(RECORDING_ID, 15),

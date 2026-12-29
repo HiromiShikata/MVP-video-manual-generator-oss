@@ -41,7 +41,6 @@ const draft: ManualStepDraft = {
 	],
 };
 
-// Covers the draft step at offset 10 inside the occurrence above.
 const defaultRecordingFrames: RecordingFrame[] = [
 	{
 		recordingId: "recording-1",
