@@ -20,11 +20,13 @@ const manualStepDraftSchema = {
 				type: "object",
 				additionalProperties: false,
 				required: [
+					"heading",
 					"instruction",
 					"sceneRecordingId",
 					"sceneRecordingOffsetSeconds",
 				],
 				properties: {
+					heading: { type: "string" },
 					instruction: { type: "string" },
 					sceneRecordingId: { type: "string" },
 					sceneRecordingOffsetSeconds: { type: "number" },
@@ -39,11 +41,14 @@ const instructions = [
 	"Write one numbered step per single operation, in the order performed.",
 	"Each step names the recording and the offset in seconds, within a work occurrence, where the operation is visible.",
 	"sceneRecordingOffsetSeconds MUST lie between startOffsetSeconds and endOffsetSeconds of an occurrence with the same recordingId.",
+	"Each step's sceneRecordingId and sceneRecordingOffsetSeconds MUST be exactly the recordingId and offsetSeconds of one supplied frame, and the image shown for the step is that frame.",
+	"heading is a short imperative phrase naming the operation.",
+	"instruction holds the explanation of the operation and MUST NOT start with a number.",
 	"rejectedSteps were out of range and must be corrected.",
 	"prerequisites MUST be an empty array when the messages state none.",
 	"Use only the recording ids given in the occurrences. Do not invent operations that the messages do not describe.",
 	"When feedbackTexts is not empty, they are the reader's feedback on the previous version of this manual: reflect each of them in the new steps.",
-	"The reader-facing text in instruction, prerequisites, and completionCriteria must contain only the work procedure; omit recording references, offsets, seconds, placeholders, and any detail not determinable from the messages.",
+	"The reader-facing text in heading, instruction, prerequisites, and completionCriteria must contain only the work procedure; omit recording references, offsets, seconds, placeholders, and any detail not determinable from the messages.",
 	"Return the prerequisites, the completion criteria and the steps as the JSON schema requires.",
 ].join("\n");
 
@@ -59,6 +64,26 @@ export class OpenAiRequestError extends Error {
 	}
 }
 
+type OpenAiInputPart =
+	| { type: "input_text"; text: string }
+	| { type: "input_image"; image_url: string };
+
+const buildSceneInputParts = (source: ManualSource): OpenAiInputPart[] => [
+	...(source.frames ?? []).flatMap((frame): OpenAiInputPart[] => [
+		{
+			type: "input_text",
+			text: `Frame: recordingId ${frame.recordingId}, offsetSeconds ${frame.offsetSeconds}`,
+		},
+		{ type: "input_image", image_url: frame.imageDataUrl },
+	]),
+	...(source.transcripts ?? []).map(
+		(transcript): OpenAiInputPart => ({
+			type: "input_text",
+			text: `Transcript: recordingId ${transcript.recordingId}, startOffsetSeconds ${transcript.startOffsetSeconds}, endOffsetSeconds ${transcript.endOffsetSeconds}, text: ${transcript.text}`,
+		}),
+	),
+];
+
 export const buildOpenAiManualStepRequestBody = (
 	source: ManualSource,
 	model: string,
@@ -66,12 +91,23 @@ export const buildOpenAiManualStepRequestBody = (
 	JSON.stringify({
 		model,
 		instructions,
-		input: JSON.stringify({
-			messages: source.messages,
-			occurrences: source.occurrences,
-			feedbackTexts: source.feedbackTexts ?? [],
-			rejectedSteps: source.rejectedSteps ?? [],
-		}),
+		input: [
+			{
+				role: "user",
+				content: [
+					...buildSceneInputParts(source),
+					{
+						type: "input_text",
+						text: JSON.stringify({
+							messages: source.messages,
+							occurrences: source.occurrences,
+							feedbackTexts: source.feedbackTexts ?? [],
+							rejectedSteps: source.rejectedSteps ?? [],
+						}),
+					},
+				],
+			},
+		],
 		text: {
 			format: {
 				type: "json_schema",
@@ -118,6 +154,7 @@ export const parseManualStepDraft = (outputText: string): ManualStepDraft => {
 	const steps = parsed.steps.map((step) => {
 		if (
 			!isRecord(step) ||
+			typeof step.heading !== "string" ||
 			typeof step.instruction !== "string" ||
 			typeof step.sceneRecordingId !== "string" ||
 			typeof step.sceneRecordingOffsetSeconds !== "number"
@@ -125,6 +162,7 @@ export const parseManualStepDraft = (outputText: string): ManualStepDraft => {
 			throw new Error("OpenAI manual step has an invalid shape");
 		}
 		return {
+			heading: step.heading,
 			instruction: step.instruction,
 			sceneRecordingId: step.sceneRecordingId as RecordingId,
 			sceneRecordingOffsetSeconds: step.sceneRecordingOffsetSeconds,

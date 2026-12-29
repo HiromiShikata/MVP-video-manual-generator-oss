@@ -285,6 +285,7 @@ export function ManualPage({
 							prerequisites={detail.document?.prerequisites ?? []}
 							steps={(detail.document?.steps ?? []).map((step) => ({
 								stepNumber: step.stepNumber,
+								heading: step.heading ?? null,
 								instruction: step.instruction,
 								sceneRecordingOffsetSeconds: step.sceneRecordingOffsetSeconds,
 								sceneImageUrl: step.sceneImageUrl ?? null,

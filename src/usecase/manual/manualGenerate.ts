@@ -1,15 +1,19 @@
-import {
-	createManualDocument,
-	type ManualDocumentErrorReason,
-} from "../../domain/manual/createManualDocument";
 import type { Manual } from "../../domain/manual/Manual";
 import {
-	appendManualVersion,
 	type ManualVersion,
+	appendManualVersion,
 } from "../../domain/manual/ManualVersion";
-import type { ManualId, UserId } from "../../domain/shared/ids";
+import {
+	type ManualDocumentErrorReason,
+	createManualDocument,
+} from "../../domain/manual/createManualDocument";
+import type { ManualId, RecordingId, UserId } from "../../domain/shared/ids";
 import type {
-	ConsumeDailyOperation,
+	RecordingFrame,
+	RecordingFrameSource,
+} from "../workAnalysis/workAnalysisPorts";
+import type { ConsumeDailyOperation } from "./manualPorts";
+import type {
 	ManualClock,
 	ManualDocumentStore,
 	ManualIdGenerator,
@@ -19,6 +23,11 @@ import type {
 	ManualStepDraft,
 	ManualStepWriter,
 } from "./manualPorts";
+import {
+	type ManualFrame,
+	maxManualStepFrames,
+	selectManualStepFrames,
+} from "./manualStepFrames";
 
 export type ManualGenerateInput = {
 	workId: string;
@@ -38,6 +47,7 @@ export type ManualGenerateResult =
 				| "noOccurrences"
 				| "dailyLimitReached"
 				| "stepOutsideOccurrence"
+				| "noRecordingFrames"
 				| "unexpectedError"
 				| `document_${ManualDocumentErrorReason}`;
 	  };
@@ -47,6 +57,7 @@ export type ManualGenerateDependencies = {
 	stepWriter: ManualStepWriter;
 	manualRepository: ManualRepository;
 	documentStore: ManualDocumentStore;
+	frameSource: RecordingFrameSource;
 	consumeDailyOperation: ConsumeDailyOperation;
 	manualIdGenerator: ManualIdGenerator;
 	clock: ManualClock;
@@ -54,15 +65,48 @@ export type ManualGenerateDependencies = {
 
 const versionWriteAttempts = 3;
 
-const isStepInsideOccurrences = (
-	step: ManualStepDraft["steps"][number],
+const encodeBase64 = (bytes: Uint8Array): string => {
+	const chunkSize = 0x8000;
+	let binary = "";
+	for (let index = 0; index < bytes.length; index += chunkSize) {
+		binary += String.fromCharCode(...bytes.subarray(index, index + chunkSize));
+	}
+	return btoa(binary);
+};
+
+const toManualFrame = (frame: RecordingFrame): ManualFrame => ({
+	recordingId: frame.recordingId as RecordingId,
+	offsetSeconds: frame.offsetSeconds,
+	imageDataUrl: `data:${frame.imageMimeType};base64,${encodeBase64(frame.imageBytes)}`,
+});
+
+const readSuppliedFrames = async (
+	frameSource: RecordingFrameSource,
 	source: ManualSource,
+): Promise<ManualFrame[]> => {
+	const recordingIds = [
+		...new Set(source.occurrences.map((occurrence) => occurrence.recordingId)),
+	];
+	const framesByRecording = await Promise.all(
+		recordingIds.map((recordingId) =>
+			frameSource.readRecordingFrames(recordingId),
+		),
+	);
+	return selectManualStepFrames({
+		frames: framesByRecording.flat(),
+		occurrences: source.occurrences,
+		maxFrames: maxManualStepFrames,
+	}).map(toManualFrame);
+};
+
+const isStepOnSuppliedFrame = (
+	step: ManualStepDraft["steps"][number],
+	frames: ManualFrame[],
 ): boolean =>
-	source.occurrences.some(
-		(occurrence) =>
-			occurrence.recordingId === step.sceneRecordingId &&
-			step.sceneRecordingOffsetSeconds >= occurrence.startOffsetSeconds &&
-			step.sceneRecordingOffsetSeconds <= occurrence.endOffsetSeconds,
+	frames.some(
+		(frame) =>
+			frame.recordingId === step.sceneRecordingId &&
+			frame.offsetSeconds === step.sceneRecordingOffsetSeconds,
 	);
 
 export const manualGenerate =
@@ -77,6 +121,23 @@ export const manualGenerate =
 		if (source.occurrences.length === 0) {
 			return { status: "error", reason: "noOccurrences" };
 		}
+
+		const frames = await readSuppliedFrames(dependencies.frameSource, source);
+		const recordingIdsWithFrames = new Set(
+			frames.map((frame) => frame.recordingId),
+		);
+		if (
+			source.occurrences.some(
+				(occurrence) => !recordingIdsWithFrames.has(occurrence.recordingId),
+			)
+		) {
+			return { status: "error", reason: "noRecordingFrames" };
+		}
+		const sceneSource: ManualSource = {
+			...source,
+			frames,
+			transcripts: [],
+		};
 
 		const occurredAt = dependencies.clock.now();
 		const existingManual =
@@ -130,19 +191,19 @@ export const manualGenerate =
 				.map((feedback) => feedback.feedbackText);
 		}
 		let draft = await dependencies.stepWriter.writeManualStepDraft({
-			...source,
+			...sceneSource,
 			feedbackTexts,
 		});
-		if (draft.steps.some((step) => !isStepInsideOccurrences(step, source))) {
+		if (draft.steps.some((step) => !isStepOnSuppliedFrame(step, frames))) {
 			const rejectedSteps = draft.steps.filter(
-				(step) => !isStepInsideOccurrences(step, source),
+				(step) => !isStepOnSuppliedFrame(step, frames),
 			);
 			draft = await dependencies.stepWriter.writeManualStepDraft({
-				...source,
+				...sceneSource,
 				feedbackTexts,
 				rejectedSteps,
 			});
-			if (draft.steps.some((step) => !isStepInsideOccurrences(step, source)))
+			if (draft.steps.some((step) => !isStepOnSuppliedFrame(step, frames)))
 				return { status: "error", reason: "stepOutsideOccurrence" };
 		}
 

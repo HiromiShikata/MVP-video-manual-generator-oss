@@ -12,7 +12,7 @@ import { type VideoEditDraft, VideoEditPanel } from "./VideoEditPanel";
 
 export type ManualDocumentScreenStep = Pick<
 	ManualDocument["steps"][number],
-	"stepNumber" | "instruction" | "sceneRecordingOffsetSeconds"
+	"stepNumber" | "heading" | "instruction" | "sceneRecordingOffsetSeconds"
 > & { sceneImageUrl: string | null };
 
 export type ManualDocumentScreenProperties = {
@@ -144,9 +144,16 @@ export function ManualDocumentScreen({
 									{step.stepNumber}
 								</span>
 								<div className="flex min-w-0 flex-1 flex-col gap-3">
-									<h3 className="text-base font-semibold">
-										{step.instruction}
-									</h3>
+									{step.heading === undefined || step.heading === null ? (
+										<h3 className="text-base font-semibold">
+											{step.instruction}
+										</h3>
+									) : (
+										<>
+											<h3 className="text-base font-bold">{step.heading}</h3>
+											<p>{step.instruction}</p>
+										</>
+									)}
 									<figure className="flex flex-col gap-1">
 										{step.sceneImageUrl !== null ? (
 											<img

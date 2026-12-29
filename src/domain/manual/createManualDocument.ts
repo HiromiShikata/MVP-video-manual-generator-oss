@@ -1,4 +1,5 @@
 import type { ManualId, RecordingId } from "../shared/ids";
+import { stripLeadingListNumber } from "./stripLeadingListNumber";
 
 export type ManualDocumentInput = {
 	manualId: ManualId;
@@ -6,6 +7,7 @@ export type ManualDocumentInput = {
 	prerequisites: string[];
 	completionCriteria: string;
 	steps: {
+		heading?: string;
 		instruction: string;
 		sceneRecordingId: RecordingId;
 		sceneRecordingOffsetSeconds: number;
@@ -20,6 +22,7 @@ export type ManualDocument = {
 	completionCriteria: string;
 	steps: {
 		stepNumber: number;
+		heading?: string | null;
 		instruction: string;
 		sceneRecordingId: RecordingId;
 		sceneRecordingOffsetSeconds: number;
@@ -30,6 +33,7 @@ export type ManualDocument = {
 export type ManualDocumentErrorReason =
 	| "noSteps"
 	| "emptyInstruction"
+	| "emptyHeading"
 	| "negativeSceneOffset"
 	| "emptyCompletionCriteria"
 	| "emptyPrerequisite";
@@ -45,8 +49,19 @@ export const createManualDocument = (
 		return { status: "error", reason: "noSteps" };
 	}
 
-	if (input.steps.some((step) => step.instruction.trim().length === 0)) {
+	const steps = input.steps.map((step) => ({
+		...step,
+		instruction: stripLeadingListNumber(step.instruction),
+		...(step.heading !== undefined
+			? { heading: stripLeadingListNumber(step.heading) }
+			: {}),
+	}));
+	if (steps.some((step) => step.instruction.trim().length === 0)) {
 		return { status: "error", reason: "emptyInstruction" };
+	}
+
+	if (steps.some((step) => step.heading?.trim().length === 0)) {
+		return { status: "error", reason: "emptyHeading" };
 	}
 
 	if (
@@ -76,8 +91,9 @@ export const createManualDocument = (
 			manualVersionNumber: input.manualVersionNumber,
 			prerequisites: input.prerequisites,
 			completionCriteria: input.completionCriteria,
-			steps: input.steps.map((step, index) => ({
+			steps: steps.map((step, index) => ({
 				stepNumber: index + 1,
+				...(step.heading !== undefined ? { heading: step.heading } : {}),
 				instruction: step.instruction,
 				sceneRecordingId: step.sceneRecordingId,
 				sceneRecordingOffsetSeconds: step.sceneRecordingOffsetSeconds,
