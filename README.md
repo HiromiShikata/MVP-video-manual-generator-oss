@@ -26,6 +26,14 @@ pnpm run dev
 
 `pnpm run dev` starts Vite for the front end. Local Cloudflare resources are provided by `wrangler dev` (see the `e2e` script for an example that starts it with local D1 and R2 state).
 
+To run locally without the login and sharing attempt limits, create a `.dev.vars` file at the repository root (it is git-ignored and must not be committed) with this line:
+
+```dotenv
+RATE_LIMITS_DISABLED_FOR_DEVELOPMENT=true
+```
+
+`wrangler dev` reads the value from `.dev.vars`. `wrangler.toml` does not set it, so deployments never turn the limits off, and the e2e script pins it empty so e2e runs keep the limits.
+
 ## Scripts
 
 | Command | Purpose |

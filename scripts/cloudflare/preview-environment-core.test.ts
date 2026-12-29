@@ -277,3 +277,22 @@ expect(ACCOUNT_TABLES).toEqual([
 	"user_organization_positions",
 	"user_organizations",
 ]);
+
+describe("renderPreviewConfig attempt limits", () => {
+	it("keeps the staging attempt limit bindings in the preview config", () => {
+		const rendered = renderPreviewConfig({
+			prNumber: 7,
+			configText: `${configText}\n[[env.staging.ratelimits]]\nname = "SHARING_MESSAGE_RATE_LIMIT"\nnamespace_id = "9100103"\n[env.staging.ratelimits.simple]\nlimit = 20\nperiod = 60\n`,
+			databaseId: "preview-id",
+		});
+		expect(parse(rendered)).toMatchObject({
+			ratelimits: [
+				{
+					name: "SHARING_MESSAGE_RATE_LIMIT",
+					namespace_id: "9100103",
+					simple: { limit: 20, period: 60 },
+				},
+			],
+		});
+	});
+});

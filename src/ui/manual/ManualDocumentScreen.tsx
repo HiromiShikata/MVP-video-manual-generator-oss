@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Button } from "../../components/ui/button";
 import type { VideoEditInstruction } from "../../domain/manual/VideoEditInstruction";
 import type { ManualDocument } from "../../domain/manual/createManualDocument";
@@ -36,6 +36,24 @@ export type ManualDocumentScreenProperties = {
 	feedbackHistory?: ManualFeedbackHistoryItem[];
 };
 
+export function ManualDocumentHeading({
+	workName,
+	versionSelect = null,
+}: {
+	workName: string;
+	versionSelect?: ReactNode;
+}) {
+	return (
+		<div className="flex flex-col gap-2">
+			<p className="text-sm text-neutral-500">マニュアル</p>
+			<div className="flex items-center justify-between gap-4">
+				<h1 className="text-2xl font-bold">{workName}</h1>
+				{versionSelect}
+			</div>
+		</div>
+	);
+}
+
 export function ManualDocumentScreen({
 	workName,
 	versionNumber,
@@ -60,10 +78,9 @@ export function ManualDocumentScreen({
 
 	return (
 		<div className="flex flex-col gap-6 p-6">
-			<div className="flex flex-col gap-2">
-				<p className="text-sm text-neutral-500">マニュアル</p>
-				<div className="flex items-center justify-between gap-4">
-					<h1 className="text-2xl font-bold">{workName}</h1>
+			<ManualDocumentHeading
+				workName={workName}
+				versionSelect={
 					<select
 						aria-label="版"
 						defaultValue={versionNumber}
@@ -71,8 +88,8 @@ export function ManualDocumentScreen({
 					>
 						<option value={versionNumber}>版 {versionNumber}</option>
 					</select>
-				</div>
-			</div>
+				}
+			/>
 			<div className="flex flex-wrap items-center gap-2 border-b border-neutral-200 pb-3">
 				<Button
 					aria-pressed={activeView === "video"}

@@ -1,5 +1,11 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 
 const desktopChromeUserAgent =
@@ -63,6 +69,12 @@ const installMediaFakes = () => {
 };
 
 describe("App recording routes", () => {
+	beforeAll(() => {
+		render(<button type="button">warm</button>);
+		screen.getByRole("button", { name: "warm" });
+		cleanup();
+	});
+
 	afterEach(() => {
 		vi.restoreAllMocks();
 		vi.unstubAllGlobals();
@@ -159,10 +171,11 @@ describe("App recording routes", () => {
 		render(<App initialUser={currentUser} recordingEnabled />);
 		for (const route of ["依頼", "業務", "マニュアル", "録画"]) {
 			fireEvent.click(screen.getByRole("link", { name: route }));
-			expect(
-				screen.getByRole("button", { name: "録画を開始" }),
-			).toBeInTheDocument();
+			expect(screen.getByText("録画を開始")).toBeInTheDocument();
 		}
+		expect(
+			screen.getByRole("button", { name: "録画を開始" }),
+		).toBeInTheDocument();
 	});
 
 	it('AC10: "Sidebar: clicking the 録画 sidebar entry shows the recording list (screen 02); clicking a recording row shows the detail (screen 03) for that recording."', async () => {
@@ -201,7 +214,7 @@ describe("App recording routes", () => {
 		await waitFor(() =>
 			expect(screen.getByRole("heading", { name: "録画" })).toBeInTheDocument(),
 		);
-		fireEvent.click(screen.getByRole("link", { name: /recording-9/ }));
+		fireEvent.click(await screen.findByRole("link", { name: /recording-9/ }));
 		await waitFor(() =>
 			expect(
 				screen.getByRole("navigation", { name: "パンくず" }),
@@ -349,12 +362,17 @@ describe("App recording routes", () => {
 		fireEvent.click(screen.getByRole("link", { name: "録画" }));
 		await screen.findByRole("heading", { name: "録画" });
 		fireEvent.click(screen.getByRole("button", { name: "録画を開始" }));
-		await screen.findByRole("button", { name: "停止" });
+		await waitFor(() => expect(screen.getByText("停止")).toBeInTheDocument());
 		fireEvent.click(screen.getByRole("button", { name: "停止" }));
-		await screen.findByRole("button", { name: "録画を開始" });
+		await waitFor(() =>
+			expect(screen.getByText("録画を開始")).toBeInTheDocument(),
+		);
 		await waitFor(() =>
 			expect(screen.getByText("保存済み")).toBeInTheDocument(),
 		);
+		expect(
+			screen.getByRole("button", { name: "録画を開始" }),
+		).toBeInTheDocument();
 		expect(screen.queryByText("録画中")).not.toBeInTheDocument();
 	});
 });

@@ -39,6 +39,27 @@ migrations_dir = "migrations"
 binding = "RECORDINGS"
 bucket_name = "mvp-vmg-v2-staging-recordings"
 
+[[env.staging.ratelimits]]
+name = "LOGIN_ATTEMPT_BY_ADDRESS_AND_EMAIL_RATE_LIMIT"
+namespace_id = "9100101"
+[env.staging.ratelimits.simple]
+limit = 10
+period = 60
+
+[[env.staging.ratelimits]]
+name = "LOGIN_ATTEMPT_BY_ADDRESS_RATE_LIMIT"
+namespace_id = "9100102"
+[env.staging.ratelimits.simple]
+limit = 60
+period = 60
+
+[[env.staging.ratelimits]]
+name = "SHARING_MESSAGE_RATE_LIMIT"
+namespace_id = "9100103"
+[env.staging.ratelimits.simple]
+limit = 20
+period = 60
+
 [env.production]
 name = "mvp-video-manual-generator"
 
@@ -62,3 +83,24 @@ migrations_dir = "migrations"
 [[env.production.r2_buckets]]
 binding = "RECORDINGS"
 bucket_name = "mvp-vmg-v2-production-recordings"
+
+[[env.production.ratelimits]]
+name = "LOGIN_ATTEMPT_BY_ADDRESS_AND_EMAIL_RATE_LIMIT"
+namespace_id = "9200101"
+[env.production.ratelimits.simple]
+limit = 10
+period = 60
+
+[[env.production.ratelimits]]
+name = "LOGIN_ATTEMPT_BY_ADDRESS_RATE_LIMIT"
+namespace_id = "9200102"
+[env.production.ratelimits.simple]
+limit = 60
+period = 60
+
+[[env.production.ratelimits]]
+name = "SHARING_MESSAGE_RATE_LIMIT"
+namespace_id = "9200103"
+[env.production.ratelimits.simple]
+limit = 20
+period = 60

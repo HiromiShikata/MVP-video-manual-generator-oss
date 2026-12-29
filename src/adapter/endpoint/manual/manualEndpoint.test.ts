@@ -80,6 +80,7 @@ type EndpointFakes = {
 	manualSummaryRepository: {
 		listManualSummariesByTenantId: ReturnType<typeof vi.fn>;
 	};
+	manualRecordingIndex: { listRecordingIdsByWorkId: ReturnType<typeof vi.fn> };
 	consumeDailyOperation: ReturnType<typeof vi.fn>;
 	manualVoiceOwnerReader: { findVoiceOwnerUserId: ReturnType<typeof vi.fn> };
 };
@@ -216,6 +217,7 @@ const makeDependencies = (
 		sourceReader,
 		stepWriter,
 		manualSummaryRepository,
+		manualRecordingIndex,
 		consumeDailyOperation,
 		manualVoiceOwnerReader,
 	};
@@ -1035,4 +1037,130 @@ describe("handleManualRequest", () => {
 			expect(await response?.json()).toEqual(body);
 		},
 	);
+});
+
+const startGate = (requiredStarts: readonly string[]) => {
+	const started = new Set<string>();
+	let open: () => void = () => undefined;
+	const opened = new Promise<void>((resolve) => {
+		open = resolve;
+	});
+	return async (start: string) => {
+		started.add(start);
+		if (requiredStarts.every((required) => started.has(required))) open();
+		await opened;
+	};
+};
+
+describe("manual detail reads", () => {
+	it("starts the reads that need only the manual id after the access check, before any of them resolves", async () => {
+		const fakes = makeDependencies();
+		const arrive = startGate([
+			"findManualById",
+			"listManualVersionsByManualId",
+			"findVoiceOwnerUserId",
+		]);
+		fakes.manualLookup.findManualById
+			.mockResolvedValueOnce(manual)
+			.mockImplementation(async () => {
+				await arrive("findManualById");
+				return manual;
+			});
+		fakes.manualLookup.findManualTenantId.mockImplementation(async () => {
+			return tenantId;
+		});
+		(
+			fakes.manualRepository.listManualVersionsByManualId as ReturnType<
+				typeof vi.fn
+			>
+		).mockImplementation(async () => {
+			await arrive("listManualVersionsByManualId");
+			return versions;
+		});
+		fakes.manualVoiceOwnerReader.findVoiceOwnerUserId.mockImplementation(
+			async () => {
+				await arrive("findVoiceOwnerUserId");
+				return viewerId;
+			},
+		);
+		const response = await handleManualRequest(
+			request(`/api/manuals/${manualId}`),
+			fakes.dependencies,
+		);
+		expect(response?.status).toBe(200);
+		expect(await response?.json()).toMatchObject({
+			manualId,
+			workId: "work-1",
+		});
+	});
+
+	it("starts the reads that need the manual or its versions concurrently", async () => {
+		const fakes = makeDependencies();
+		const arrive = startGate([
+			"feedbacks-1",
+			"feedbacks-2",
+			"findManualDocument",
+			"listRecordingIdsByWorkId",
+			"listVideoEditInstructionsByVersion",
+		]);
+		(
+			fakes.manualRepository.listManualFeedbacksByVersion as ReturnType<
+				typeof vi.fn
+			>
+		).mockImplementation(async (input: { manualVersionNumber: number }) => {
+			await arrive(`feedbacks-${input.manualVersionNumber}`);
+			return [];
+		});
+		fakes.manualDocumentStore.findManualDocument.mockImplementation(
+			async () => {
+				await arrive("findManualDocument");
+				return document;
+			},
+		);
+		fakes.manualRecordingIndex.listRecordingIdsByWorkId.mockImplementation(
+			async () => {
+				await arrive("listRecordingIdsByWorkId");
+				return ["recording-1"];
+			},
+		);
+		fakes.manualRepository.listVideoEditInstructionsByVersion.mockImplementation(
+			async () => {
+				await arrive("listVideoEditInstructionsByVersion");
+				return [];
+			},
+		);
+		const response = await handleManualRequest(
+			request(`/api/manuals/${manualId}`),
+			fakes.dependencies,
+		);
+		expect(response?.status).toBe(200);
+		expect(await response?.json()).toMatchObject({
+			manualId,
+			workId: "work-1",
+		});
+	});
+
+	it("returns only the access error to a viewer outside the manual's tenant, even when the content reads resolve", async () => {
+		const fakes = makeDependencies();
+		fakes.manualLookup.findManualTenantId.mockResolvedValue(
+			"tenant-2" as TenantId,
+		);
+		const response = await handleManualRequest(
+			request(`/api/manuals/${manualId}`),
+			fakes.dependencies,
+		);
+		expect(response?.status).toBe(403);
+		expect(await response?.json()).toEqual({ error: "notAllowed" });
+	});
+
+	it("returns only the not-found error for an unknown manual, even when the content reads resolve", async () => {
+		const fakes = makeDependencies();
+		fakes.manualLookup.findManualById.mockResolvedValue(null);
+		const response = await handleManualRequest(
+			request(`/api/manuals/${manualId}`),
+			fakes.dependencies,
+		);
+		expect(response?.status).toBe(404);
+		expect(await response?.json()).toEqual({ error: "notFound" });
+	});
 });

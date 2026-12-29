@@ -1,3 +1,4 @@
+import { readRequestBodyWithinLimit } from "../adapter/endpoint/recording/requestBodyWithinLimit";
 import type { User } from "../domain/user/User";
 import { gptLiveConnectionCreate } from "../usecase/sharing/gptLiveConnectionCreate";
 import { sharingAiReplyCreate } from "../usecase/sharing/sharingAiReplyCreate";
@@ -34,6 +35,12 @@ const errorStatus = (status: string): number =>
 		endedBeforeStarted: 409,
 		invalidOffer: 400,
 	})[status] ?? 500;
+const sharingMessageMaximumCharacters = 2000;
+const sharingMessageMaximumJsonBytesPerCharacter = 12;
+const sharingMessageEnvelopeMaximumBytes = 1024;
+const sharingMessageMaximumBodyBytes =
+	sharingMessageMaximumCharacters * sharingMessageMaximumJsonBytesPerCharacter +
+	sharingMessageEnvelopeMaximumBytes;
 const runSharingAiReplyInBackground = (
 	deps: SharingUseCaseDependencies,
 	viewer: User,
@@ -66,6 +73,7 @@ export const handleSharingRoute = async (
 	if (viewer === null) return json({ error: "unauthorized" }, 401);
 	const segments = path.split("/").filter(Boolean);
 	try {
+		const decodedId = segments[2] ? decodeURIComponent(segments[2]) : "";
 		if (path === requestsRoot && request.method === "GET")
 			return json(await workSharingRequestList(deps, { viewer }));
 		if (
@@ -76,7 +84,7 @@ export const handleSharingRoute = async (
 		) {
 			const result = await workSharingRequestGet(deps, {
 				viewer,
-				workSharingRequestId: segments[2],
+				workSharingRequestId: decodedId,
 			});
 			return result.status === "ok"
 				? json(result.request)
@@ -91,7 +99,7 @@ export const handleSharingRoute = async (
 		) {
 			const result = await workSharingSessionGet(deps, {
 				viewer,
-				workSharingRequestId: segments[2],
+				workSharingRequestId: decodedId,
 			});
 			return result.status === "ok"
 				? json(result.session)
@@ -116,7 +124,7 @@ export const handleSharingRoute = async (
 				return json({ error: "badRequest" }, 400);
 			const result = await workSharingSessionCreate(deps, {
 				viewer,
-				workSharingRequestId: segments[2],
+				workSharingRequestId: decodedId,
 				sharingMode: body.sharingMode,
 				sharingMethod: body.sharingMethod,
 			});
@@ -140,7 +148,7 @@ export const handleSharingRoute = async (
 		) {
 			const result = await sharingMessageList(deps, {
 				viewer,
-				workSharingSessionId: segments[2],
+				workSharingSessionId: decodedId,
 			});
 			return result.status === "ok"
 				? json(result.messages)
@@ -153,18 +161,39 @@ export const handleSharingRoute = async (
 			segments.length === 4 &&
 			request.method === "POST"
 		) {
-			const body = (await request.json()) as { messageText?: unknown };
+			const bodyBytes = await readRequestBodyWithinLimit(
+				request,
+				sharingMessageMaximumBodyBytes,
+			);
+			if (bodyBytes === null) return json({ error: "messageTooLong" }, 413);
+			const body = JSON.parse(new TextDecoder().decode(bodyBytes)) as {
+				messageText?: unknown;
+			};
 			if (typeof body.messageText !== "string")
 				return json({ error: "badRequest" }, 400);
+			if ([...body.messageText].length > sharingMessageMaximumCharacters)
+				return json({ error: "messageTooLong" }, 413);
+			if (deps.sharingMessageRateLimiter !== undefined) {
+				let withinLimit: boolean;
+				try {
+					withinLimit = await deps.sharingMessageRateLimiter.isWithinLimit(
+						`user:${viewer.userId}`,
+					);
+				} catch (error) {
+					console.error("work-sharing message rate limiter failed", error);
+					return json({ error: "rateLimitUnavailable" }, 503);
+				}
+				if (!withinLimit) return json({ error: "rateLimited" }, 429);
+			}
 			const result = await sharingMessageCreate(deps, {
 				viewer,
-				workSharingSessionId: segments[2],
+				workSharingSessionId: decodedId,
 				speaker: "user",
 				messageText: body.messageText,
 			});
 			if (result.status !== "created")
 				return json({ error: result.status }, errorStatus(result.status));
-			runSharingAiReplyInBackground(deps, viewer, segments[2]);
+			runSharingAiReplyInBackground(deps, viewer, decodedId);
 			return json(result.message, 201);
 		}
 		if (
@@ -176,7 +205,7 @@ export const handleSharingRoute = async (
 		) {
 			const result = await workSharingSessionUpdate(deps, {
 				viewer,
-				workSharingSessionId: segments[2],
+				workSharingSessionId: decodedId,
 			});
 			return result.status === "ended"
 				? json(result.session)
@@ -194,7 +223,7 @@ export const handleSharingRoute = async (
 				return json({ error: "badRequest" }, 400);
 			const result = await gptLiveConnectionCreate(deps, {
 				viewer,
-				workSharingSessionId: segments[2],
+				workSharingSessionId: decodedId,
 				offerSdp: body.offerSdp,
 			});
 			return result.status === "ok"
@@ -202,7 +231,8 @@ export const handleSharingRoute = async (
 				: json({ error: result.status }, errorStatus(result.status));
 		}
 	} catch (error) {
-		if (error instanceof SyntaxError) return json({ error: "badRequest" }, 400);
+		if (error instanceof SyntaxError || error instanceof URIError)
+			return json({ error: "badRequest" }, 400);
 		throw error;
 	}
 	return json({ error: "methodNotAllowed" }, 405);

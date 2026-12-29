@@ -32,6 +32,7 @@ export function RecordingControlContainer({
 	const [openRecording, setOpenRecording] = useState<OpenRecording>();
 	const [elapsedSeconds, setElapsedSeconds] = useState(0);
 	const [errorMessage, setErrorMessage] = useState<string>();
+	const [saving, setSaving] = useState(false);
 	const discardedRecoveryIdsReference = useRef(new Set<string>());
 	const session = useRecordingSession({
 		startRecording: recordingApiClient.start,
@@ -123,6 +124,7 @@ export function RecordingControlContainer({
 								if (lock === null) return;
 								const chunks =
 									await recordingChunkStore.listChunks(recordingId);
+								if (!active) return;
 								const videoSegments = new Map<number, typeof chunks>();
 								const audioSegments = new Map<number, typeof chunks>();
 								for (const chunk of chunks) {
@@ -160,6 +162,7 @@ export function RecordingControlContainer({
 									...videoSegments,
 								].sort(([left], [right]) => left - right)) {
 									const bytes = await concatenateChunks(segment);
+									if (!active) return;
 									const durationSeconds = Math.max(
 										0,
 										...segment.map((chunk) => chunk.durationSeconds ?? 0),
@@ -181,12 +184,15 @@ export function RecordingControlContainer({
 								for (const [segmentSequenceNumber, segment] of [
 									...audioSegments,
 								].sort(([left], [right]) => left - right)) {
+									const bytes = await concatenateChunks(segment);
+									if (!active) return;
 									await recordingApiClient.uploadAudioSegment(
 										recordingId,
 										segmentSequenceNumber,
-										await concatenateChunks(segment),
+										bytes,
 									);
 								}
+								if (!active) return;
 								await recordingApiClient.stop(
 									recordingId,
 									videoSegments.size,
@@ -196,6 +202,7 @@ export function RecordingControlContainer({
 										hasCapturedChunk: chunks.length > 0,
 									},
 								);
+								if (!active) return;
 								await recordingChunkStore.deleteRecording(recordingId);
 								discardedRecoveryIdsReference.current.add(recordingId);
 								setOpenRecording((current) =>
@@ -209,6 +216,7 @@ export function RecordingControlContainer({
 							if (error.status !== 409) throw error;
 						} else throw error;
 						discardedRecoveryIdsReference.current.add(recordingId);
+						if (!active) return;
 						await recordingChunkStore.deleteRecording(recordingId);
 						setStartedAtIso(undefined);
 						setOpenRecording((current) =>
@@ -256,6 +264,7 @@ export function RecordingControlContainer({
 	};
 	const stop = async () => {
 		setErrorMessage(undefined);
+		setSaving(true);
 		try {
 			if (session.status === "recording") await session.stop();
 			else if (openRecording !== undefined)
@@ -269,12 +278,15 @@ export function RecordingControlContainer({
 			setErrorMessage(
 				error instanceof Error ? error.message : "録画を保存できませんでした",
 			);
+		} finally {
+			setSaving(false);
 		}
 	};
 	return (
 		<div className="flex items-center gap-2">
 			<RecordingControl
-				status={isRecording ? "recording" : session.status}
+				status={saving ? "idle" : isRecording ? "recording" : session.status}
+				saving={saving}
 				startedAtIso={recordingStartedAtIso}
 				elapsedSeconds={elapsedSeconds}
 				microphoneOn={session.status === "recording"}

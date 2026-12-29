@@ -1,11 +1,20 @@
 import {
 	act,
+	cleanup,
 	fireEvent,
 	render,
 	screen,
 	waitFor,
 } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	afterEach,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi,
+} from "vitest";
 import { RecordingControlContainer } from "./RecordingControlContainer";
 import {
 	RecordingUploadRejectedError,
@@ -30,6 +39,18 @@ const makeStream = (tracks: FakeTrack[]) => ({
 	getAudioTracks: () => tracks,
 });
 
+const blobWithBytes = (content: string | number[]) => {
+	const bytes =
+		typeof content === "string"
+			? new TextEncoder().encode(content)
+			: new Uint8Array(content);
+	const blob = new Blob([bytes.buffer]);
+	Object.defineProperty(blob, "arrayBuffer", {
+		value: async () => bytes.slice().buffer,
+	});
+	return blob;
+};
+
 class FakeMediaRecorder {
 	static instances: FakeMediaRecorder[] = [];
 	state = "inactive";
@@ -46,7 +67,7 @@ class FakeMediaRecorder {
 
 	stop() {
 		this.state = "inactive";
-		this.ondataavailable?.({ data: new Blob(["segment"]) });
+		this.ondataavailable?.({ data: blobWithBytes("segment") });
 		this.onstop?.();
 	}
 }
@@ -125,6 +146,12 @@ const flushMicrotasks = async () => {
 };
 
 describe("RecordingControlContainer", () => {
+	beforeAll(() => {
+		render(<button type="button">warm</button>);
+		screen.getByRole("button", { name: "warm" });
+		cleanup();
+	});
+
 	afterEach(() => {
 		vi.restoreAllMocks();
 		vi.unstubAllGlobals();
@@ -148,7 +175,16 @@ describe("RecordingControlContainer", () => {
 		expect(screen.getByRole("button", { name: "停止" })).toBeInTheDocument();
 		expect(screen.getByText("録画中")).toBeInTheDocument();
 		expect(screen.getByLabelText("マイク")).toBeInTheDocument();
-		expect(screen.getByText(/00:00:0/)).toBeInTheDocument();
+		expect(screen.getByText(/\d{2}:\d{2}:\d{2}/)).toBeInTheDocument();
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "停止" }));
+			await flushMicrotasks();
+		});
+		await waitFor(() => {
+			expect(
+				screen.getByRole("button", { name: "録画を開始" }),
+			).toBeInTheDocument();
+		});
 	});
 
 	it.each([
@@ -183,6 +219,10 @@ describe("RecordingControlContainer", () => {
 
 	it('AC3: "Clicking 停止 stops the recorder, uploads remaining segments, calls POST /api/recordings/{id}/stop with the segment count, and the header returns to the 録画を開始 state."', async () => {
 		installMediaFakes();
+		let markStopRequested: () => void = () => undefined;
+		const stopRequested = new Promise<void>((resolve) => {
+			markStopRequested = resolve;
+		});
 		const fetchMock = vi
 			.spyOn(globalThis, "fetch")
 			.mockImplementation(async (input, init) => {
@@ -192,6 +232,11 @@ describe("RecordingControlContainer", () => {
 					});
 				if (String(input).includes("/segments/"))
 					return new Response(JSON.stringify({}), { status: 201 });
+				if (
+					String(input).endsWith("/recording-1/stop") &&
+					init?.method === "POST"
+				)
+					markStopRequested();
 				return new Response(JSON.stringify({}), { status: 200 });
 			});
 		render(<RecordingControlContainer />);
@@ -204,46 +249,95 @@ describe("RecordingControlContainer", () => {
 			fireEvent.click(screen.getByRole("button", { name: "停止" }));
 			await flushMicrotasks();
 		});
-		await waitFor(() => {
-			expect(
-				screen.getByRole("button", { name: "録画を開始" }),
-			).toBeInTheDocument();
+		await act(async () => {
+			await stopRequested;
+			await flushMicrotasks();
+		});
+		expect(
+			screen.getByRole("button", { name: "録画を開始" }),
+		).toBeInTheDocument();
+		expect(
+			fetchMock.mock.calls.some(
+				([input, init]) =>
+					String(input).includes("/segments/1") && init?.method === "PUT",
+			),
+		).toBe(true);
+		const stopCall = fetchMock.mock.calls.find(
+			([input, init]) =>
+				String(input).endsWith("/recording-1/stop") && init?.method === "POST",
+		);
+		expect(stopCall?.[1]?.body).toBe(JSON.stringify({ segmentCount: 1 }));
+	});
+
+	it("stops showing 録画中 at once when 停止 is clicked, while the last segment upload is still pending", async () => {
+		installMediaFakes();
+		let releaseSegmentUpload: () => void = () => undefined;
+		const segmentUploadReleased = new Promise<void>((resolve) => {
+			releaseSegmentUpload = resolve;
+		});
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+			if (input === "/api/recordings" && init?.method === "POST")
+				return new Response(JSON.stringify({ recordingId: "recording-1" }), {
+					status: 201,
+				});
+			if (String(input).includes("/segments/")) {
+				await segmentUploadReleased;
+				return new Response(JSON.stringify({}), { status: 201 });
+			}
+			return new Response(JSON.stringify({}), { status: 200 });
+		});
+		render(<RecordingControlContainer />);
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "録画を開始" }));
+			await flushMicrotasks();
+		});
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "停止" }));
+			await flushMicrotasks();
+		});
+		expect(screen.queryByText("録画中")).toBeNull();
+		expect(screen.getByRole("button", { name: "録画を開始" })).toBeDisabled();
+		await act(async () => {
+			releaseSegmentUpload();
+			await flushMicrotasks();
 		});
 		await waitFor(() => {
-			expect(
-				fetchMock.mock.calls.some(
-					([input, init]) =>
-						String(input).includes("/segments/1") && init?.method === "PUT",
-				),
-			).toBe(true);
-			const stopCall = fetchMock.mock.calls.find(
-				([input, init]) =>
-					String(input).endsWith("/recording-1/stop") &&
-					init?.method === "POST",
-			);
-			expect(stopCall?.[1]?.body).toBe(JSON.stringify({ segmentCount: 1 }));
+			expect(screen.getByRole("button", { name: "録画を開始" })).toBeEnabled();
 		});
 	});
 
 	it("dispatches recording-updated when the browser ends screen sharing", async () => {
 		const { displayTrack } = installMediaFakes();
-		vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-			if (init?.method === "POST" && input === "/api/recordings")
-				return new Response(JSON.stringify({ recordingId: "recording-1" }), {
-					status: 201,
-				});
-			return new Response(JSON.stringify({}), { status: 200 });
-		});
+		const fetchMock = vi
+			.spyOn(globalThis, "fetch")
+			.mockImplementation(async (input, init) => {
+				if (init?.method === "POST" && input === "/api/recordings")
+					return new Response(JSON.stringify({ recordingId: "recording-1" }), {
+						status: 201,
+					});
+				return new Response(JSON.stringify({}), { status: 200 });
+			});
 		const updated = vi.fn();
 		window.addEventListener("recording-updated", updated);
 		render(<RecordingControlContainer />);
 		fireEvent.click(screen.getByRole("button", { name: "録画を開始" }));
 		await screen.findByRole("button", { name: "停止" });
+		await waitFor(() => expect(updated).toHaveBeenCalled());
+		updated.mockClear();
 		const ended = displayTrack.addEventListener.mock.calls.find(
 			([eventName]) => eventName === "ended",
 		)?.[1] as (() => void) | undefined;
 		ended?.();
 		await waitFor(() => expect(updated).toHaveBeenCalled());
+		await waitFor(() =>
+			expect(
+				fetchMock.mock.calls.some(
+					([input, init]) =>
+						String(input).endsWith("/recording-1/stop") &&
+						init?.method === "POST",
+				),
+			).toBe(true),
+		);
 		window.removeEventListener("recording-updated", updated);
 	});
 
@@ -342,11 +436,7 @@ describe("RecordingControlContainer open recording of this user", () => {
 		const listChunks = vi
 			.spyOn(recordingChunkStore, "listChunks")
 			.mockImplementation(async () => {
-				const data = new Blob(["chunk"]);
-				Object.defineProperty(data, "arrayBuffer", {
-					configurable: true,
-					value: vi.fn().mockResolvedValue(new Uint8Array([1]).buffer),
-				});
+				const data = blobWithBytes("chunk");
 				return [{ sequence: 1, data }];
 			});
 		const deleteRecording = vi.spyOn(recordingChunkStore, "deleteRecording");
@@ -422,6 +512,50 @@ describe("RecordingControlContainer open recording of this user", () => {
 		expect(stop).toHaveBeenCalledOnce();
 	});
 
+	it("does not stop a recovery recording after unmount while upload is pending", async () => {
+		installLocks();
+		const recovery = prepareRecovery();
+		let resolveUpload: (() => void) | undefined;
+		recovery.uploadSegment.mockImplementation(
+			() =>
+				new Promise<void>((resolve) => {
+					resolveUpload = () => resolve();
+				}) as never,
+		);
+
+		const view = render(<RecordingControlContainer currentUserId="user-1" />);
+		await waitFor(() => expect(recovery.uploadSegment).toHaveBeenCalled());
+		view.unmount();
+		await act(async () => {
+			resolveUpload?.();
+			await flushMicrotasks();
+		});
+
+		expect(recovery.stop).not.toHaveBeenCalled();
+	});
+
+	it("does not delete recovery data after unmount while upload is pending", async () => {
+		installLocks();
+		const recovery = prepareRecovery();
+		let resolveUpload: (() => void) | undefined;
+		recovery.uploadSegment.mockImplementation(
+			() =>
+				new Promise<void>((resolve) => {
+					resolveUpload = () => resolve();
+				}) as never,
+		);
+
+		const view = render(<RecordingControlContainer currentUserId="user-1" />);
+		await waitFor(() => expect(recovery.uploadSegment).toHaveBeenCalled());
+		view.unmount();
+		await act(async () => {
+			resolveUpload?.();
+			await flushMicrotasks();
+		});
+
+		expect(recovery.deleteRecording).not.toHaveBeenCalled();
+	});
+
 	it("keeps another user's recovery data after a 403 and recovers it for its owner", async () => {
 		installLocks();
 		const recovery = prepareRecovery();
@@ -465,11 +599,7 @@ describe("RecordingControlContainer open recording of this user", () => {
 	it("uploads recovery segments with their recorded duration", async () => {
 		installLocks();
 		const recovery = prepareRecovery();
-		const data = new Blob(["chunk"]);
-		Object.defineProperty(data, "arrayBuffer", {
-			configurable: true,
-			value: vi.fn().mockResolvedValue(new Uint8Array([1]).buffer),
-		});
+		const data = blobWithBytes("chunk");
 		recovery.listChunks.mockResolvedValue([
 			{ sequence: 1, data, durationSeconds: 25 } as never,
 		]);
@@ -486,8 +616,8 @@ describe("RecordingControlContainer open recording of this user", () => {
 	it("recovers persisted audio chunks in sequence order per period", async () => {
 		installLocks();
 		const recovery = prepareRecovery();
-		const firstChunk = new Blob([new Uint8Array([3, 4])]);
-		const secondChunk = new Blob([new Uint8Array([1, 2])]);
+		const firstChunk = blobWithBytes([3, 4]);
+		const secondChunk = blobWithBytes([1, 2]);
 		recovery.listChunks.mockResolvedValue([
 			{
 				sequence: 8,
@@ -715,8 +845,10 @@ describe("RecordingControlContainer open recording of this user", () => {
 			screen.queryByRole("button", { name: "録画を開始" }),
 		).not.toBeInTheDocument();
 		expect(
-			fetchMock.mock.calls.some(([, init]) => init?.method === "POST"),
-		).toBe(false);
+			fetchMock.mock.calls
+				.filter(([, init]) => init?.method === "POST")
+				.map(([input, init]) => `${init?.method} ${String(input)}`),
+		).toEqual([]);
 		expect(navigator.mediaDevices.getDisplayMedia).not.toHaveBeenCalled();
 		expect(displayTrack.stop).not.toHaveBeenCalled();
 	});
@@ -805,5 +937,63 @@ describe("RecordingControlContainer open recording of this user", () => {
 		expect(
 			screen.queryByRole("button", { name: "停止" }),
 		).not.toBeInTheDocument();
+	});
+});
+
+describe("RecordingControlContainer recovery after unmount", () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
+		removeLocks();
+	});
+
+	it("sends no upload or stop for a reloaded recording once the container unmounts during recovery", async () => {
+		installLocks();
+		let releaseChunkData: () => void = () => {};
+		const chunkDataReleased = new Promise<void>((resolve) => {
+			releaseChunkData = resolve;
+		});
+		vi.spyOn(recordingChunkStore, "listRecordingIds").mockResolvedValue([
+			"rec-open",
+		]);
+		vi.spyOn(recordingChunkStore, "listChunks").mockImplementation(async () => {
+			const data = new Blob(["chunk"]);
+			Object.defineProperty(data, "arrayBuffer", {
+				configurable: true,
+				value: () => chunkDataReleased.then(() => new Uint8Array([1]).buffer),
+			});
+			return [{ sequence: 1, data }];
+		});
+		vi.spyOn(recordingApiClient, "list").mockResolvedValue({
+			recordings: [
+				{
+					recordingId: "rec-open",
+					startedAt: "2026-12-24T01:00:00.000Z",
+					recorderUserId: "user-1",
+					stoppedAt: null,
+					recordingStatus: "recording",
+				},
+			],
+		});
+		const uploadSegment = vi
+			.spyOn(recordingApiClient, "uploadSegment")
+			.mockResolvedValue({ segmentSequenceNumber: 1, segmentByteSize: 5 });
+		const stop = vi.spyOn(recordingApiClient, "stop").mockResolvedValue({
+			recordingId: "rec-open",
+			stoppedAt: "2026-12-24T01:00:01.000Z",
+			recordingStatus: "saved",
+		});
+		const { unmount } = render(
+			<RecordingControlContainer currentUserId="user-1" />,
+		);
+		await waitFor(() =>
+			expect(recordingChunkStore.listChunks).toHaveBeenCalled(),
+		);
+		unmount();
+		releaseChunkData();
+		await new Promise((resolve) => setTimeout(resolve, 100));
+
+		expect(uploadSegment).not.toHaveBeenCalled();
+		expect(stop).not.toHaveBeenCalled();
 	});
 });

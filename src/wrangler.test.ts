@@ -3,9 +3,11 @@ import { parse } from "smol-toml";
 import { describe, expect, it } from "vitest";
 
 const wranglerConfiguration = parse(readFileSync("wrangler.toml", "utf8")) as {
+	vars?: Record<string, string>;
 	env: Record<
 		string,
 		{
+			vars?: Record<string, string>;
 			d1_databases: Array<{ binding: string; database_name: string }>;
 			r2_buckets: Array<{ binding: string; bucket_name: string }>;
 		}
@@ -51,4 +53,26 @@ describe("Wrangler deployment environments", () => {
 			production.r2_buckets[0].bucket_name,
 		);
 	});
+});
+
+describe("Wrangler development rate-limit switch", () => {
+	it.each([
+		{
+			configurationName: "top-level",
+			vars: wranglerConfiguration.vars,
+		},
+		{
+			configurationName: "staging",
+			vars: wranglerConfiguration.env.staging.vars,
+		},
+		{
+			configurationName: "production",
+			vars: wranglerConfiguration.env.production.vars,
+		},
+	])(
+		"does not set RATE_LIMITS_DISABLED_FOR_DEVELOPMENT to true in the $configurationName configuration of the Git-tracked wrangler.toml",
+		({ vars }) => {
+			expect(vars?.RATE_LIMITS_DISABLED_FOR_DEVELOPMENT).not.toBe("true");
+		},
+	);
 });

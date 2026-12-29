@@ -2,6 +2,7 @@ import type { OrganizationRepository } from "../domain/organization/Organization
 import type { PositionRepository } from "../domain/position/PositionRepository";
 import type { RoleRepository } from "../domain/role/RoleRepository";
 import type { SessionRepository } from "../domain/session/SessionRepository";
+import type { RequestRateLimiter } from "../domain/shared/RequestRateLimiter";
 import type { UtcIso8601 } from "../domain/shared/UtcIso8601";
 import type { TenantRepository } from "../domain/tenant/TenantRepository";
 import type { UsageCountRepository } from "../domain/usage/UsageCountRepository";
@@ -15,4 +16,8 @@ export type ApplicationDependencies = {
 	roleRepository: RoleRepository;
 	tenantRepository: TenantRepository;
 	now: () => UtcIso8601;
+	loginAttemptRateLimiters?: {
+		byAddressAndEmail: RequestRateLimiter;
+		byAddress: RequestRateLimiter;
+	};
 };

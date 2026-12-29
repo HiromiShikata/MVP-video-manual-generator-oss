@@ -17,6 +17,15 @@ export const Idle: RecordingControlStory = {
 	},
 };
 
+export const Saving: RecordingControlStory = {
+	args: {
+		status: "idle",
+		saving: true,
+		onStart: () => {},
+		onStop: () => {},
+	},
+};
+
 export const Recording: RecordingControlStory = {
 	args: {
 		status: "recording",
