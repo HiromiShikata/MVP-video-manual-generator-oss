@@ -172,15 +172,10 @@ describe("handleAuditLogRequest", () => {
 		});
 		expect(
 			deps.auditLogEntryRepository.listAuditLogEntries,
-		).toHaveBeenCalledWith(
-			expect.objectContaining({
-				tenantId: "tenant-1",
-				includeUnassigned: false,
-			}),
-		);
+		).toHaveBeenCalledWith(expect.objectContaining({ tenantId: "tenant-1" }));
 		expect(
 			deps.auditLogEntryRepository.listAuditLogOperations,
-		).toHaveBeenCalledWith("tenant-1", false);
+		).toHaveBeenCalledWith("tenant-1");
 	});
 	it("maps actor names from a class-based user directory", async () => {
 		const deps = dependencies([entry("e1")]);
@@ -252,18 +247,16 @@ describe("handleAuditLogRequest", () => {
 		).toHaveBeenCalledTimes(2);
 		expect(
 			deps.auditLogEntryRepository.listAuditLogEntries,
-		).toHaveBeenCalledWith(
-			expect.objectContaining({ includeUnassigned: false }),
-		);
+		).toHaveBeenCalledWith(expect.objectContaining({ tenantId: "tenant-1" }));
 		expect(await response?.text()).toContain("'=unsafe");
 	});
 	it.each([
-		["super user", "superUser", false],
-		["tenant administrator", "tenantAdministrator", false],
-		["tenant-defined role", "tenantDefined", false],
+		["super user", "superUser"],
+		["tenant administrator", "tenantAdministrator"],
+		["tenant-defined role", "tenantDefined"],
 	] as const)(
-		"uses includeUnassigned=$expected for %s across JSON, CSV, and operations",
-		async (_label, roleKind, expected) => {
+		"uses tenant-only scope for %s across JSON, CSV, and operations",
+		async (_label, roleKind) => {
 			const listDependencies = dependencies(
 				[entry("e1")],
 				["viewAuditLog"],
@@ -272,12 +265,10 @@ describe("handleAuditLogRequest", () => {
 			await handleAuditLogRequest(request("/api/audit-logs"), listDependencies);
 			expect(
 				listDependencies.auditLogEntryRepository.listAuditLogEntries,
-			).toHaveBeenCalledWith(
-				expect.objectContaining({ includeUnassigned: expected }),
-			);
+			).toHaveBeenCalledWith(expect.objectContaining({ tenantId: "tenant-1" }));
 			expect(
 				listDependencies.auditLogEntryRepository.listAuditLogOperations,
-			).toHaveBeenCalledWith("tenant-1", expected);
+			).toHaveBeenCalledWith("tenant-1");
 
 			const csvDependencies = dependencies(
 				[entry("e1")],
@@ -290,9 +281,7 @@ describe("handleAuditLogRequest", () => {
 			);
 			expect(
 				csvDependencies.auditLogEntryRepository.listAuditLogEntries,
-			).toHaveBeenCalledWith(
-				expect.objectContaining({ includeUnassigned: expected }),
-			);
+			).toHaveBeenCalledWith(expect.objectContaining({ tenantId: "tenant-1" }));
 		},
 	);
 });

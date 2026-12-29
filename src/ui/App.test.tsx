@@ -316,8 +316,9 @@ describe("URL-addressed screens", () => {
 		await waitFor(() =>
 			expect(fetchMock).toHaveBeenCalledWith("/api/feature-flags"),
 		);
+		expect(screen.queryByRole("table")).not.toBeInTheDocument();
 		expect(
-			screen.queryByRole("heading", { name: "監査ログ" }),
+			screen.queryByRole("button", { name: "CSVをダウンロード" }),
 		).not.toBeInTheDocument();
 	});
 });

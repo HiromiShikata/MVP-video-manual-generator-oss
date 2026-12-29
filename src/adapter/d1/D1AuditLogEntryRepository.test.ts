@@ -39,11 +39,10 @@ describe("D1AuditLogEntryRepository", () => {
 		});
 		await repository.listAuditLogEntries({
 			tenantId: "t1" as never,
-			includeUnassigned: false,
 			limit: 50,
 			offset: 0,
 		});
-		await repository.listAuditLogOperations("t1" as never, false);
+		await repository.listAuditLogOperations("t1" as never);
 
 		expect(
 			Object.getOwnPropertyNames(Object.getPrototypeOf(repository)).filter(
@@ -94,7 +93,6 @@ describe("D1AuditLogEntryRepository", () => {
 		]);
 		const listed = await repository.listAuditLogEntries({
 			tenantId: "t1" as never,
-			includeUnassigned: false,
 			from: "2026-12-01T00:00:00Z" as never,
 			to: "2027-01-01T00:00:00Z" as never,
 			actorUserId: "u1" as never,
@@ -139,7 +137,6 @@ describe("D1AuditLogEntryRepository", () => {
 		const { database, trace } = databaseWithTrace([]);
 		await new D1AuditLogEntryRepository(database).listAuditLogEntries({
 			tenantId: "tenant-a" as never,
-			includeUnassigned: false,
 			limit: 1,
 			offset: 0,
 		});
@@ -149,7 +146,6 @@ describe("D1AuditLogEntryRepository", () => {
 		const { database, trace } = databaseWithTrace([]);
 		await new D1AuditLogEntryRepository(database).listAuditLogEntries({
 			tenantId: "tenant-a" as never,
-			includeUnassigned: false,
 			limit: 50,
 			offset: 0,
 		});
@@ -157,37 +153,24 @@ describe("D1AuditLogEntryRepository", () => {
 		expect(trace[0].query).toContain("tenant_id = ?");
 		expect(trace[0].query).not.toContain("IS NULL");
 	});
-	it.each([
-		{
-			includeUnassigned: false,
-			query: "tenant_id = ?",
-		},
-		{
-			includeUnassigned: true,
-			query: "(tenant_id = ? OR tenant_id IS NULL)",
-		},
-	])(
-		"lists entries with the expected tenant scope for includeUnassigned=$includeUnassigned",
-		async ({ includeUnassigned, query }) => {
-			const { database, trace } = databaseWithTrace([]);
-			await new D1AuditLogEntryRepository(database).listAuditLogEntries({
-				tenantId: "tenant-a" as never,
-				includeUnassigned,
-				limit: 1,
-				offset: 0,
-			});
-			expect(trace[0].query).toContain(query);
-			expect(trace[0].query.includes("IS NULL")).toBe(includeUnassigned);
-			expect(trace[0].values).toEqual(["tenant-a", 1, 0]);
-		},
-	);
-	it("lists operations with unassigned entries for a super user scope", async () => {
+	it("lists entries for only the viewer's tenant", async () => {
+		const { database, trace } = databaseWithTrace([]);
+		await new D1AuditLogEntryRepository(database).listAuditLogEntries({
+			tenantId: "tenant-a" as never,
+			limit: 1,
+			offset: 0,
+		});
+		expect(trace[0].query).toContain("tenant_id = ?");
+		expect(trace[0].query).not.toContain("IS NULL");
+		expect(trace[0].values).toEqual(["tenant-a", 1, 0]);
+	});
+	it("lists operations for only the viewer's tenant", async () => {
 		const { database, trace } = databaseWithTrace([]);
 		await new D1AuditLogEntryRepository(database).listAuditLogOperations(
 			"tenant-a" as never,
-			true,
 		);
-		expect(trace[0].query).toContain("(tenant_id = ? OR tenant_id IS NULL)");
+		expect(trace[0].query).toContain("tenant_id = ?");
+		expect(trace[0].query).not.toContain("IS NULL");
 		expect(trace[0].query).toContain("SELECT DISTINCT operation");
 		expect(trace[0].values).toEqual(["tenant-a"]);
 	});
