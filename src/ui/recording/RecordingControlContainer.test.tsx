@@ -822,8 +822,10 @@ describe("RecordingControlContainer open recording of this user", () => {
 			screen.queryByRole("button", { name: "録画を開始" }),
 		).not.toBeInTheDocument();
 		expect(
-			fetchMock.mock.calls.some(([, init]) => init?.method === "POST"),
-		).toBe(false);
+			fetchMock.mock.calls
+				.filter(([, init]) => init?.method === "POST")
+				.map(([input, init]) => `${init?.method} ${String(input)}`),
+		).toEqual([]);
 		expect(navigator.mediaDevices.getDisplayMedia).not.toHaveBeenCalled();
 		expect(displayTrack.stop).not.toHaveBeenCalled();
 	});
