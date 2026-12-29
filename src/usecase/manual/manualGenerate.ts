@@ -1,15 +1,15 @@
+import {
+	createManualDocument,
+	type ManualDocumentErrorReason,
+} from "../../domain/manual/createManualDocument";
 import type { Manual } from "../../domain/manual/Manual";
 import {
-	type ManualVersion,
 	appendManualVersion,
+	type ManualVersion,
 } from "../../domain/manual/ManualVersion";
-import {
-	type ManualDocumentErrorReason,
-	createManualDocument,
-} from "../../domain/manual/createManualDocument";
 import type { ManualId, UserId } from "../../domain/shared/ids";
-import type { ConsumeDailyOperation } from "./manualPorts";
 import type {
+	ConsumeDailyOperation,
 	ManualClock,
 	ManualDocumentStore,
 	ManualIdGenerator,

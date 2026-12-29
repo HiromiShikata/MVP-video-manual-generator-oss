@@ -23,7 +23,6 @@ export const WorkAnalysisPending = ({
 		</h2>
 		<div
 			role="progressbar"
-			tabIndex={0}
 			aria-labelledby="work-analysis-pending-recorded-day-heading"
 			aria-valuenow={recordedDayCount}
 			aria-valuemin={0}

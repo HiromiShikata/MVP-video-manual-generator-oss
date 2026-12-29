@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { URL, fileURLToPath } from "node:url";
+import { fileURLToPath, URL } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const lockfile = readFileSync(

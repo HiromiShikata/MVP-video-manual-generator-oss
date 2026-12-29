@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ManualVersion } from "../../domain/manual/ManualVersion";
 import type { ManualDocument } from "../../domain/manual/createManualDocument";
+import type { ManualVersion } from "../../domain/manual/ManualVersion";
 import type { ManualId, TenantId, UserId } from "../../domain/shared/ids";
 import type { User } from "../../domain/user/User";
 import { manualEditedVideoSave as implementation } from "./manualEditedVideoSave";

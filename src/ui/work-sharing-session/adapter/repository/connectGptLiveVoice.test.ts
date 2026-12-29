@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+	connectGptLiveVoice,
 	type MediaStreamLike,
 	type MediaTrackLike,
 	type PeerConnectionLike,
-	connectGptLiveVoice,
 } from "./connectGptLiveVoice";
 import { postGptLiveConnection } from "./postGptLiveConnection";
 

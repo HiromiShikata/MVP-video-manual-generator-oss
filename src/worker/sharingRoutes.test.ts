@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { User } from "../domain/user/User";
 import { handleSharingRoute } from "./sharingRoutes";
+
 const cases = vi.hoisted(() => ({
 	list: vi.fn(),
 	get: vi.fn(),

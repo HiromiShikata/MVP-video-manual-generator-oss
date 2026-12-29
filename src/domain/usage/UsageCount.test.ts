@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { UtcIso8601 } from "../shared/UtcIso8601";
 import type { UserId } from "../shared/ids";
-import { DAILY_OPERATION_LIMIT, countOperation } from "./UsageCount";
+import type { UtcIso8601 } from "../shared/UtcIso8601";
 import type { CountedOperation, UsageCount } from "./UsageCount";
+import { countOperation, DAILY_OPERATION_LIMIT } from "./UsageCount";
 
 const userId = "user-1" as UserId;
 const occurredAt = "2026-12-23T00:00:00Z" as UtcIso8601;

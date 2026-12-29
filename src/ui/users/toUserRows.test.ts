@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { UserRow } from "./UsersPage";
 import { toUserRows } from "./toUserRows";
+import type { UserRow } from "./UsersPage";
 
 type UserResponseItem = {
 	userId: string;

@@ -1,5 +1,5 @@
-import type { WorkSharingRequest } from "../../domain/sharing/WorkSharingRequest";
 import { canViewSharingConversation } from "../../domain/sharing/canViewSharingConversation";
+import type { WorkSharingRequest } from "../../domain/sharing/WorkSharingRequest";
 import type {
 	SharingUseCaseDependencies,
 	SharingViewerInput,

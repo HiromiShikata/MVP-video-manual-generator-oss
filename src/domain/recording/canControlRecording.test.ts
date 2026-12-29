@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AccountStatus, User } from "../user/User";
-import type { Recording } from "./Recording";
 import { canControlRecording } from "./canControlRecording";
+import type { Recording } from "./Recording";
 
 const recording: Recording = {
 	recordingId: "recording-1" as Recording["recordingId"],

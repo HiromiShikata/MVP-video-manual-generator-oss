@@ -1,9 +1,7 @@
 import { useState } from "react";
 import type { TenantOption } from "../users/UsersPage";
 export type PermissionCode =
-	| "shareKnowledge"
-	| "registerUser"
-	| "viewAcrossOrganizations";
+	"shareKnowledge" | "registerUser" | "viewAcrossOrganizations";
 export type RoleRow = {
 	roleId: string;
 	roleName: string;

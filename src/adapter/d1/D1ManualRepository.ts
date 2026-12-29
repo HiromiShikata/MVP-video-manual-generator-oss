@@ -2,8 +2,8 @@ import type { Manual } from "../../domain/manual/Manual";
 import type { ManualFeedback } from "../../domain/manual/ManualFeedback";
 import type { ManualVersion } from "../../domain/manual/ManualVersion";
 import type { VideoEditInstruction } from "../../domain/manual/VideoEditInstruction";
-import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
 import type { ManualId } from "../../domain/shared/ids";
+import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
 import type { ManualRepository } from "../../usecase/manual/manualPorts";
 import type { D1Like } from "./D1Like";
 

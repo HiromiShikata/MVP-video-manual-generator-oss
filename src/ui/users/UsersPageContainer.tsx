@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { CurrentUser } from "../currentUser";
+import { toUserRows, type UserResponseItem } from "./toUserRows";
 import {
 	type CreateUserInput,
 	type OrganizationOption,
@@ -8,10 +9,11 @@ import {
 	type TenantOption,
 	UsersPage,
 } from "./UsersPage";
-import { type UserResponseItem, toUserRows } from "./toUserRows";
 export function UsersPageContainer({
 	currentUser,
-}: { currentUser: CurrentUser }) {
+}: {
+	currentUser: CurrentUser;
+}) {
 	const [users, setUsers] = useState<ReturnType<typeof toUserRows>>([]);
 	const [organizations, setOrganizations] = useState<OrganizationOption[]>([]);
 	const [positions, setPositions] = useState<PositionOption[]>([]);

@@ -1,5 +1,5 @@
-import { segmentsAreContiguousFromOne } from "../recording/RecordingSegment";
 import { joinWebmRecordingSegments } from "../recording/joinWebmRecordingSegments";
+import { segmentsAreContiguousFromOne } from "../recording/RecordingSegment";
 import type { RecordingId } from "../shared/ids";
 import type { User } from "../user/User";
 import type {

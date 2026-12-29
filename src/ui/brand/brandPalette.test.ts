@@ -1,11 +1,13 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import colors from "tailwindcss/colors";
 import { describe, expect, it } from "vitest";
-import tailwindConfiguration from "../../../tailwind.config";
 
 const styles = readFileSync(
 	resolve(process.cwd(), "src/ui/styles.css"),
+	"utf8",
+);
+const tailwindTheme = readFileSync(
+	resolve(process.cwd(), "node_modules/tailwindcss/theme.css"),
 	"utf8",
 );
 
@@ -24,6 +26,17 @@ const flagOn = {
 	...flagOff,
 	...declarationsOf(':root[data-brand="on"]'),
 };
+
+const tailwindDefault = (name: string): string => {
+	const match = new RegExp(`--color-${name}:\\s*([^;]+);`).exec(tailwindTheme);
+	if (match === null) throw new Error(`missing Tailwind default ${name}`);
+	return match[1].trim();
+};
+
+const themeMapping = (name: string): string | undefined =>
+	new RegExp(`--color-${name}:\\s*([^;]+);`)
+		.exec(styles.slice(0, styles.indexOf(":root")))?.[1]
+		.trim();
 
 const shades = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950] as const;
 
@@ -45,74 +58,86 @@ const contrastRatio = (foreground: string, background: string): number => {
 
 const hexOf = (value: string): string => value.replace(/^#/, "").toUpperCase();
 
-describe("brand palette variables", () => {
+describe("brand palette variables when the flag is off", () => {
 	it.each(shades)(
-		"keeps neutral-%i equal to the Tailwind palette when the flag is off",
+		"keeps neutral-%i equal to the Tailwind default palette",
 		(shade) => {
-			expect(flagOff[`--color-neutral-${shade}`].toLowerCase()).toBe(
-				colors.neutral[shade].toLowerCase(),
+			expect(flagOff[`--palette-neutral-${shade}`]).toBe(
+				tailwindDefault(`neutral-${shade}`),
 			);
 		},
 	);
 
-	it("keeps the action and sidebar defaults equal to the values used before the flag", () => {
-		expect(flagOff["--color-action"].toLowerCase()).toBe("#0a0a0a");
-		expect(flagOff["--color-action-hover"].toLowerCase()).toBe("#262626");
-		expect(flagOff["--color-login-action"].toLowerCase()).toBe("#404040");
-		expect(flagOff["--color-sidebar"].toLowerCase()).toBe("#ffffff");
-		expect(flagOff["--color-sidebar-ink"].toLowerCase()).toBe("#0a0a0a");
-		expect(flagOff["--color-sidebar-muted"].toLowerCase()).toBe("#737373");
-		expect(flagOff["--color-sidebar-line"].toLowerCase()).toBe("#e5e5e5");
-		expect(flagOff["--color-sidebar-hover"].toLowerCase()).toBe("#f5f5f5");
-		expect(flagOff["--color-sidebar-active"]).toBe("transparent");
-	});
-
-	it("keeps the status and page colours equal to the values used before the flag", () => {
-		expect(flagOff["--color-error"].toLowerCase()).toBe("#b91c1c");
-		expect(flagOff["--color-recording"].toLowerCase()).toBe("#dc2626");
-		expect(flagOff["--color-page"].toLowerCase()).toBe("#ffffff");
-		expect(flagOff["--color-progress"].toLowerCase()).toBe(
-			colors.slate[500].toLowerCase(),
+	it("keeps the action, login and sidebar colours equal to the values used before the flag", () => {
+		expect(flagOff["--palette-action"]).toBe(tailwindDefault("neutral-950"));
+		expect(flagOff["--palette-action-hover"]).toBe(
+			tailwindDefault("neutral-800"),
 		);
-		expect(flagOff["--color-error"]).toBe(colors.red[700].toLowerCase());
-		expect(flagOff["--color-recording"]).toBe(colors.red[600].toLowerCase());
+		expect(flagOff["--palette-login-action"]).toBe(
+			tailwindDefault("neutral-700"),
+		);
+		expect(flagOff["--palette-sidebar"].toLowerCase()).toBe("#ffffff");
+		expect(flagOff["--palette-sidebar-ink"]).toBe(
+			tailwindDefault("neutral-950"),
+		);
+		expect(flagOff["--palette-sidebar-muted"]).toBe(
+			tailwindDefault("neutral-500"),
+		);
+		expect(flagOff["--palette-sidebar-line"]).toBe(
+			tailwindDefault("neutral-200"),
+		);
+		expect(flagOff["--palette-sidebar-hover"]).toBe(
+			tailwindDefault("neutral-100"),
+		);
+		expect(flagOff["--palette-sidebar-active"]).toBe("transparent");
 	});
 
-	it("maps the brand values from the approved palette when the flag is on", () => {
-		expect(hexOf(flagOn["--color-page"])).toBe("FBFAF7");
-		expect(hexOf(flagOn["--color-error"])).toBe("B91C1C");
-		expect(hexOf(flagOn["--color-recording"])).toBe("DC2626");
-		expect(hexOf(flagOn["--color-success"])).toBe("166534");
-		expect(hexOf(flagOn["--color-progress"])).toBe("596579");
-		expect(hexOf(flagOn["--color-neutral-50"])).toBe("FBFAF7");
-		expect(hexOf(flagOn["--color-neutral-200"])).toBe("D9D7D1");
-		expect(hexOf(flagOn["--color-neutral-500"])).toBe("596579");
-		expect(hexOf(flagOn["--color-neutral-950"])).toBe("1F2937");
-		expect(hexOf(flagOn["--color-neutral-800"])).toBe("1D4E89");
-		expect(hexOf(flagOn["--color-action"])).toBe("1D4E89");
-		expect(hexOf(flagOn["--color-login-action"])).toBe("1D4E89");
-		expect(hexOf(flagOn["--color-sidebar"])).toBe("163B65");
-		expect(hexOf(flagOn["--color-sidebar-ink"])).toBe("F8FAFC");
-		expect(hexOf(flagOn["--color-sidebar-active"])).toBe("1D4E89");
+	it("keeps the status and progress colours equal to the Tailwind defaults used before the flag", () => {
+		expect(flagOff["--palette-error"]).toBe(tailwindDefault("red-700"));
+		expect(flagOff["--palette-recording"]).toBe(tailwindDefault("red-600"));
+		expect(flagOff["--palette-success"]).toBe(tailwindDefault("green-800"));
+		expect(flagOff["--palette-progress"]).toBe(tailwindDefault("slate-500"));
+		expect(flagOff["--palette-page"].toLowerCase()).toBe("#ffffff");
+	});
+});
+
+describe("brand palette variables when the flag is on", () => {
+	it("maps the brand values from the approved palette", () => {
+		expect(hexOf(flagOn["--palette-neutral-50"])).toBe("FBFAF7");
+		expect(hexOf(flagOn["--palette-neutral-200"])).toBe("D9D7D1");
+		expect(hexOf(flagOn["--palette-neutral-500"])).toBe("596579");
+		expect(hexOf(flagOn["--palette-neutral-950"])).toBe("1F2937");
+		expect(hexOf(flagOn["--palette-neutral-800"])).toBe("1D4E89");
+		expect(hexOf(flagOn["--palette-action"])).toBe("1D4E89");
+		expect(hexOf(flagOn["--palette-login-action"])).toBe("1D4E89");
+		expect(hexOf(flagOn["--palette-sidebar"])).toBe("163B65");
+		expect(hexOf(flagOn["--palette-sidebar-ink"])).toBe("F8FAFC");
+		expect(hexOf(flagOn["--palette-sidebar-active"])).toBe("1D4E89");
+		expect(hexOf(flagOn["--palette-page"])).toBe("FBFAF7");
+		expect(hexOf(flagOn["--palette-error"])).toBe("B91C1C");
+		expect(hexOf(flagOn["--palette-recording"])).toBe("DC2626");
+		expect(hexOf(flagOn["--palette-success"])).toBe("166534");
+		expect(hexOf(flagOn["--palette-progress"])).toBe("596579");
 	});
 
-	it("keeps every text colour at least 4.5 to 1 against its background when the flag is on", () => {
+	it("keeps every text colour at least 4.5 to 1 against its background", () => {
 		const pairs: Array<[string, string]> = [
-			[flagOn["--color-neutral-950"], flagOn["--color-neutral-50"]],
-			[flagOn["--color-neutral-950"], "#FFFFFF"],
-			[flagOn["--color-neutral-500"], flagOn["--color-neutral-50"]],
-			[flagOn["--color-neutral-500"], "#FFFFFF"],
-			[flagOn["--color-neutral-400"], "#FFFFFF"],
-			[flagOn["--color-neutral-600"], "#FFFFFF"],
-			[flagOn["--color-neutral-700"], "#FFFFFF"],
-			["#FFFFFF", flagOn["--color-action"]],
-			["#FFFFFF", flagOn["--color-action-hover"]],
-			[flagOn["--color-sidebar-ink"], flagOn["--color-sidebar"]],
-			[flagOn["--color-sidebar-ink"], flagOn["--color-sidebar-hover"]],
-			[flagOn["--color-sidebar-ink"], flagOn["--color-sidebar-active"]],
-			[flagOn["--color-sidebar-muted"], flagOn["--color-sidebar"]],
+			[flagOn["--palette-neutral-950"], flagOn["--palette-neutral-50"]],
+			[flagOn["--palette-neutral-950"], "#FFFFFF"],
+			[flagOn["--palette-neutral-500"], flagOn["--palette-neutral-50"]],
+			[flagOn["--palette-neutral-500"], "#FFFFFF"],
+			[flagOn["--palette-neutral-400"], "#FFFFFF"],
+			[flagOn["--palette-neutral-600"], "#FFFFFF"],
+			[flagOn["--palette-neutral-700"], "#FFFFFF"],
+			["#FFFFFF", flagOn["--palette-action"]],
+			["#FFFFFF", flagOn["--palette-action-hover"]],
+			["#FFFFFF", flagOn["--palette-login-action"]],
+			[flagOn["--palette-sidebar-ink"], flagOn["--palette-sidebar"]],
+			[flagOn["--palette-sidebar-ink"], flagOn["--palette-sidebar-hover"]],
+			[flagOn["--palette-sidebar-ink"], flagOn["--palette-sidebar-active"]],
+			[flagOn["--palette-sidebar-muted"], flagOn["--palette-sidebar"]],
 			["#B91C1C", "#FFFFFF"],
-			["#B91C1C", flagOn["--color-page"]],
+			["#B91C1C", flagOn["--palette-page"]],
 			["#166534", "#FFFFFF"],
 		];
 		for (const [foreground, background] of pairs)
@@ -122,16 +147,20 @@ describe("brand palette variables", () => {
 	});
 });
 
-describe("tailwind red shades resolve to the status tokens", () => {
-	it("maps red-700 to the error token, red-600 to the recording token and slate-500 to the progress token", () => {
-		expect(tailwindConfiguration.theme?.extend?.colors).toMatchObject({
-			red: {
-				600: "var(--color-recording)",
-				700: "var(--color-error)",
-			},
-			slate: {
-				500: "var(--color-progress)",
-			},
-		});
+describe("theme mapping to the palette variables", () => {
+	it("maps the neutral, action, status and progress theme colours to the palette variables", () => {
+		expect(themeMapping("neutral-950")).toBe("var(--palette-neutral-950)");
+		expect(themeMapping("action")).toBe("var(--palette-action)");
+		expect(themeMapping("login-action")).toBe("var(--palette-login-action)");
+		expect(themeMapping("sidebar-active")).toBe(
+			"var(--palette-sidebar-active)",
+		);
+		expect(themeMapping("page")).toBe("var(--palette-page)");
+	});
+
+	it("maps red-700 to the error palette, red-600 to the recording palette and slate-500 to the progress palette", () => {
+		expect(themeMapping("red-700")).toBe("var(--palette-error)");
+		expect(themeMapping("red-600")).toBe("var(--palette-recording)");
+		expect(themeMapping("slate-500")).toBe("var(--palette-progress)");
 	});
 });

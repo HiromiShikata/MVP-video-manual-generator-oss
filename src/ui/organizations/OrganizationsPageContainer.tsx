@@ -4,7 +4,9 @@ import type { TenantOption } from "../users/UsersPage";
 import { type OrganizationRow, OrganizationsPage } from "./OrganizationsPage";
 export function OrganizationsPageContainer({
 	currentUser,
-}: { currentUser: CurrentUser }) {
+}: {
+	currentUser: CurrentUser;
+}) {
 	const [organizations, setOrganizations] = useState<OrganizationRow[]>([]);
 	const [tenants, setTenants] = useState<TenantOption[] | undefined>();
 	const [errorMessage, setErrorMessage] = useState<string>();

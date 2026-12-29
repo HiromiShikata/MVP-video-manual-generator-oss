@@ -1,7 +1,7 @@
+import { describe, expect, it } from "vitest";
 import type { Recording } from "@/domain/recording/Recording";
 import type { RecordingId, TenantId, UserId } from "@/domain/shared/ids";
 import type { User } from "@/domain/user/User";
-import { describe, expect, it } from "vitest";
 import {
 	recordingAudioSegmentAppend,
 	recordingFrameAppend,

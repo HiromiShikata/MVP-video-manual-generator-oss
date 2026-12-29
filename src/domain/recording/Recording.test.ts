@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { UtcIso8601 } from "../shared/UtcIso8601";
 import type { RecordingId, UserId } from "../shared/ids";
-import { startRecording, stopRecording } from "./Recording";
+import type { UtcIso8601 } from "../shared/UtcIso8601";
 import type { Recording } from "./Recording";
+import { startRecording, stopRecording } from "./Recording";
 
 const recordingId = "recording-1" as RecordingId;
 const recorderUserId = "user-1" as UserId;

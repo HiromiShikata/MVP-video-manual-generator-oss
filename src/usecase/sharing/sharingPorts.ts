@@ -1,13 +1,13 @@
+import type { UserId } from "../../domain/shared/ids";
 import type { RequestRateLimiter } from "../../domain/shared/RequestRateLimiter";
 import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
-import type { UserId } from "../../domain/shared/ids";
 import type { SharingMessage } from "../../domain/sharing/SharingMessage";
 import type { WorkSharingRequest } from "../../domain/sharing/WorkSharingRequest";
 import type { WorkSharingRequestDetailReader } from "../../domain/sharing/WorkSharingRequestDetailReader";
 import type { WorkSharingSession } from "../../domain/sharing/WorkSharingSession";
 import type {
-	CountOperationResult,
 	CountedOperation,
+	CountOperationResult,
 } from "../../domain/usage/UsageCount";
 import type { User } from "../../domain/user/User";
 

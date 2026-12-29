@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { appendRecordingSegment } from "./RecordingSegment";
 import type { RecordingSegment } from "./RecordingSegment";
+import { appendRecordingSegment } from "./RecordingSegment";
 
 const segment = (segmentSequenceNumber: number, segmentByteSize: number) =>
 	({ segmentSequenceNumber, segmentByteSize }) as RecordingSegment;

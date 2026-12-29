@@ -1,9 +1,7 @@
 import type { RoleId, TenantId } from "../shared/ids";
 
 export type PermissionCode =
-	| "shareKnowledge"
-	| "registerUser"
-	| "viewAcrossOrganizations";
+	"shareKnowledge" | "registerUser" | "viewAcrossOrganizations";
 
 export interface Role {
 	roleId?: RoleId;
@@ -20,8 +18,7 @@ export type TenantDefinedRoleInput = {
 };
 
 export type TenantDefinedRoleResult =
-	| { status: "ok"; role: Role }
-	| { status: "error"; reason: "emptyRoleName" };
+	{ status: "ok"; role: Role } | { status: "error"; reason: "emptyRoleName" };
 
 const administratorPermissionCodes: PermissionCode[] = [
 	"shareKnowledge",

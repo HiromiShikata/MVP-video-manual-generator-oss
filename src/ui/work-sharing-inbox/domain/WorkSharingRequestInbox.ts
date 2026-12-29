@@ -1,7 +1,5 @@
 export type WorkSharingRequestInboxStatus =
-	| "unanswered"
-	| "shared"
-	| "manualReviewRequested";
+	"unanswered" | "shared" | "manualReviewRequested";
 
 export type WorkSharingRequestInboxItem = {
 	workSharingRequestId: string;

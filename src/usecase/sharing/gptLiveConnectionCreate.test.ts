@@ -3,6 +3,7 @@ import type { WorkSharingRequest } from "../../domain/sharing/WorkSharingRequest
 import type { WorkSharingSession } from "../../domain/sharing/WorkSharingSession";
 import type { User } from "../../domain/user/User";
 import { gptLiveConnectionCreate } from "./gptLiveConnectionCreate";
+
 const viewer: User = {
 	userId: "recipient" as User["userId"],
 	tenantId: "tenant" as User["tenantId"],

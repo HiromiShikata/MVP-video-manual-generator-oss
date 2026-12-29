@@ -1,8 +1,8 @@
+import type { ManualDocument } from "../../domain/manual/createManualDocument";
 import type {
 	VideoEditAction,
 	VideoEditInstruction,
 } from "../../domain/manual/VideoEditInstruction";
-import type { ManualDocument } from "../../domain/manual/createManualDocument";
 
 export type ManualFetch = (
 	input: string,

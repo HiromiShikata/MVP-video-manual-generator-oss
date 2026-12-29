@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { UtcIso8601 } from "../shared/UtcIso8601";
 import type { ManualId } from "../shared/ids";
-import { appendManualVersion, createFirstManualVersion } from "./ManualVersion";
+import type { UtcIso8601 } from "../shared/UtcIso8601";
 import type { ManualVersion } from "./ManualVersion";
+import { appendManualVersion, createFirstManualVersion } from "./ManualVersion";
 
 const manualId = "manual-1" as ManualId;
 const createdAt = "2026-12-23T00:00:00Z" as UtcIso8601;

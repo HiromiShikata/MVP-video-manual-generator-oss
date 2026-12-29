@@ -1,8 +1,8 @@
-import {
-	type RecordingSegment,
-	appendRecordingSegment,
-} from "../recording/RecordingSegment";
 import { canControlRecording } from "../recording/canControlRecording";
+import {
+	appendRecordingSegment,
+	type RecordingSegment,
+} from "../recording/RecordingSegment";
 import type { RecordingId } from "../shared/ids";
 import type { User } from "../user/User";
 import type {

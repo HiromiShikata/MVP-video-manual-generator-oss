@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ManualDocumentScreen } from "./ManualDocumentScreen";
 import type { ManualDocumentScreenProperties } from "./ManualDocumentScreen";
+import { ManualDocumentScreen } from "./ManualDocumentScreen";
 
 const properties = (): ManualDocumentScreenProperties => ({
 	workName: "月次処理",

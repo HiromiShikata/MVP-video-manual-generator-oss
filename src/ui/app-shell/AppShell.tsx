@@ -2,9 +2,9 @@ import type { ReactNode } from "react";
 import { CURRENT_PRODUCT_NAME } from "../brand/brand";
 import type { CurrentUser } from "../currentUser";
 import {
-	type RouteCode,
 	adminRouteCodes,
 	primaryRouteCodes,
+	type RouteCode,
 	routeLabels,
 	routePathOf,
 } from "./routes";

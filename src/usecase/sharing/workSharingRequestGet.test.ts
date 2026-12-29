@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { WorkSharingRequest } from "../../domain/sharing/WorkSharingRequest";
 import type { User } from "../../domain/user/User";
 import { workSharingRequestGet } from "./workSharingRequestGet";
+
 const user = (
 	id: string,
 	accountStatus: User["accountStatus"] = "active",

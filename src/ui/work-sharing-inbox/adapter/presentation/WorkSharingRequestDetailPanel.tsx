@@ -2,8 +2,8 @@ import { MessageSquare, Mic, Send } from "lucide-react";
 import { Button } from "../../../../components/ui/button";
 import { formatWorkingTimeSharePercent } from "../../../work-list/formatWorkListValues";
 import type { WorkSharingRequestDetail } from "../../domain/WorkSharingRequestInbox";
-import { WorkSharingRecordingClip } from "./WorkSharingRecordingClip";
 import { formatMinutesAsHoursAndMinutes, formatUtcDateTime } from "./format";
+import { WorkSharingRecordingClip } from "./WorkSharingRecordingClip";
 
 export interface WorkSharingRequestDetailPanelProps {
 	detail: WorkSharingRequestDetail;

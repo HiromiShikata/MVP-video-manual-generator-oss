@@ -14,9 +14,9 @@ type R2BucketLike = {
 };
 
 export type RecordingFrameReader = {
-	listRecordingFrameOffsets(input: { recordingId: RecordingId }): Promise<
-		number[]
-	>;
+	listRecordingFrameOffsets(input: {
+		recordingId: RecordingId;
+	}): Promise<number[]>;
 	readRecordingFrame(input: {
 		recordingId: RecordingId;
 		offsetSeconds: number;

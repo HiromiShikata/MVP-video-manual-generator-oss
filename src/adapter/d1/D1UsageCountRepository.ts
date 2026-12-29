@@ -2,6 +2,7 @@ import type { UserId } from "../../domain/shared/ids";
 import type { UsageCount } from "../../domain/usage/UsageCount";
 import type { UsageCountRepository } from "../../domain/usage/UsageCountRepository";
 import type { D1Database } from "./D1Database";
+
 const changedRowCount = (runResult: unknown): number => {
 	if (
 		typeof runResult === "object" &&

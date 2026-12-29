@@ -46,9 +46,9 @@ export type ManualEndpointDependencies = {
 		findVoiceOwnerUserId(input: { manualId: ManualId }): Promise<UserId | null>;
 	};
 	recordingFrameReader: {
-		listRecordingFrameOffsets(input: { recordingId: RecordingId }): Promise<
-			number[]
-		>;
+		listRecordingFrameOffsets(input: {
+			recordingId: RecordingId;
+		}): Promise<number[]>;
 		readRecordingFrame(input: {
 			recordingId: RecordingId;
 			offsetSeconds: number;

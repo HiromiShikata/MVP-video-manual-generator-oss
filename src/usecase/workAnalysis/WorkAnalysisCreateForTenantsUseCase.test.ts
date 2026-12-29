@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-	WorkAnalysisCreateForTenantsUseCase,
 	subtractOneJstCalendarDay,
+	WorkAnalysisCreateForTenantsUseCase,
 } from "./WorkAnalysisCreateForTenantsUseCase";
 
 describe("subtractOneJstCalendarDay", () => {

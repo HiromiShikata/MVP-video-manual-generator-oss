@@ -1,9 +1,9 @@
-import type { UserRow } from "./UsersPage";
 import {
 	type ToUserRowsInput,
-	type UserResponseItem,
 	toUserRows,
+	type UserResponseItem,
 } from "./toUserRows";
+import type { UserRow } from "./UsersPage";
 
 export type ApiUser = {
 	displayName: string;
