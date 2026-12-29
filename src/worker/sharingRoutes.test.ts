@@ -1057,6 +1057,28 @@ describe("POST work-sharing message limits", () => {
 		expect(cases.aiReply).not.toHaveBeenCalled();
 	});
 
+	it("accepts 2000 characters written as JSON surrogate escapes, the largest encoding of a message", async () => {
+		const sharingMessageRateLimiter = limiter(true);
+		const escapedText = "\\uD83D\\uDE00".repeat(2000);
+		const request = new Request(`https://example.test${messagePath}`, {
+			method: "POST",
+			body: `{"messageText":"${escapedText}"}`,
+			headers: { "content-type": "application/json" },
+		});
+		const result = await response(
+			(await handleSharingRoute(
+				request,
+				{
+					...(deps as Record<string, unknown>),
+					sharingMessageRateLimiter,
+				} as never,
+				async () => viewer,
+			)) as Response,
+		);
+		expect(result.status).toBe(201);
+		expect(cases.createMessage).toHaveBeenCalledTimes(1);
+	});
+
 	it("stops reading a streamed body that passes the size limit, before parsing it", async () => {
 		const halfDuplex = { duplex: "half" } as const;
 		const chunk = new TextEncoder().encode("a".repeat(65536));
