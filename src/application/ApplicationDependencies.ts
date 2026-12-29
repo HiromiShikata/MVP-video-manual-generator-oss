@@ -4,8 +4,10 @@ import type { RoleRepository } from "../domain/role/RoleRepository";
 import type { SessionRepository } from "../domain/session/SessionRepository";
 import type { UtcIso8601 } from "../domain/shared/UtcIso8601";
 import type { TenantRepository } from "../domain/tenant/TenantRepository";
+import type { TenantContractRepository } from "../domain/tenantContract/TenantContractRepository";
 import type { UsageCountRepository } from "../domain/usage/UsageCountRepository";
 import type { UserRepository } from "../domain/user/UserRepository";
+import type { TenantExportDependencies } from "../usecase/tenantExport/createTenantExportZipStream";
 export type ApplicationDependencies = {
 	userRepository: UserRepository;
 	sessionRepository: SessionRepository;
@@ -15,4 +17,7 @@ export type ApplicationDependencies = {
 	roleRepository: RoleRepository;
 	tenantRepository: TenantRepository;
 	now: () => UtcIso8601;
+	contractRepository?: TenantContractRepository;
+	FEATURE_FLAGS?: string;
+	tenantExportDependencies?: TenantExportDependencies;
 };

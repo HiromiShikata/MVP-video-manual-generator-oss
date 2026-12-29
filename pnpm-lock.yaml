@@ -39,6 +39,9 @@ importers:
       vite:
         specifier: ^6.1.0
         version: 6.4.6(@types/node@22.20.8)(jiti@1.21.7)(tsx@4.23.16)(yaml@2.9.1)
+      fflate:
+        specifier: ^0.8.2
+        version: 0.8.2
     devDependencies:
       '@biomejs/biome':
         specifier: ^1.9.4
@@ -105,6 +108,9 @@ importers:
         version: 2.9.1
 
 packages:
+
+  fflate@0.8.2:
+    resolution: {integrity: sha512-cPJU47OaAoCbg0pBvzsgpTPhmhqI5eJjh/JIu8tPj5q+T7iLvW/JAYUqmE7KOB4R1ZyEhzBaIQpQpardBF5z8A==}
 
   '@acemir/cssom@0.9.33':
     resolution: {integrity: sha512-52IMmrBsIsDZLp/KFM+KmaMLJ8GTj113K+iFGFCoOjstZSZbsAxMJE8KYtwao7bz1LsEG810ts1m5wvkVEqPlg==}
@@ -2447,6 +2453,8 @@ packages:
     resolution: {integrity: sha512-4UmzQUF5fxvfcYHlbjBmejU+w+hbDnWFx4aS8kBx7nPBHcO2SqPbpAG8snbdg+Xse4pRefR98hgjFgIMCI/UhA==}
 
 snapshots:
+
+  fflate@0.8.2: {}
 
   '@acemir/cssom@0.9.33': {}
 
