@@ -139,3 +139,61 @@ describe("createManualDocument", () => {
 		expect(createManualDocument(input)).toEqual(expected);
 	});
 });
+
+describe("createManualDocument step headings", () => {
+	it.each([
+		{
+			name: "a heading is given",
+			input: {
+				...validInput,
+				steps: [
+					{ ...validInput.steps[0], heading: "Save the file" },
+					{ ...validInput.steps[1], heading: "Close the dialog" },
+				],
+			},
+			expected: {
+				status: "ok",
+				document: {
+					manualId,
+					manualVersionNumber: 2,
+					prerequisites: ["Open the application", "Sign in"],
+					completionCriteria: "The task is complete",
+					steps: [
+						{
+							stepNumber: 1,
+							heading: "Save the file",
+							instruction: "Open the settings page",
+							sceneRecordingId: firstRecordingId,
+							sceneRecordingOffsetSeconds: 0,
+						},
+						{
+							stepNumber: 2,
+							heading: "Close the dialog",
+							instruction: "Save the settings",
+							sceneRecordingId: secondRecordingId,
+							sceneRecordingOffsetSeconds: 12.5,
+						},
+					],
+				},
+			},
+		},
+		{
+			name: "an empty heading",
+			input: {
+				...validInput,
+				steps: [{ ...validInput.steps[0], heading: "" }],
+			},
+			expected: { status: "error", reason: "emptyHeading" },
+		},
+		{
+			name: "a whitespace-only heading",
+			input: {
+				...validInput,
+				steps: [{ ...validInput.steps[0], heading: " \t" }],
+			},
+			expected: { status: "error", reason: "emptyHeading" },
+		},
+	])("returns the expected result when $name", ({ input, expected }) => {
+		expect(createManualDocument(input)).toEqual(expected);
+	});
+});

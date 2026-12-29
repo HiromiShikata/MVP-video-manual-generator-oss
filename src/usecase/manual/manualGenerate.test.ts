@@ -7,6 +7,7 @@ import type {
 	CountOperationResult,
 	UsageCount,
 } from "../../domain/usage/UsageCount";
+import type { RecordingFrame } from "../workAnalysis/workAnalysisPorts";
 import {
 	type ManualGenerateDependencies,
 	manualGenerate,
@@ -16,6 +17,19 @@ import type {
 	ManualSource,
 	ManualStepDraft,
 } from "./manualPorts";
+import type { ManualFrame } from "./manualStepFrames";
+
+type ManualSourceWithFrames = ManualSource & { frames?: ManualFrame[] };
+
+const frameAt = (
+	recordingId: RecordingId,
+	offsetSeconds: number,
+): RecordingFrame => ({
+	recordingId,
+	offsetSeconds,
+	imageBytes: new Uint8Array([1, 2, 3]),
+	imageMimeType: "image/png",
+});
 
 const USER_ID = "user-1" as UserId;
 const WORK_ID = "work-1";
@@ -86,11 +100,19 @@ type FakeOptions = {
 	existingVersions?: ManualVersion[];
 	consumeResult?: CountOperationResult;
 	saveManualVersionError?: Error;
+	recordingFrames?: RecordingFrame[];
 };
 
 const createFakes = (options: FakeOptions = {}) => {
 	const writes: string[] = [];
-	const stepWriterCalls: ManualSource[] = [];
+	const stepWriterCalls: ManualSourceWithFrames[] = [];
+	// Default frames cover the offsets the default step and occurrence
+	// boundaries use, so every draft in the shared fixtures has a frame.
+	const recordingFrames = options.recordingFrames ?? [
+		frameAt(RECORDING_ID, 10),
+		frameAt(RECORDING_ID, 15),
+		frameAt(RECORDING_ID, 20),
+	];
 	const drafts = [...(options.drafts ?? [])];
 	const consumeDailyOperation = vi.fn<ConsumeDailyOperation>(
 		async () => options.consumeResult ?? countedResult,
@@ -128,6 +150,10 @@ const createFakes = (options: FakeOptions = {}) => {
 				writes.push("saveManualDocument");
 			},
 			findManualDocument: async () => null,
+		},
+		frameSource: {
+			readRecordingFrames: async (recordingId: string) =>
+				recordingFrames.filter((frame) => frame.recordingId === recordingId),
 		},
 		consumeDailyOperation,
 		manualIdGenerator: { generateManualId: () => NEW_MANUAL_ID },
@@ -387,5 +413,93 @@ describe("manualGenerate", () => {
 				expect(writes).toEqual([]);
 			},
 		);
+	});
+});
+
+describe("manualGenerate step scene frames", () => {
+	const scenesFrames = [frameAt(RECORDING_ID, 12), frameAt(RECORDING_ID, 18)];
+
+	it.each([{ offset: 12 }, { offset: 18 }])(
+		"accepts a step whose offset $offset equals a supplied frame offset",
+		async ({ offset }) => {
+			const { dependencies, writes } = createFakes({
+				recordingFrames: scenesFrames,
+				draft: createDraft({
+					...defaultStep,
+					sceneRecordingOffsetSeconds: offset,
+				}),
+			});
+
+			const result = await manualGenerate(dependencies)(request);
+
+			expect(result).toMatchObject({ status: "ok", manualVersionNumber: 1 });
+			expect(writes).toEqual([
+				"saveManual",
+				"saveManualVersion",
+				"saveManualDocument",
+			]);
+		},
+	);
+
+	it("re-asks once with the rejected step when its offset has no supplied frame, then accepts the corrected draft", async () => {
+		const rejectedStep = { ...defaultStep, sceneRecordingOffsetSeconds: 15 };
+		const correctedStep = { ...defaultStep, sceneRecordingOffsetSeconds: 12 };
+		const { dependencies, writes, stepWriterCalls } = createFakes({
+			recordingFrames: scenesFrames,
+			drafts: [createDraft(rejectedStep), createDraft(correctedStep)],
+		});
+
+		const result = await manualGenerate(dependencies)(request);
+
+		expect(result).toMatchObject({ status: "ok", manualVersionNumber: 1 });
+		expect(stepWriterCalls).toHaveLength(2);
+		expect(stepWriterCalls[1]).toMatchObject({
+			rejectedSteps: [rejectedStep],
+		});
+		expect(writes).toEqual([
+			"saveManual",
+			"saveManualVersion",
+			"saveManualDocument",
+		]);
+	});
+
+	it("returns stepOutsideOccurrence and writes nothing when the re-ask still has no matching frame", async () => {
+		const rejectedStep = { ...defaultStep, sceneRecordingOffsetSeconds: 15 };
+		const { dependencies, writes, stepWriterCalls } = createFakes({
+			recordingFrames: scenesFrames,
+			drafts: [createDraft(rejectedStep), createDraft(rejectedStep)],
+		});
+
+		await expect(manualGenerate(dependencies)(request)).resolves.toEqual({
+			status: "error",
+			reason: "stepOutsideOccurrence",
+		});
+		expect(stepWriterCalls).toHaveLength(2);
+		expect(writes).toEqual([]);
+	});
+
+	it("gives the step writer only the frames inside the occurrence ranges", async () => {
+		const { dependencies, stepWriterCalls } = createFakes({
+			recordingFrames: [
+				frameAt(RECORDING_ID, 5),
+				frameAt(RECORDING_ID, 12),
+				frameAt(RECORDING_ID, 18),
+				frameAt(RECORDING_ID, 25),
+				frameAt(OTHER_RECORDING_ID, 15),
+			],
+			draft: createDraft({ ...defaultStep, sceneRecordingOffsetSeconds: 12 }),
+		});
+
+		await manualGenerate(dependencies)(request);
+
+		expect(
+			stepWriterCalls[0]?.frames?.map((frame) => [
+				frame.recordingId,
+				frame.offsetSeconds,
+			]),
+		).toEqual([
+			[RECORDING_ID, 12],
+			[RECORDING_ID, 18],
+		]);
 	});
 });

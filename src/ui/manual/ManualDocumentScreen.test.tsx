@@ -93,6 +93,40 @@ describe("ManualDocumentScreen", () => {
 		expect(screen.getByText("本人の声")).toBeInTheDocument();
 	});
 
+	it("renders a step heading as a heading element or inside a bold element", () => {
+		render(
+			<ManualDocumentScreen
+				{...properties()}
+				steps={[{ ...properties().steps[0], heading: "Save the file" }]}
+			/>,
+		);
+		const headingText = screen.getByText("Save the file");
+		const isHeadingLike =
+			/^H[1-6]$/.test(headingText.tagName) ||
+			headingText.closest(".font-bold") !== null;
+
+		expect(isHeadingLike).toBe(true);
+	});
+
+	it("renders no heading element for a step with a null heading but still renders its instruction", () => {
+		render(
+			<ManualDocumentScreen
+				{...properties()}
+				steps={[{ ...properties().steps[0], heading: null }]}
+			/>,
+		);
+		const instructionText = screen.getByText("取引一覧を開く");
+		const stepItem = instructionText.closest("li");
+
+		expect(stepItem).not.toBeNull();
+		expect(
+			within(stepItem as HTMLElement)
+				.queryAllByRole("heading")
+				.map((heading) => heading.textContent),
+		).toEqual(["取引一覧を開く"]);
+		expect(instructionText).toBeInTheDocument();
+	});
+
 	it("renders a step scene image when the step has an image URL", () => {
 		render(
 			<ManualDocumentScreen

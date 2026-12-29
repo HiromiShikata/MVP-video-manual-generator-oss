@@ -2,13 +2,31 @@ import { describe, expect, it } from "vitest";
 import type { RecordingId } from "../../domain/shared/ids";
 import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
 import type { ManualSource } from "../../usecase/manual/manualPorts";
+import type { ManualFrame } from "../../usecase/manual/manualStepFrames";
 import {
 	buildOpenAiManualStepRequestBody,
 	type OpenAiFetch,
 	OpenAiManualStepWriter,
 	OpenAiRequestError,
 	openAiManualStepModel,
+	parseManualStepDraft,
 } from "./OpenAiManualStepWriter";
+
+type ManualSourceWithScenes = ManualSource & {
+	frames: ManualFrame[];
+	transcripts: {
+		recordingId: RecordingId;
+		startOffsetSeconds: number;
+		endOffsetSeconds: number;
+		text: string;
+	}[];
+};
+
+type RequestInputPart = {
+	type: string;
+	text?: string;
+	image_url?: string;
+};
 
 const source: ManualSource = {
 	messages: [
@@ -32,6 +50,7 @@ const validDraft = {
 	completionCriteria: "Saved",
 	steps: [
 		{
+			heading: "Save the file",
 			instruction: "Click save",
 			sceneRecordingId: "recording-1",
 			sceneRecordingOffsetSeconds: 12,
@@ -148,6 +167,7 @@ describe("OpenAiManualStepWriter response mapping", () => {
 			completionCriteria: "Saved",
 			steps: [
 				{
+					heading: "Save the file",
 					instruction: "Click save",
 					sceneRecordingId: "recording-1",
 					sceneRecordingOffsetSeconds: 12,
@@ -221,5 +241,183 @@ describe("OpenAiManualStepWriter response mapping", () => {
 		await expect(
 			createWriter(fetch).writeManualStepDraft(source),
 		).rejects.toThrow();
+	});
+});
+
+const sceneFrames: ManualFrame[] = [
+	{
+		recordingId: "recording-1" as RecordingId,
+		offsetSeconds: 12,
+		imageDataUrl: "data:image/png;base64,AAAA",
+	},
+	{
+		recordingId: "recording-1" as RecordingId,
+		offsetSeconds: 27,
+		imageDataUrl: "data:image/jpeg;base64,BBBB",
+	},
+];
+
+const sceneTranscripts: ManualSourceWithScenes["transcripts"] = [
+	{
+		recordingId: "recording-1" as RecordingId,
+		startOffsetSeconds: 0,
+		endOffsetSeconds: 30,
+		text: "Open the menu and click save",
+	},
+];
+
+const sceneSource = (frames: ManualFrame[]): ManualSourceWithScenes => ({
+	...source,
+	frames,
+	transcripts: sceneTranscripts,
+});
+
+type RequestInputItem = RequestInputPart | { content: RequestInputPart[] };
+
+const requestParts = (input: RequestInputItem[]): RequestInputPart[] =>
+	input.flatMap((item) => ("content" in item ? item.content : [item]));
+
+const parseRequestBody = (frames: ManualFrame[]) =>
+	JSON.parse(
+		buildOpenAiManualStepRequestBody(
+			sceneSource(frames),
+			openAiManualStepModel,
+		),
+	) as {
+		input: RequestInputItem[];
+		text: {
+			format: {
+				schema: {
+					properties: {
+						steps: {
+							items: {
+								required: string[];
+								properties: Record<string, { type: string }>;
+							};
+						};
+					};
+				};
+			};
+		};
+	};
+
+describe("OpenAiManualStepWriter scene request", () => {
+	it.each(sceneFrames.map((item) => ({ item })))(
+		"places the frame at offset $item.offsetSeconds right after its recording and offset text",
+		({ item }) => {
+			const parts = requestParts(parseRequestBody(sceneFrames).input);
+			const imageIndex = parts.findIndex(
+				(part) =>
+					part.type === "input_image" && part.image_url === item.imageDataUrl,
+			);
+
+			expect(imageIndex).toBeGreaterThan(0);
+			const labelPart = parts[imageIndex - 1];
+			expect(labelPart?.type).toBe("input_text");
+			expect(labelPart?.text).toContain(item.recordingId);
+			expect(labelPart?.text).toContain(String(item.offsetSeconds));
+		},
+	);
+
+	it("includes each transcript in a text part with its recording, offsets and text", () => {
+		const parts = requestParts(parseRequestBody(sceneFrames).input);
+		const [transcript] = sceneTranscripts;
+
+		const matching = parts.filter(
+			(part) =>
+				part.type === "input_text" &&
+				part.text !== undefined &&
+				part.text.includes(transcript.recordingId) &&
+				part.text.includes(String(transcript.startOffsetSeconds)) &&
+				part.text.includes(String(transcript.endOffsetSeconds)) &&
+				part.text.includes(transcript.text),
+		);
+
+		expect(matching).toHaveLength(1);
+	});
+
+	it.each([
+		{ title: "two frames", offsets: [12, 27] },
+		{ title: "one frame", offsets: [5] },
+		{ title: "no frames", offsets: [] as number[] },
+	])("lists the frame offsets of the input for $title", ({ offsets }) => {
+		const frames: ManualFrame[] = offsets.map((offsetSeconds) => ({
+			recordingId: "recording-1" as RecordingId,
+			offsetSeconds,
+			imageDataUrl: `data:image/png;base64,frame-${offsetSeconds}`,
+		}));
+		const parts = requestParts(parseRequestBody(frames).input);
+		const images = parts.filter((part) => part.type === "input_image");
+
+		expect(images).toHaveLength(offsets.length);
+		for (const item of frames) {
+			const imageIndex = parts.findIndex(
+				(part) => part.image_url === item.imageDataUrl,
+			);
+			expect(parts[imageIndex - 1]?.text).toContain(String(item.offsetSeconds));
+		}
+	});
+
+	it.each([
+		{ property: "heading" },
+		{ property: "instruction" },
+		{ property: "sceneRecordingId" },
+		{ property: "sceneRecordingOffsetSeconds" },
+	])(
+		"requires $property in each step item of the JSON schema",
+		({ property }) => {
+			const stepSchema =
+				parseRequestBody(sceneFrames).text.format.schema.properties.steps.items;
+
+			expect(stepSchema.required).toContain(property);
+		},
+	);
+
+	it("declares heading as a string in each step item of the JSON schema", () => {
+		const stepSchema =
+			parseRequestBody(sceneFrames).text.format.schema.properties.steps.items;
+
+		expect(stepSchema.properties.heading?.type).toBe("string");
+	});
+});
+
+describe("parseManualStepDraft headings", () => {
+	it("returns each step with its heading string", () => {
+		const draft = parseManualStepDraft(JSON.stringify(validDraft));
+
+		expect(draft.steps.map((step) => step.heading)).toEqual(["Save the file"]);
+	});
+
+	it.each([
+		{
+			title: "the heading is missing",
+			step: {
+				instruction: "Click save",
+				sceneRecordingId: "recording-1",
+				sceneRecordingOffsetSeconds: 12,
+			},
+		},
+		{
+			title: "the heading is null",
+			step: {
+				heading: null,
+				instruction: "Click save",
+				sceneRecordingId: "recording-1",
+				sceneRecordingOffsetSeconds: 12,
+			},
+		},
+		{
+			title: "the heading is a number",
+			step: {
+				heading: 1,
+				instruction: "Click save",
+				sceneRecordingId: "recording-1",
+				sceneRecordingOffsetSeconds: 12,
+			},
+		},
+	])("throws the invalid-shape error when $title", ({ step }) => {
+		expect(() =>
+			parseManualStepDraft(JSON.stringify({ ...validDraft, steps: [step] })),
+		).toThrow("OpenAI manual step has an invalid shape");
 	});
 });
