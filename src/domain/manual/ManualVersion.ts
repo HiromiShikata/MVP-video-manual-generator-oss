@@ -1,5 +1,5 @@
-import type { UtcIso8601 } from "../shared/UtcIso8601";
 import type { ManualId } from "../shared/ids";
+import type { UtcIso8601 } from "../shared/UtcIso8601";
 
 export interface ManualVersion {
 	manualId: ManualId;

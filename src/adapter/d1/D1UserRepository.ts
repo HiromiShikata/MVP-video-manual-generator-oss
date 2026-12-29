@@ -2,6 +2,7 @@ import type { TenantId, UserId } from "../../domain/shared/ids";
 import type { User } from "../../domain/user/User";
 import type { UserRepository } from "../../domain/user/UserRepository";
 import type { D1Database } from "./D1Database";
+
 const map = (row: Record<string, unknown>): User => ({
 	userId: row.user_id as UserId,
 	tenantId: row.tenant_id as TenantId,

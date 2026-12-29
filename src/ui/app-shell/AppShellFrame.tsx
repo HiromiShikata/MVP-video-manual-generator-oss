@@ -19,6 +19,7 @@ export function AppShellFrame({
 		<div className="min-h-screen bg-neutral-50 text-neutral-950">
 			<header className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 bg-white px-4 py-3 md:h-16 md:px-6">
 				<div
+					role="img"
 					aria-label="動画から手順書"
 					className="text-lg font-semibold before:content-[attr(data-product-name)]"
 					data-product-name="動画から手順書"

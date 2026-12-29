@@ -3,9 +3,9 @@ import type {
 	WorkExtractor,
 } from "../../usecase/workAnalysis/workAnalysisPorts";
 import {
+	extractOpenAiOutputText,
 	type OpenAiFetch,
 	OpenAiRequestError,
-	extractOpenAiOutputText,
 } from "./OpenAiManualStepWriter";
 
 export const openAiWorkExtractionModel = "gpt-6.1-terra";

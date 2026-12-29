@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+	buildEditedVideoSegments,
 	type EditedVideoInstructionRange,
 	type EditedVideoTimelineSegment,
-	buildEditedVideoSegments,
 } from "./buildEditedVideoSegments";
 
 const cut = (

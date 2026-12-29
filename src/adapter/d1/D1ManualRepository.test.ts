@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
 import type { ManualId } from "../../domain/shared/ids";
+import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
 import type { D1Like } from "./D1Like";
 import { D1ManualRepository } from "./D1ManualRepository";
 

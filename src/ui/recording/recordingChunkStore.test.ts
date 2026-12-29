@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-	type RecordingChunkStorage,
 	createRecordingChunkStore,
 	planRecordingSalvage,
+	type RecordingChunkStorage,
 } from "./recordingChunkStore";
 
 const createMemoryStorage = (): RecordingChunkStorage => {

@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { UtcIso8601 } from "../shared/UtcIso8601";
 import type { UserId } from "../shared/ids";
-import type { UsageCount } from "./UsageCount";
-import type { CountedOperation } from "./UsageCount";
-import type { UsageCountRepository } from "./UsageCountRepository";
+import type { UtcIso8601 } from "../shared/UtcIso8601";
 import { consumeDailyOperation } from "./consumeDailyOperation";
+import type { CountedOperation, UsageCount } from "./UsageCount";
+import type { UsageCountRepository } from "./UsageCountRepository";
 
 const userOne = "user-1" as UserId;
 const userTwo = "user-2" as UserId;

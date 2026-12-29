@@ -1,14 +1,14 @@
 import { type ReactNode, useState } from "react";
 import { Button } from "../../components/ui/button";
-import type { VideoEditInstruction } from "../../domain/manual/VideoEditInstruction";
 import type { ManualDocument } from "../../domain/manual/createManualDocument";
+import type { VideoEditInstruction } from "../../domain/manual/VideoEditInstruction";
+import { formatRecordingTime } from "./formatRecordingTime";
 import { ManualFeedbackForm } from "./ManualFeedbackForm";
 import {
 	ManualFeedbackHistory,
 	type ManualFeedbackHistoryItem,
 } from "./ManualFeedbackHistory";
 import { type VideoEditDraft, VideoEditPanel } from "./VideoEditPanel";
-import { formatRecordingTime } from "./formatRecordingTime";
 
 export type ManualDocumentScreenStep = Pick<
 	ManualDocument["steps"][number],

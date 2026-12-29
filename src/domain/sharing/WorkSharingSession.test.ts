@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { UtcIso8601 } from "../shared/UtcIso8601";
+import type { WorkSharingSession } from "./WorkSharingSession";
 import {
 	createWorkSharingSession,
 	endWorkSharingSession,
 } from "./WorkSharingSession";
-import type { WorkSharingSession } from "./WorkSharingSession";
 
 const startedAt = "2026-12-23T00:00:00Z" as UtcIso8601;
 const endedAt = "2026-12-23T01:00:00Z" as UtcIso8601;

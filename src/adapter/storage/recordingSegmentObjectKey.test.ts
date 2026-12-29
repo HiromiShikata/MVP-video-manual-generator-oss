@@ -1,5 +1,5 @@
-import type { RecordingId } from "@/domain/shared/ids";
 import { describe, expect, it } from "vitest";
+import type { RecordingId } from "@/domain/shared/ids";
 import { recordingSegmentObjectKey } from "./recordingSegmentObjectKey";
 
 describe("recordingSegmentObjectKey", () => {

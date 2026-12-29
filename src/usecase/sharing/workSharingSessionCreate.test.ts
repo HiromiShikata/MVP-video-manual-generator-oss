@@ -4,6 +4,7 @@ import type { WorkSharingSession } from "../../domain/sharing/WorkSharingSession
 import type { User } from "../../domain/user/User";
 import { WorkSharingRequestAlreadyHasSessionError } from "./sharingPorts";
 import { workSharingSessionCreate } from "./workSharingSessionCreate";
+
 const viewer: User = {
 	userId: "recipient" as User["userId"],
 	tenantId: "tenant" as User["tenantId"],
@@ -157,7 +158,9 @@ describe("workSharingSessionCreate", () => {
 						},
 						deleteWorkSharingSession: async ({
 							workSharingSessionId,
-						}: { workSharingSessionId: string }) => {
+						}: {
+							workSharingSessionId: string;
+						}) => {
 							deleted.push(workSharingSessionId);
 							const index = storedSessions.findIndex(
 								(session) =>

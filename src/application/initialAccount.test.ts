@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import type { PermissionCode } from "../domain/role/Role";
-import type { UtcIso8601 } from "../domain/shared/UtcIso8601";
 import type {
 	OrganizationId,
 	PositionId,
@@ -8,6 +7,7 @@ import type {
 	TenantId,
 	UserId,
 } from "../domain/shared/ids";
+import type { UtcIso8601 } from "../domain/shared/UtcIso8601";
 import { buildInitialAccountStatements } from "./initialAccount";
 
 const input = {

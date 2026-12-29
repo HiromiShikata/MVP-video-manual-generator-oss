@@ -1,6 +1,7 @@
 import type { RecordingId } from "../../domain/shared/ids";
 import type { RecordingSegmentStorage } from "../../domain/usecase/ports";
 import { recordingSegmentObjectKey } from "./recordingSegmentObjectKey";
+
 type R2BucketLike = {
 	put(key: string, value: Uint8Array): Promise<unknown>;
 	get(key: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>;

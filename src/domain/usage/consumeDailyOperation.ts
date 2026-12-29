@@ -1,8 +1,8 @@
-import type { UtcIso8601 } from "../shared/UtcIso8601";
 import type { UserId } from "../shared/ids";
+import type { UtcIso8601 } from "../shared/UtcIso8601";
 import {
-	type CountOperationResult,
 	type CountedOperation,
+	type CountOperationResult,
 	countOperation,
 } from "./UsageCount";
 import type { UsageCountRepository } from "./UsageCountRepository";

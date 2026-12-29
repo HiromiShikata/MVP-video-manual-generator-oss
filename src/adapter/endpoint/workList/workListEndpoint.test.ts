@@ -1,9 +1,9 @@
+import { describe, expect, it, vi } from "vitest";
 import type {
 	RecordingRepository,
 	UserDirectory,
 } from "@/domain/usecase/ports";
 import type { User } from "@/domain/user/User";
-import { describe, expect, it, vi } from "vitest";
 import type { WorkListRepository } from "../../../usecase/workList/workListPorts";
 import type { WorkListEndpointDependencies } from "./workListEndpoint";
 import { handleWorkListRequest } from "./workListEndpoint";

@@ -1,6 +1,6 @@
+import { describe, expect, it, vi } from "vitest";
 import type { RecordingId, TenantId, UserId } from "@/domain/shared/ids";
 import type { User } from "@/domain/user/User";
-import { describe, expect, it, vi } from "vitest";
 import { handleRecordingRequest } from "./recordingEndpoint";
 
 const viewer: User = {

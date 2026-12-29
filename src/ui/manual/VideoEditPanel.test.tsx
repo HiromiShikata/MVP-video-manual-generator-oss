@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { VideoEditPanel } from "./VideoEditPanel";
 import type { VideoEditPanelProperties } from "./VideoEditPanel";
+import { VideoEditPanel } from "./VideoEditPanel";
 
 const properties = (
 	overrides: Partial<VideoEditPanelProperties> = {},

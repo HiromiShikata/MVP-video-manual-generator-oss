@@ -1,8 +1,8 @@
 import type { WorkSharingRequest } from "../../domain/sharing/WorkSharingRequest";
 import type { Work } from "../../domain/work/Work";
 import type { WorkOccurrence } from "../../domain/work/WorkOccurrence";
-import type { WorkAnalysis } from "../../domain/workAnalysis/WorkAnalysis";
 import type { WorkUserStatistics } from "../../domain/workAnalysis/computeWorkUserStatistics";
+import type { WorkAnalysis } from "../../domain/workAnalysis/WorkAnalysis";
 
 export interface RecordingSegmentAudio {
 	recordingId: string;

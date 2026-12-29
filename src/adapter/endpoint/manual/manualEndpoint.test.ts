@@ -1,10 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Manual } from "../../../domain/manual/Manual";
-import type { ManualFeedback } from "../../../domain/manual/ManualFeedback";
-import type { ManualVersion } from "../../../domain/manual/ManualVersion";
 import type { ManualDocument } from "../../../domain/manual/createManualDocument";
-import type { UtcIso8601 } from "../../../domain/shared/UtcIso8601";
+import type { Manual } from "../../../domain/manual/Manual";
+import type { ManualVersion } from "../../../domain/manual/ManualVersion";
 import type { ManualId, TenantId, UserId } from "../../../domain/shared/ids";
+import type { UtcIso8601 } from "../../../domain/shared/UtcIso8601";
 import type { User } from "../../../domain/user/User";
 import type {
 	ManualDocumentStore,

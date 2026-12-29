@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-	type ManualDetailValue,
-	type ManualSummaryValue,
 	fetchManualDetail,
 	fetchManualSummaries,
+	type ManualDetailValue,
+	type ManualSummaryValue,
 } from "./manualRepositoryRequests";
 
 const messageOf = (error: unknown): string =>

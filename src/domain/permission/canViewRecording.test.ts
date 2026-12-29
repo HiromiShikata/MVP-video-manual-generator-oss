@@ -55,7 +55,7 @@ const role = (
 	}) as Role;
 
 describe("recording visibility", () => {
-	const viewer = user("viewer", "tenant-1");
+	const _viewer = user("viewer", "tenant-1");
 	const recorder = user("recorder", "tenant-1");
 	const stoppedAccountStatus: AccountStatus = "stopped";
 	const unknownAccountStatus = "unknown" as unknown as AccountStatus;

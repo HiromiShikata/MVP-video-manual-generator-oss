@@ -1,8 +1,8 @@
 import {
-	type ManualStatus,
 	formatDailyOccurrenceCount,
 	formatDailyTimeSpan,
 	formatWorkingTimeSharePercent,
+	type ManualStatus,
 	manualStatusLabel,
 } from "./formatWorkListValues";
 

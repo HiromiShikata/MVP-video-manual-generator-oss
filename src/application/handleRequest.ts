@@ -1,9 +1,9 @@
 import { verifyPassword } from "../domain/account/hashPassword";
 import { hashPassword } from "../domain/account/passwordHashing";
-import { createTenantDefinedRole } from "../domain/role/Role";
 import type { Role } from "../domain/role/Role";
-import type { UtcIso8601 } from "../domain/shared/UtcIso8601";
+import { createTenantDefinedRole } from "../domain/role/Role";
 import type { TenantId, UserId } from "../domain/shared/ids";
+import type { UtcIso8601 } from "../domain/shared/UtcIso8601";
 import type { User } from "../domain/user/User";
 import type { ApplicationDependencies } from "./ApplicationDependencies";
 import { tokenFrom, tokenHash } from "./sessionToken";

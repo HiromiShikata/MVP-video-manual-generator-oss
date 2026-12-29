@@ -1,6 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { PositionRow } from "./PositionsPage";
 import { PositionsPage } from "./PositionsPage";
 
 describe("positions page", () => {

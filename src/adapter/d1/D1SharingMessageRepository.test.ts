@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SharingMessage } from "../../domain/sharing/SharingMessage";
 import type { D1Like } from "./D1Like";
 import { D1SharingMessageRepository } from "./D1SharingMessageRepository";
+
 class FakeD1 implements D1Like {
 	calls: { query: string; values: unknown[]; method: string }[] = [];
 	rows: Record<string, unknown>[] = [];

@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
 import type { MouseEvent } from "react";
+import { useEffect, useState } from "react";
 import { RecordingDetailPage } from "./RecordingDetailPage";
 import {
 	type RecordingApiSegment,
@@ -10,7 +10,10 @@ import {
 export function RecordingDetailPageContainer({
 	recordingId,
 	onNavigateToList,
-}: { recordingId: string; onNavigateToList?: () => void }) {
+}: {
+	recordingId: string;
+	onNavigateToList?: () => void;
+}) {
 	const [detail, setDetail] = useState<{
 		recording: RecordingApiValue;
 		segments: RecordingApiSegment[];

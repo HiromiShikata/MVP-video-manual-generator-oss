@@ -2,6 +2,7 @@ import type { Role } from "../../domain/role/Role";
 import type { RoleRepository } from "../../domain/role/RoleRepository";
 import type { TenantId } from "../../domain/shared/ids";
 import type { D1Database } from "./D1Database";
+
 const map = (row: Record<string, unknown>): Role => ({
 	roleId: row.role_id as string,
 	roleKind: row.role_kind as Role["roleKind"],

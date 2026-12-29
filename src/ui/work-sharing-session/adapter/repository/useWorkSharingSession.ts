@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { SharingConversationMessage } from "../../domain/WorkSharingSessionScreen";
-import type { SharingSessionMode } from "../../domain/WorkSharingSessionScreen";
+import type {
+	SharingConversationMessage,
+	SharingSessionMode,
+} from "../../domain/WorkSharingSessionScreen";
+
 const aiReplyPollIntervalMs = 500;
 const aiReplyPollMaxAttempts = 240;
 const messagesPath = (id: string) =>

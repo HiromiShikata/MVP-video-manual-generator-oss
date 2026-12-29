@@ -1,5 +1,4 @@
 import type { Recording } from "../../domain/recording/Recording";
-import type { RecordingSegment } from "../../domain/recording/RecordingSegment";
 import type { RecordingId, UserId } from "../../domain/shared/ids";
 import {
 	RecordingAlreadyActiveError,

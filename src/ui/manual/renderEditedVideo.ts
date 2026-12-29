@@ -47,8 +47,7 @@ export const buildEditedVideoRenderPlan = (
 	});
 
 export type EditedVideoRenderResult =
-	| { status: "ok" }
-	| { status: "error"; message: string };
+	{ status: "ok" } | { status: "error"; message: string };
 
 export const runEditedVideoRender = async (
 	steps: EditedVideoRenderStep[],

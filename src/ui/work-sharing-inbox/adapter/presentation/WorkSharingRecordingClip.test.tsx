@@ -1,8 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import {
-	WorkSharingRecordingClip,
 	formatRecordingOffset,
+	WorkSharingRecordingClip,
 } from "./WorkSharingRecordingClip";
 
 describe("WorkSharingRecordingClip", () => {

@@ -1,7 +1,7 @@
-import { createManualFeedback } from "../../domain/manual/ManualFeedback";
 import type { ManualFeedback } from "../../domain/manual/ManualFeedback";
-import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
+import { createManualFeedback } from "../../domain/manual/ManualFeedback";
 import type { ManualId } from "../../domain/shared/ids";
+import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
 import type { User } from "../../domain/user/User";
 import { checkManualAccess } from "./manualAccess";
 import type {

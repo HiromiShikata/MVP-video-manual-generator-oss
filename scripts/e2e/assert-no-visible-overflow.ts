@@ -1,4 +1,4 @@
-import { type Page, expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 export const expectNoVisibleOverflow = async (page: Page) => {
 	const offenders = await page.evaluate(() => {
