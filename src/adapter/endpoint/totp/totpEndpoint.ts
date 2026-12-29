@@ -208,9 +208,11 @@ export const handleTotpRequest = async (
 				nowMilliseconds: Date.parse(now),
 				now,
 			});
-			return codes === null
-				? json({ error: "invalidTotpCode" }, 400)
-				: json({ recoveryCodes: codes });
+			if (codes.kind === "blocked")
+				return json({ error: "tooManyTotpAttempts" }, 429);
+			if (codes.kind === "invalid")
+				return json({ error: "invalidTotpCode" }, 400);
+			return json({ recoveryCodes: codes.recoveryCodes });
 		}
 		if (request.method === "DELETE") {
 			if (input === null || typeof input.code !== "string")
