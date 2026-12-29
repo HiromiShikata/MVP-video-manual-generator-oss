@@ -4,7 +4,14 @@ import { createTenantDefinedRole } from "../domain/role/Role";
 import type { Role } from "../domain/role/Role";
 import type { UtcIso8601 } from "../domain/shared/UtcIso8601";
 import type { TenantId, UserId } from "../domain/shared/ids";
+import { isTenantRestrictedToExport } from "../domain/tenantContract/tenantContractRules";
 import type { User } from "../domain/user/User";
+import { TENANT_CONTRACT_FEATURE_FLAG } from "../featureFlags";
+import { createTenantExportZipStream } from "../usecase/tenantExport/createTenantExportZipStream";
+import {
+	isFeatureFlagEnabled,
+	parseFeatureFlags,
+} from "../worker/featureFlags";
 import type { ApplicationDependencies } from "./ApplicationDependencies";
 import { tokenFrom, tokenHash } from "./sessionToken";
 
@@ -160,6 +167,21 @@ export const handleRequest = async (
 	];
 	const tenantPaths = [...managedPaths, "/api/tenants"];
 	const rawToken = tokenFrom(request);
+	const tenantContractEnabled = isFeatureFlagEnabled(
+		parseFeatureFlags(dependencies.FEATURE_FLAGS),
+		TENANT_CONTRACT_FEATURE_FLAG,
+	);
+	if (
+		request.method === "GET" &&
+		url.pathname === "/api/tenant/export" &&
+		!tenantContractEnabled
+	)
+		return json({ error: "notFound" }, 404);
+	const contractRepository = dependencies.contractRepository;
+	if (tenantContractEnabled && contractRepository === undefined)
+		throw new Error(
+			"Tenant contract repository is required when the feature is enabled",
+		);
 	let currentUser: User | null = null;
 	let currentRoles: Role[] = [];
 	if (rawToken !== null) {
@@ -187,10 +209,59 @@ export const handleRequest = async (
 		}
 		return new Response(null, { status: 204 });
 	}
-	if (!["/api/me", "/api/sessions", ...tenantPaths].includes(url.pathname))
+	if (
+		![
+			"/api/me",
+			"/api/sessions",
+			"/api/tenant/export",
+			...tenantPaths,
+		].includes(url.pathname)
+	)
 		return json({ error: "notFound" }, 404);
 	if (currentUser === null || currentUser.accountStatus !== "active")
 		return json({ error: "unauthenticated" }, 401);
+	let contractRestricted = false;
+	if (tenantContractEnabled) {
+		if (contractRepository === undefined)
+			throw new Error(
+				"Tenant contract repository is required when the feature is enabled",
+			);
+		contractRestricted = isTenantRestrictedToExport(
+			await contractRepository.findTenantContractByTenantId(
+				currentUser.tenantId,
+			),
+		);
+	}
+	if (request.method === "GET" && url.pathname === "/api/tenant/export") {
+		if (!currentRoles.some((role) => role.roleKind === "tenantAdministrator"))
+			return json({ error: "forbidden" }, 403);
+		const body =
+			dependencies.tenantExportDependencies === undefined
+				? new ReadableStream<Uint8Array>({
+						pull() {
+							throw new Error(
+								"Tenant export dependencies are required when the feature is enabled",
+							);
+						},
+					})
+				: createTenantExportZipStream(
+						dependencies.tenantExportDependencies,
+						currentUser.tenantId,
+					);
+		return new Response(body, {
+			status: 200,
+			headers: {
+				"content-type": "application/zip",
+				"content-disposition": `attachment; filename="tenant-export-${currentUser.tenantId}.zip"`,
+			},
+		});
+	}
+	if (
+		contractRestricted &&
+		url.pathname !== "/api/me" &&
+		!(request.method === "DELETE" && url.pathname === "/api/sessions")
+	)
+		return json({ error: "forbidden" }, 403);
 	if (request.method === "GET" && url.pathname === "/api/me")
 		return json({ user: await currentUserShape(currentUser, dependencies) });
 	if (request.method === "GET" && url.pathname === "/api/tenants") {

@@ -3,7 +3,7 @@ main = "src/worker/index.ts"
 compatibility_date = "2025-02-01"
 
 [vars]
-FEATURE_FLAGS = "manual,recording,work-list,work-sharing"
+FEATURE_FLAGS = "manual,recording,work-list,work-sharing,tenant-contract"
 
 [assets]
 directory = "./dist"
@@ -17,8 +17,9 @@ crons = ["0 20 * * *"]
 name = "mvp-video-manual-generator-staging"
 
 [env.staging.vars]
-# Every feature flag name is enabled permanently on staging and on production.
-FEATURE_FLAGS = "manual,recording,work-list,work-sharing"
+# Every feature flag name is enabled permanently on staging.
+# New features stay behind a flag that is OFF on production until the owner approves its release.
+FEATURE_FLAGS = "manual,recording,work-list,work-sharing,tenant-contract"
 
 [env.staging.triggers]
 crons = ["0 20 * * *"]
@@ -42,6 +43,7 @@ bucket_name = "mvp-vmg-v2-staging-recordings"
 name = "mvp-video-manual-generator"
 
 [env.production.vars]
+# tenant-contract stays OFF on production until the owner approves its release.
 FEATURE_FLAGS = "manual,recording,work-list,work-sharing"
 
 [env.production.triggers]

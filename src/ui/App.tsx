@@ -112,7 +112,10 @@ export function App({
 				<PositionsPageContainer currentUser={user} />
 			) : null}
 			{activeRoute === "roles" ? (
-				<RolesPageContainer currentUser={user} />
+				<RolesPageContainer
+					currentUser={user}
+					enabledFeatureFlags={enabledFeatureFlags}
+				/>
 			) : null}
 			{showsWorkSharingInbox ? (
 				<WorkSharingRequestInboxPage

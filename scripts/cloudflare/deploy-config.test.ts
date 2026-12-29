@@ -81,17 +81,17 @@ describe("parseEnvironmentName", () => {
 });
 
 describe("FEATURE_FLAGS deployment declarations", () => {
-	it("enables every feature in staging and in production", () => {
-		const expectedFeatureFlags = "manual,recording,work-list,work-sharing";
+	it("enables every feature in staging, and keeps the new tenant-contract feature OFF in production", () => {
+		const everyFeatureFlags =
+			"manual,recording,work-list,work-sharing,tenant-contract";
+		const productionFeatureFlags = "manual,recording,work-list,work-sharing";
 
-		expect(declaredWranglerConfig.vars?.FEATURE_FLAGS).toBe(
-			expectedFeatureFlags,
-		);
+		expect(declaredWranglerConfig.vars?.FEATURE_FLAGS).toBe(everyFeatureFlags);
 		expect(declaredWranglerConfig.env.staging.vars?.FEATURE_FLAGS).toBe(
-			expectedFeatureFlags,
+			everyFeatureFlags,
 		);
 		expect(declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS).toBe(
-			expectedFeatureFlags,
+			productionFeatureFlags,
 		);
 	});
 });
