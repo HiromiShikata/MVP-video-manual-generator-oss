@@ -120,6 +120,7 @@ type FakeOptions = {
 const createFakes = (options: FakeOptions = {}) => {
 	const writes: string[] = [];
 	const stepWriterCalls: ManualSourceWithFrames[] = [];
+	const frameReads: number[] = [];
 	const recordingFrames = options.recordingFrames ?? [
 		frameAt(RECORDING_ID, 10),
 		frameAt(RECORDING_ID, 15),
@@ -203,8 +204,30 @@ const createFakes = (options: FakeOptions = {}) => {
 			findManualDocument: async () => null,
 		},
 		frameSource: {
-			readRecordingFrames: async (recordingId: string) =>
-				recordingFrames.filter((frame) => frame.recordingId === recordingId),
+			listRecordingFrameOffsets: async ({
+				recordingId,
+			}: {
+				recordingId: RecordingId;
+			}) =>
+				recordingFrames
+					.filter((frame) => frame.recordingId === recordingId)
+					.map((frame) => frame.offsetSeconds),
+			readRecordingFrame: async ({
+				recordingId,
+				offsetSeconds,
+			}: {
+				recordingId: RecordingId;
+				offsetSeconds: number;
+			}) => {
+				frameReads.push(offsetSeconds);
+				return (
+					recordingFrames.find(
+						(frame) =>
+							frame.recordingId === recordingId &&
+							frame.offsetSeconds === offsetSeconds,
+					)?.imageBytes ?? null
+				);
+			},
 		},
 		recordingSegmentSource: {
 			listSegments: async () => recordingSegments,
@@ -226,6 +249,7 @@ const createFakes = (options: FakeOptions = {}) => {
 	return {
 		dependencies,
 		writes,
+		frameReads,
 		consumeDailyOperation,
 		stepWriterCalls,
 		transcribeRecordingSegment,
@@ -746,6 +770,34 @@ describe("manualGenerate step scene frames", () => {
 		});
 		expect(stepWriterCalls).toHaveLength(2);
 		expect(writes).toEqual([]);
+	});
+
+	it("reads image bytes only for the frames the step writer receives", async () => {
+		const longRecordingFrames = Array.from({ length: 200 }, (_, index) =>
+			frameAt(RECORDING_ID, index + 1),
+		);
+		const { dependencies, stepWriterCalls, frameReads } = createFakes({
+			recordingFrames: longRecordingFrames,
+			source: {
+				...validSource,
+				occurrences: [
+					{
+						recordingId: RECORDING_ID,
+						startOffsetSeconds: 1,
+						endOffsetSeconds: 200,
+					},
+				],
+			},
+			draft: createDraft({ ...defaultStep, sceneRecordingOffsetSeconds: 1 }),
+		});
+
+		await manualGenerate(dependencies)(request);
+
+		const givenFrames = stepWriterCalls[0]?.frames ?? [];
+		expect(givenFrames).toHaveLength(60);
+		expect([...frameReads].sort((a, b) => a - b)).toEqual(
+			givenFrames.map((frame) => frame.offsetSeconds).sort((a, b) => a - b),
+		);
 	});
 
 	it("gives the step writer only the frames inside the occurrence ranges", async () => {

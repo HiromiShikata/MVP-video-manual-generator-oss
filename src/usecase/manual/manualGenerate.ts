@@ -8,11 +8,11 @@ import {
 	createManualDocument,
 } from "../../domain/manual/createManualDocument";
 import type { ManualId, RecordingId, UserId } from "../../domain/shared/ids";
+import type { RecordingFrame } from "../workAnalysis/workAnalysisPorts";
 import type {
-	RecordingFrame,
-	RecordingFrameSource,
-} from "../workAnalysis/workAnalysisPorts";
-import type { ConsumeDailyOperation } from "./manualPorts";
+	ConsumeDailyOperation,
+	ManualRecordingFrameSource,
+} from "./manualPorts";
 import type {
 	ManualClock,
 	ManualDocumentStore,
@@ -61,7 +61,7 @@ export type ManualGenerateDependencies = {
 	stepWriter: ManualStepWriter;
 	manualRepository: ManualRepository;
 	documentStore: ManualDocumentStore;
-	frameSource: RecordingFrameSource;
+	frameSource: ManualRecordingFrameSource;
 	recordingSegmentSource: ManualRecordingSegmentSource;
 	recordingAudioSource: RecordingAudioSource;
 	recordingSegmentTranscriber: RecordingSegmentTranscriber;
@@ -89,22 +89,42 @@ const toManualFrame = (frame: RecordingFrame): ManualFrame => ({
 });
 
 const readSuppliedFrames = async (
-	frameSource: RecordingFrameSource,
+	frameSource: ManualRecordingFrameSource,
 	source: ManualSource,
 ): Promise<ManualFrame[]> => {
 	const recordingIds = [
 		...new Set(source.occurrences.map((occurrence) => occurrence.recordingId)),
 	];
-	const framesByRecording = await Promise.all(
-		recordingIds.map((recordingId) =>
-			frameSource.readRecordingFrames(recordingId),
+	const offsetsByRecording = await Promise.all(
+		recordingIds.map(async (recordingId) =>
+			(await frameSource.listRecordingFrameOffsets({ recordingId })).map(
+				(offsetSeconds) => ({ recordingId, offsetSeconds }),
+			),
 		),
 	);
-	return selectManualStepFrames({
-		frames: framesByRecording.flat(),
+	const selected = selectManualStepFrames({
+		frames: offsetsByRecording.flat(),
 		occurrences: source.occurrences,
 		maxFrames: maxManualStepFrames,
-	}).map(toManualFrame);
+	});
+	return Promise.all(
+		selected.map(async ({ recordingId, offsetSeconds }) => {
+			const imageBytes = await frameSource.readRecordingFrame({
+				recordingId,
+				offsetSeconds,
+			});
+			if (imageBytes === null)
+				throw new Error(
+					`Missing recording frame: ${recordingId} at ${offsetSeconds}`,
+				);
+			return toManualFrame({
+				recordingId,
+				offsetSeconds,
+				imageBytes,
+				imageMimeType: "image/jpeg",
+			});
+		}),
+	);
 };
 
 const isStepOnSuppliedFrame = (

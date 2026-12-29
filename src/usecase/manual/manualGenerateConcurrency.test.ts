@@ -66,7 +66,14 @@ const createFakes = (versionSaveFailuresBeforeSuccess: number) => {
 		deps: {
 			sourceReader: { readManualSource: async () => source },
 			frameSource: {
-				readRecordingFrames: async () => defaultRecordingFrames,
+				listRecordingFrameOffsets: async () =>
+					defaultRecordingFrames.map((frame) => frame.offsetSeconds),
+				readRecordingFrame: async ({
+					offsetSeconds,
+				}: { offsetSeconds: number }) =>
+					defaultRecordingFrames.find(
+						(frame) => frame.offsetSeconds === offsetSeconds,
+					)?.imageBytes ?? null,
 			},
 			recordingSegmentSource: {
 				listSegments: async () => [
