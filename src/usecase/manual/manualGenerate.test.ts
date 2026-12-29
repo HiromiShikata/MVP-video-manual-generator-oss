@@ -298,6 +298,34 @@ describe("manualGenerate", () => {
 			expect(writes).toEqual([]);
 		});
 
+		it("does not transcribe any segment when the limit is reached", async () => {
+			const { dependencies, transcribeRecordingSegment } = createFakes({
+				existingManual,
+				existingVersions: [existingVersion],
+				consumeResult: limitReachedResult,
+			});
+
+			await manualGenerate(dependencies)(request);
+
+			expect(transcribeRecordingSegment).not.toHaveBeenCalled();
+		});
+
+		it("does not transcribe any segment when createOnly skips an existing manual", async () => {
+			const { dependencies, transcribeRecordingSegment, writes } = createFakes({
+				existingManual,
+				existingVersions: [existingVersion],
+			});
+
+			const result = await manualGenerate(dependencies)({
+				...request,
+				createOnly: true,
+			});
+
+			expect(result).toEqual({ status: "skipped", reason: "manualExists" });
+			expect(writes).toEqual([]);
+			expect(transcribeRecordingSegment).not.toHaveBeenCalled();
+		});
+
 		it("returns the next version number when the regeneration is counted", async () => {
 			const { dependencies } = createFakes({
 				existingManual,

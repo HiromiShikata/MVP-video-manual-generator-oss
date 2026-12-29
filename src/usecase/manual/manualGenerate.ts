@@ -234,13 +234,6 @@ export const manualGenerate =
 		) {
 			return { status: "error", reason: "noRecordingFrames" };
 		}
-		const transcripts = await readSuppliedTranscripts(dependencies, source);
-		const sceneSource: ManualSource = {
-			...source,
-			frames,
-			transcripts,
-		};
-
 		const occurredAt = dependencies.clock.now();
 		const existingManual =
 			await dependencies.manualRepository.findManualByWorkId({
@@ -259,6 +252,12 @@ export const manualGenerate =
 				return { status: "error", reason: "dailyLimitReached" };
 			}
 		}
+		const transcripts = await readSuppliedTranscripts(dependencies, source);
+		const sceneSource: ManualSource = {
+			...source,
+			frames,
+			transcripts,
+		};
 
 		const manual: Manual = existingManual ?? {
 			manualId: dependencies.manualIdGenerator.generateManualId(),
