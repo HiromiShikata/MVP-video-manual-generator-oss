@@ -916,3 +916,58 @@ describe("RecordingControlContainer open recording of this user", () => {
 		).not.toBeInTheDocument();
 	});
 });
+
+describe("RecordingControlContainer recovery after unmount", () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
+		removeLocks();
+	});
+
+	it("sends no upload or stop for a reloaded recording once the container unmounts during recovery", async () => {
+		installLocks();
+		vi.spyOn(recordingChunkStore, "listRecordingIds").mockResolvedValue([
+			"rec-open",
+		]);
+		vi.spyOn(recordingChunkStore, "listChunks").mockImplementation(async () => {
+			const data = new Blob(["chunk"]);
+			Object.defineProperty(data, "arrayBuffer", {
+				configurable: true,
+				value: () =>
+					new Promise<ArrayBuffer>((resolve) =>
+						setTimeout(() => resolve(new Uint8Array([1]).buffer), 100),
+					),
+			});
+			return [{ sequence: 1, data }];
+		});
+		vi.spyOn(recordingApiClient, "list").mockResolvedValue({
+			recordings: [
+				{
+					recordingId: "rec-open",
+					startedAt: "2026-12-24T01:00:00.000Z",
+					recorderUserId: "user-1",
+					stoppedAt: null,
+					recordingStatus: "recording",
+				},
+			],
+		});
+		const uploadSegment = vi
+			.spyOn(recordingApiClient, "uploadSegment")
+			.mockResolvedValue({ segmentSequenceNumber: 1, segmentByteSize: 5 });
+		const stop = vi.spyOn(recordingApiClient, "stop").mockResolvedValue({
+			recordingId: "rec-open",
+			stoppedAt: "2026-12-24T01:00:01.000Z",
+			recordingStatus: "saved",
+		});
+		const { unmount } = render(
+			<RecordingControlContainer currentUserId="user-1" />,
+		);
+		await waitFor(() => expect(recordingChunkStore.listChunks).toHaveBeenCalled());
+		unmount();
+		const uploadsAtUnmount = uploadSegment.mock.calls.length;
+		await new Promise((resolve) => setTimeout(resolve, 400));
+
+		expect(uploadSegment.mock.calls.length).toBe(uploadsAtUnmount);
+		expect(stop).not.toHaveBeenCalled();
+	});
+});
