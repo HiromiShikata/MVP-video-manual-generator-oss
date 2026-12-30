@@ -5,6 +5,8 @@ import {
 	e2eLoginPassword,
 } from "../../e2e/loginFixture";
 
+test.use({ storageState: { cookies: [], origins: [] } });
+
 const emptyStateFlagOn = (process.env.E2E_FEATURE_FLAGS ?? "")
 	.split(",")
 	.map((name) => name.trim())
