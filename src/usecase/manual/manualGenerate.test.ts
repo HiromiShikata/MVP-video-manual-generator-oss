@@ -216,7 +216,7 @@ const createFakes = (options: FakeOptions = {}) => {
 				frameOffsetReads.push(recordingId);
 				return recordingFrames
 					.filter((frame) => frame.recordingId === recordingId)
-					.map((frame) => frame.offsetSeconds),
+					.map((frame) => frame.offsetSeconds);
 			},
 			readRecordingFrame: async ({
 				recordingId,
@@ -906,14 +906,13 @@ describe("manualGenerate with manual-step-scenes disabled", () => {
 			segmentListReads,
 			audioReads,
 			transcribeRecordingSegment,
-		} =
-			createFakes({
-				stepScenesEnabled: false,
-				draft: createDraft({
-					...defaultStep,
-					sceneRecordingOffsetSeconds: 999,
-				}),
-			});
+		} = createFakes({
+			stepScenesEnabled: false,
+			draft: createDraft({
+				...defaultStep,
+				sceneRecordingOffsetSeconds: 999,
+			}),
+		});
 
 		const result = await manualGenerate(dependencies)({
 			...request,
