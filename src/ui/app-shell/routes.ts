@@ -9,6 +9,7 @@ export const routeCodes = [
 	"roles",
 	"skills",
 	"userSkills",
+	"settings",
 ] as const;
 
 export type RouteCode = (typeof routeCodes)[number];
@@ -44,6 +45,7 @@ export const routeLabels: Record<RouteCode, string> = {
 	roles: "ロール",
 	skills: "スキルマップ",
 	userSkills: "自分のスキル",
+	settings: "設定",
 };
 
 export const routePathOf = (

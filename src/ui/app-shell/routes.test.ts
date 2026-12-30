@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
+
 import {
+	adminRouteCodes,
+	primaryRouteCodes,
 	type RouteCode,
 	routeCodeOfPathname,
+	routeCodes,
 	routeLabels,
 	routeOfPathname,
 	routePathOf,
@@ -114,5 +118,13 @@ describe("skill map routes", () => {
 		expect(routePathOf("userSkills", "user 1")).toBe("/users/user%201/skills");
 		expect(routeLabels.skills).toBe("スキルマップ");
 		expect(routeLabels.userSkills).toBe("自分のスキル");
+	});
+});
+
+describe("settings route", () => {
+	it("is registered outside the primary and admin route groups", () => {
+		expect(routeCodes).toContain("settings");
+		expect(primaryRouteCodes).not.toContain("settings");
+		expect(adminRouteCodes).not.toContain("settings");
 	});
 });

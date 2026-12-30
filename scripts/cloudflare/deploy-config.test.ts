@@ -81,9 +81,9 @@ describe("parseEnvironmentName", () => {
 });
 
 describe("FEATURE_FLAGS deployment declarations", () => {
-	it("enables brand and user-edit only in staging", () => {
+	it("enables brand, user-edit, skill-map and settings only in staging", () => {
 		const expectedFeatureFlags = "manual,recording,work-list,work-sharing";
-		const expectedStagingFeatureFlags = `${expectedFeatureFlags},brand,user-edit`;
+		const expectedStagingFeatureFlags = `${expectedFeatureFlags},brand,user-edit,skill-map,settings`;
 
 		expect(declaredWranglerConfig.vars?.FEATURE_FLAGS).toBe(
 			expectedFeatureFlags,
@@ -100,6 +100,9 @@ describe("FEATURE_FLAGS deployment declarations", () => {
 		expect(
 			declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS,
 		).not.toContain("brand");
+		expect(
+			declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS,
+		).not.toContain("settings");
 	});
 });
 
