@@ -109,6 +109,12 @@ export class D1UserRepository implements UserRepository {
 				.bind(...userIds)
 				.all<{ user_id: string; organization_id: string }>(),
 		]);
+		if (
+			roles.results.length === 0 &&
+			positions.results.length === 0 &&
+			organizations.results.length === 0
+		)
+			return Promise.all(users.map((user) => this.withRelatedRows(user)));
 		return users.map((user) => ({
 			...user,
 			roleIds: roles.results

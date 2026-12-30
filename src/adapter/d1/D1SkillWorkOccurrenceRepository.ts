@@ -50,7 +50,7 @@ export class D1SkillWorkOccurrenceRepository
 			const placeholders = workIdChunk.map(() => "?").join(", ");
 			const result = await this.database
 				.prepare(
-					`SELECT wo.work_id, wo.recording_id, wo.worker_user_id, wo.start_offset_seconds, wo.end_offset_seconds, w.work_analysis_id, wa.analyzed_at, r.started_at FROM work_occurrences wo JOIN works w ON w.work_id = wo.work_id JOIN work_analyses wa ON wa.work_analysis_id = w.work_analysis_id JOIN recordings r ON r.recording_id = wo.recording_id WHERE wa.tenant_id = ? AND wo.work_id IN (${placeholders}) ORDER BY wo.recording_id, wo.start_offset_seconds, wo.work_id`,
+					`SELECT wo.work_id, wo.recording_id, wo.worker_user_id, wo.start_offset_seconds, wo.end_offset_seconds, w.work_analysis_id, wa.analyzed_at, r.started_at FROM work_occurrences wo JOIN works w ON w.work_id = wo.work_id JOIN work_analyses wa ON wa.work_analysis_id = w.work_analysis_id LEFT JOIN recordings r ON r.recording_id = wo.recording_id WHERE wa.tenant_id = ? AND wo.work_id IN (${placeholders}) ORDER BY wo.recording_id, wo.start_offset_seconds, wo.work_id`,
 				)
 				.bind(input.tenantId, ...workIdChunk)
 				.all<SkillWorkOccurrenceRow>();
@@ -64,7 +64,7 @@ export class D1SkillWorkOccurrenceRepository
 	}): Promise<SkillWorkOccurrence[]> {
 		const result = await this.database
 			.prepare(
-				"SELECT wo.work_id, wo.recording_id, wo.worker_user_id, wo.start_offset_seconds, wo.end_offset_seconds, w.work_analysis_id, wa.analyzed_at, r.started_at FROM work_occurrences wo JOIN works w ON w.work_id = wo.work_id JOIN work_analyses wa ON wa.work_analysis_id = w.work_analysis_id JOIN recordings r ON r.recording_id = wo.recording_id WHERE wa.tenant_id = ? ORDER BY wo.recording_id, wo.start_offset_seconds, wo.work_id",
+				"SELECT wo.work_id, wo.recording_id, wo.worker_user_id, wo.start_offset_seconds, wo.end_offset_seconds, w.work_analysis_id, wa.analyzed_at, r.started_at FROM work_occurrences wo JOIN works w ON w.work_id = wo.work_id JOIN work_analyses wa ON wa.work_analysis_id = w.work_analysis_id LEFT JOIN recordings r ON r.recording_id = wo.recording_id WHERE wa.tenant_id = ? ORDER BY wo.recording_id, wo.start_offset_seconds, wo.work_id",
 			)
 			.bind(input.tenantId)
 			.all<SkillWorkOccurrenceRow>();
