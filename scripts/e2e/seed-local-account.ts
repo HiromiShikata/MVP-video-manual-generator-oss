@@ -46,7 +46,6 @@ const ownerStatements = buildInitialAccountStatements({
 	passwordHash: await hashPassword(e2eLoginPassword),
 	createdAt: new Date().toISOString() as UtcIso8601,
 });
-// A person who has no permission code: reads manuals, asks questions, and is not the supervisor.
 const memberStatements = buildInitialAccountStatements({
 	tenantId,
 	tenantName: e2eTenantName,
