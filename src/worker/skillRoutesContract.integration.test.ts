@@ -13,6 +13,9 @@ type JsonRecord = Record<string, unknown>;
 const persistDirectory = mkdtempSync(join(tmpdir(), "skill-contract-"));
 const migrationDirectory = join(process.cwd(), "migrations");
 let proxy: Proxy;
+let createdQuestionId: string;
+let createdQuestionAskedAt: string;
+let createdQuestionAnsweredAt: string;
 
 const viewer = {
 	userId: "person-viewer",
@@ -1014,6 +1017,14 @@ describe("skill map contract routes", () => {
 		const createdQuestionBody = await bodyOf(createdQuestion);
 		expect(Object.keys(createdQuestionBody)).toEqual(["manualQuestionId"]);
 		expect(typeof createdQuestionBody.manualQuestionId).toBe("string");
+		createdQuestionId = String(createdQuestionBody.manualQuestionId);
+		const createdQuestionRow = await database()
+			.prepare(
+				"SELECT asked_at FROM manual_questions WHERE manual_question_id = ?",
+			)
+			.bind(createdQuestionId)
+			.first<{ asked_at: string }>();
+		createdQuestionAskedAt = createdQuestionRow?.asked_at ?? "";
 		const answer = await fetchRoute(
 			`/api/manual-questions/${createdQuestionBody.manualQuestionId}/answer`,
 			"POST",
@@ -1021,6 +1032,13 @@ describe("skill map contract routes", () => {
 		);
 		expect(answer.status).toBe(200);
 		expect(await answer.json()).toEqual({});
+		const createdQuestionAnswerRow = await database()
+			.prepare(
+				"SELECT answered_at FROM manual_questions WHERE manual_question_id = ?",
+			)
+			.bind(createdQuestionId)
+			.first<{ answered_at: string }>();
+		createdQuestionAnsweredAt = createdQuestionAnswerRow?.answered_at ?? "";
 		const unanswered = await fetchRoute(
 			"/api/manual-questions?status=unanswered",
 		);
@@ -1046,8 +1064,11 @@ describe("skill map contract routes", () => {
 		const csv = await fetchRoute(
 			"/api/skill-assessments/export?organizationId=organization-b",
 		);
-		expect(await csv.text()).toBe(
-			`\ufeff社員名,組織,スキル,段階,段階の名前,確認者,確認日\nPerson Dual,Organization B,Invoice Entry,3,一人で実施,Person Viewer,${assessmentRow?.assessed_at}\n`,
+		const csvBytes = new Uint8Array(await csv.arrayBuffer());
+		expect([...csvBytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+		const csvText = new TextDecoder().decode(csvBytes.slice(3));
+		expect(csvText).toBe(
+			`社員名,組織,スキル,段階,段階の名前,確認者,確認日\nPerson Dual,Organization B,Invoice Entry,3,一人で実施,Person Viewer,${assessmentRow?.assessed_at}\n`,
 		);
 		expect((await fetchRoute("/api/skills/skill-other")).status).toBe(404);
 		expect(
@@ -1086,9 +1107,26 @@ describe("skill map contract routes", () => {
 			questionBody.questions as JsonRecord[],
 			"manualQuestionId",
 		);
-		const sharerQuestions = questionBody.questions as JsonRecord[];
-		expect(questionBody).toEqual({
-			questions: [
+		const expectedSharerQuestions = sorted(
+			[
+				{
+					manualQuestionId: createdQuestionId,
+					manualId: "manual-invoice",
+					manualName: "Invoice Entry",
+					manualVersionNumber: 2,
+					stepNumber: 1,
+					stepTitle: null,
+					questionText: "How?",
+					askedByUserId: "person-viewer",
+					askedByUserName: "Person Viewer",
+					askedAt: createdQuestionAskedAt,
+					answer: {
+						answerText: "Use the form.",
+						answeredByUserName: "Person Viewer",
+						answeredAt: createdQuestionAnsweredAt,
+					},
+					canAnswer: true,
+				},
 				{
 					manualQuestionId: "question-answered",
 					manualId: "manual-invoice",
@@ -1122,7 +1160,9 @@ describe("skill map contract routes", () => {
 					canAnswer: true,
 				},
 			],
-		});
+			"manualQuestionId",
+		);
+		expect(questionBody).toEqual({ questions: expectedSharerQuestions });
 		const unanswered = await fetchRoute(
 			"/api/manual-questions?status=unanswered",
 			"GET",
@@ -1131,7 +1171,22 @@ describe("skill map contract routes", () => {
 		);
 		expect(unanswered.status).toBe(200);
 		expect(await bodyOf(unanswered)).toEqual({
-			questions: [sharerQuestions[1]],
+			questions: [
+				{
+					manualQuestionId: "question-open",
+					manualId: "manual-invoice",
+					manualName: "Invoice Entry",
+					manualVersionNumber: 2,
+					stepNumber: 1,
+					stepTitle: null,
+					questionText: "Where is the form?",
+					askedByUserId: "person-dual",
+					askedByUserName: "Person Dual",
+					askedAt: "2026-12-29T12:00:00.000Z",
+					answer: null,
+					canAnswer: true,
+				},
+			],
 		});
 		const answer = await fetchRoute(
 			"/api/manual-questions/question-open/answer",
