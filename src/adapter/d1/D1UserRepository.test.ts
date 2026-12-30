@@ -48,6 +48,39 @@ const user: User = {
 };
 
 describe("D1UserRepository", () => {
+	it("updates a user's display name", async () => {
+		const database = new FakeD1Database();
+		await new D1UserRepository(
+			database as unknown as D1Database,
+		).updateDisplayName({
+			userId: user.userId,
+			displayName: "Updated Alice",
+		});
+		expect(database.statements).toEqual([
+			{
+				query: "UPDATE users SET display_name = ? WHERE user_id = ?",
+				values: ["Updated Alice", user.userId],
+			},
+		]);
+	});
+
+	it("updates a user's password hash without changing the plain password", async () => {
+		const database = new FakeD1Database();
+		const passwordHash = "hash-of-new-password";
+		await new D1UserRepository(
+			database as unknown as D1Database,
+		).updatePasswordHash({
+			userId: user.userId,
+			passwordHash,
+		});
+		expect(database.statements).toEqual([
+			{
+				query: "UPDATE users SET password_hash = ? WHERE user_id = ?",
+				values: [passwordHash, user.userId],
+			},
+		]);
+	});
+
 	it.each([
 		{ label: "no roles", roleIds: [] },
 		{ label: "one role", roleIds: ["role-a"] },

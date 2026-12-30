@@ -27,4 +27,15 @@ export class D1SessionRepository implements SessionRepository {
 			.bind(sessionTokenHash)
 			.run();
 	}
+	async deleteOtherSessionsOfUser(input: {
+		userId: UserId;
+		keepSessionTokenHash: string;
+	}) {
+		await this.database
+			.prepare(
+				"DELETE FROM sessions WHERE user_id = ? AND session_token_hash != ?",
+			)
+			.bind(input.userId, input.keepSessionTokenHash)
+			.run();
+	}
 }

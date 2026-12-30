@@ -3,10 +3,10 @@ import { join } from "node:path/posix";
 import { parse } from "smol-toml";
 import { describe, expect, it } from "vitest";
 import {
-	type WranglerConfig,
 	parseEnvironmentName,
 	parseWranglerConfig,
 	resourceNamesFor,
+	type WranglerConfig,
 	withAssetsDirectoryRelativeTo,
 	withD1DatabaseId,
 	withEntryRelativeTo,
@@ -92,9 +92,18 @@ describe("FEATURE_FLAGS deployment declarations", () => {
 		);
 	});
 
+	it("enables the settings flag in staging only and leaves production without it", () => {
+		expect(declaredWranglerConfig.env.staging.vars?.FEATURE_FLAGS).toContain(
+			"settings",
+		);
+		expect(
+			declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS,
+		).not.toContain("settings");
+	});
+
 	it("enables the brand flag in staging and pull request environments only", () => {
 		expect(declaredWranglerConfig.env.staging.vars?.FEATURE_FLAGS).toBe(
-			"manual,recording,work-list,work-sharing,brand",
+			"manual,recording,work-list,work-sharing,brand,settings",
 		);
 		expect(
 			declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS,

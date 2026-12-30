@@ -17,7 +17,8 @@ crons = ["0 20 * * *"]
 name = "mvp-video-manual-generator-staging"
 
 [env.staging.vars]
-FEATURE_FLAGS = "manual,recording,work-list,work-sharing,brand"
+# settings is enabled on staging only until the owner approves its screens for production; production FEATURE_FLAGS does not list it.
+FEATURE_FLAGS = "manual,recording,work-list,work-sharing,brand,settings"
 
 [env.staging.triggers]
 crons = ["0 20 * * *"]

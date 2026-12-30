@@ -8,4 +8,12 @@ export interface UserRepository {
 	findUserById(userId: UserId): Promise<User | null>;
 	listUsers(filter: { tenantId: TenantId | null }): Promise<User[]>;
 	saveUser(input: { user: User; passwordHash: string }): Promise<void>;
+	updateDisplayName?(input: {
+		userId: UserId;
+		displayName: string;
+	}): Promise<void>;
+	updatePasswordHash?(input: {
+		userId: UserId;
+		passwordHash: string;
+	}): Promise<void>;
 }
