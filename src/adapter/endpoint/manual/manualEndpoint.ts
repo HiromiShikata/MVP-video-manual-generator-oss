@@ -13,7 +13,6 @@ import type {
 	ManualLookup,
 	ManualRecordingIndex,
 	ManualRepository,
-	ManualSummary,
 	ManualSummaryRepository,
 	ManualVideoReader,
 	ManualVideoStore,
