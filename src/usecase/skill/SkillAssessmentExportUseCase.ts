@@ -1,4 +1,7 @@
-import { canExportProficiency } from "../../domain/permission/skillProficiencyPermission";
+import {
+	canExportProficiency,
+	canViewSkillProficiencyOf,
+} from "../../domain/permission/skillProficiencyPermission";
 import { findLatestConfirmedSkillAssessment } from "../../domain/skill/SkillAssessment";
 import type { User } from "../../domain/user/User";
 import {
@@ -15,7 +18,10 @@ export const createSkillAssessmentExportUseCase =
 	(deps: SkillUseCaseDependencies) =>
 	async (input: { viewer: User; organizationId: string | null }) => {
 		if (!active(input.viewer)) return { status: "forbidden" as const };
-		const { users, roles } = await directoryData(deps, input.viewer.tenantId);
+		const { users, positions, roles } = await directoryData(
+			deps,
+			input.viewer.tenantId,
+		);
 		if (!canExportProficiency({ viewer: input.viewer, roles }))
 			return { status: "forbidden" as const };
 		const organizations =
@@ -28,10 +34,16 @@ export const createSkillAssessmentExportUseCase =
 		const rows: SkillAssessmentCsvRow[] = [];
 		for (const person of users.filter(
 			(user) =>
-				input.organizationId === null ||
-				user.userOrganizationPositions.some(
-					(position) => position.organizationId === input.organizationId,
-				),
+				canViewSkillProficiencyOf({
+					viewer: input.viewer,
+					target: user,
+					positions,
+					roles,
+				}) &&
+				(input.organizationId === null ||
+					user.userOrganizationPositions.some(
+						(position) => position.organizationId === input.organizationId,
+					)),
 		)) {
 			for (const skill of skills) {
 				const assessment = findLatestConfirmedSkillAssessment({

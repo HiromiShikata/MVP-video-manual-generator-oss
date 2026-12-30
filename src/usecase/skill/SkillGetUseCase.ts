@@ -1,6 +1,15 @@
+import type { Manual } from "../../domain/manual/Manual";
 import { canRegisterSkill } from "../../domain/permission/skillProficiencyPermission";
 import { findLatestConfirmedSkillAssessment } from "../../domain/skill/SkillAssessment";
-import { calculateSkillLevelCandidate } from "../../domain/skill/skillLevelRules";
+import {
+	calculateNextSkillRequirement,
+	calculateSkillLevelCandidate,
+} from "../../domain/skill/skillLevelRules";
+import {
+	calculateSkillLevelEvidence,
+	calculateSkillReferenceDurationSeconds,
+	selectCountedSkillWorkOccurrences,
+} from "../../domain/skill/skillOccurrences";
 import type { User } from "../../domain/user/User";
 import {
 	active,
@@ -33,23 +42,81 @@ export const createSkillGetUseCase =
 				tenantId: input.viewer.tenantId,
 				workIds: linkedWorkIds,
 			})) ?? [];
+		const countedOccurrences = selectCountedSkillWorkOccurrences({
+			occurrences,
+			linkedWorkIds,
+		});
 		const assessments =
 			(await deps.skillAssessmentRepository?.listSkillAssessments({
 				tenantId: input.viewer.tenantId,
 				skillId: skill.skillId,
 			})) ?? [];
+		const manualEntries: {
+			manual: Manual;
+			currentVersionNumber: number;
+		}[] = [];
+		for (const workId of linkedWorkIds) {
+			const manual = await deps.manualRepository?.findManualByWorkId({
+				workId,
+			});
+			if (manual === null || manual === undefined) continue;
+			const manualVersions =
+				(await deps.manualRepository?.listManualVersionsByManualId({
+					manualId: manual.manualId as never,
+				})) ?? [];
+			if (manualVersions.length === 0) continue;
+			manualEntries.push({
+				manual,
+				currentVersionNumber: Math.max(
+					...manualVersions.map((version) => version.manualVersionNumber),
+				),
+			});
+		}
+		const manualReadings = new Map<string, Set<string>>();
+		for (const entry of manualEntries) {
+			const readings =
+				(await deps.manualReadingRepository?.listManualReadings({
+					tenantId: input.viewer.tenantId,
+					manualId: entry.manual.manualId as never,
+				})) ?? [];
+			manualReadings.set(
+				entry.manual.manualId,
+				new Set(
+					readings
+						.filter(
+							(reading) =>
+								reading.manualVersionNumber === entry.currentVersionNumber,
+						)
+						.map((reading) => reading.readerUserId),
+				),
+			);
+		}
+		const sharingRequests =
+			(await deps.skillSharingRequestRepository?.listSkillSharingRequests({
+				tenantId: input.viewer.tenantId,
+				filter: { skillId: skill.skillId, requestStatus: "answered" },
+			})) ?? [];
+		const sharerUserIds = sharingRequests.map(
+			(request) => request.recipientUserId,
+		);
+		const referenceDurationSeconds = calculateSkillReferenceDurationSeconds({
+			countedOccurrences,
+			sharerUserIds,
+		});
 		const people = users
 			.filter((user) => user.accountStatus === "active")
 			.map((person) => {
-				const evidence = {
-					occurrenceCount: occurrences.filter(
-						(item) => item.workerUserId === person.userId,
-					).length,
-					personMedianDurationSeconds: null,
-					referenceDurationSeconds: null,
-					hasReadCurrentManual: false,
-					hasSharedManual: false,
-				};
+				const evidence = calculateSkillLevelEvidence({
+					countedOccurrences,
+					userId: person.userId,
+					referenceDurationSeconds,
+					hasReadCurrentManual: manualEntries.some(
+						(entry) =>
+							manualReadings.get(entry.manual.manualId)?.has(person.userId) ??
+							false,
+					),
+					hasSharedManual: sharerUserIds.includes(person.userId),
+				});
 				return {
 					userId: person.userId,
 					userName: person.displayName,
@@ -61,16 +128,28 @@ export const createSkillGetUseCase =
 						})?.skillLevel ?? null,
 					candidateLevel: calculateSkillLevelCandidate(evidence),
 					occurrenceCount: evidence.occurrenceCount,
-					medianDurationSeconds: null,
+					medianDurationSeconds: evidence.personMedianDurationSeconds,
+					nextRequirement: calculateNextSkillRequirement(evidence),
 				};
 			});
 		return {
 			status: "ok" as const,
 			skillId: skill.skillId,
 			skillName: skill.skillName,
-			referenceDurationSeconds: null,
-			durationLimitSeconds: null,
-			manual: null,
+			referenceDurationSeconds,
+			durationLimitSeconds:
+				referenceDurationSeconds === null ? null : referenceDurationSeconds * 2,
+			manual: manualEntries[0]
+				? {
+						manualId: manualEntries[0].manual.manualId,
+						manualVersionNumber: manualEntries[0].currentVersionNumber,
+						readPersonCount: users.filter((person) =>
+							manualReadings
+								.get(manualEntries[0].manual.manualId)
+								?.has(person.userId),
+						).length,
+					}
+				: null,
 			works,
 			people,
 			assessmentHistory: assessments.map((assessment) => ({
