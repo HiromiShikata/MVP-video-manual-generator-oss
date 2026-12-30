@@ -162,12 +162,9 @@ const manualQuestionPayload = async (
 	users: User[],
 	manualName: string,
 ) => {
-	const manual = await deps.manualLookup?.findManualById({
-		manualId: question.manualId,
-	});
 	return {
 		...questionPayload(question, canAnswer),
-		manualName: manualName || manual?.manualId || question.manualId,
+		manualName: manualName || question.manualId,
 		askedByUserName:
 			users.find((user) => user.userId === question.askedByUserId)
 				?.displayName ?? question.askedByUserId,
@@ -190,30 +187,33 @@ const manualSharerUserIds = async (
 	tenantId: User["tenantId"],
 	manualId: ManualQuestion["manualId"],
 ) => {
-	const requests = deps.skillSharingRequestRepository
-		?.listSkillSharingRequestsByTenant
-		? await deps.skillSharingRequestRepository.listSkillSharingRequestsByTenant(
-				{ tenantId },
-			)
-		: [];
-	const manual = await deps.manualLookup?.findManualById({ manualId });
-	if (manual === null || manual === undefined) return [];
-	const sharers: string[] = [];
-	for (const request of requests.filter(
-		(item) => item.requestStatus === "answered",
-	)) {
-		const works = await deps.skillRepository.listSkillWorks({
+	if (
+		!deps.skillSharingRequestRepository?.listSkillSharingRequestsByTenant ||
+		!deps.manualLookup ||
+		!deps.skillRepository.listSkillWorksByTenant
+	)
+		throw new Error("Manual question batch repositories are required");
+	const requests =
+		await deps.skillSharingRequestRepository.listSkillSharingRequestsByTenant({
 			tenantId,
-			skillId: request.skillId,
 		});
-		if (
-			works.some(
-				(work) => work.linkStatus === "linked" && work.workId === manual.workId,
-			)
+	const manual = await deps.manualLookup.findManualById({ manualId });
+	if (manual === null) return [];
+	const allWorks = await deps.skillRepository.listSkillWorksByTenant({
+		tenantId,
+	});
+	return requests
+		.filter(
+			(request) =>
+				request.requestStatus === "answered" &&
+				allWorks.some(
+					(work) =>
+						work.skillId === request.skillId &&
+						work.linkStatus === "linked" &&
+						work.workId === manual.workId,
+				),
 		)
-			sharers.push(request.recipientUserId);
-	}
-	return sharers;
+		.map((request) => request.recipientUserId);
 };
 
 export const createManualQuestionListUseCase =
@@ -355,6 +355,23 @@ export const createManualQuestionUnansweredListUseCase =
 			(await deps.manualQuestionRepository?.listUnansweredManualQuestions({
 				tenantId: input.viewer.tenantId,
 			})) ?? [];
+		if (!deps.manualLookup?.listManualsByTenantId)
+			throw new Error("Manual lookup batch reader is required");
+		const manuals = await deps.manualLookup.listManualsByTenantId({
+			tenantId: input.viewer.tenantId,
+		});
+		const workNames = deps.workLookup
+			? await deps.workLookup.listWorksByTenantId({
+					tenantId: input.viewer.tenantId,
+				})
+			: [];
+		const manualNames = new Map(
+			manuals.map((manual) => [
+				manual.manualId,
+				workNames.find((work) => work.workId === manual.workId)?.workName ??
+					manual.manualId,
+			]),
+		);
 		const answerable = [];
 		for (const question of questions) {
 			const sharerUserIds = await manualSharerUserIds(
@@ -366,16 +383,8 @@ export const createManualQuestionUnansweredListUseCase =
 				!canAnswerManualQuestion({ viewer: input.viewer, roles, sharerUserIds })
 			)
 				continue;
-			const manual = await deps.manualLookup?.findManualById({
-				manualId: question.manualId,
-			});
 			const manualName =
-				(
-					await deps.workLookup?.listWorksByTenantId({
-						tenantId: input.viewer.tenantId,
-					})
-				)?.find((work) => work.workId === manual?.workId)?.workName ??
-				question.manualId;
+				manualNames.get(question.manualId) ?? question.manualId;
 			answerable.push(
 				await manualQuestionPayload(deps, question, true, users, manualName),
 			);

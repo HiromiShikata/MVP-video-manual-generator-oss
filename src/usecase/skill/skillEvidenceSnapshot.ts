@@ -37,102 +37,59 @@ export const loadSkillEvidenceSnapshot = async (
 	users: User[],
 ): Promise<SkillEvidenceSnapshot> => {
 	const tenantId = viewer.tenantId;
-	const allWorks = deps.skillRepository.listSkillWorksByTenant
-		? await deps.skillRepository.listSkillWorksByTenant({ tenantId })
-		: (
-				await Promise.all(
-					skills.map((skill) =>
-						deps.skillRepository.listSkillWorks({
-							tenantId,
-							skillId: skill.skillId,
-						}),
-					),
-				)
-			).flat();
+	if (
+		!deps.skillRepository.listSkillWorksByTenant ||
+		!deps.skillWorkOccurrenceRepository?.listSkillWorkOccurrencesByTenant ||
+		!deps.skillAssessmentRepository?.listSkillAssessmentsByTenant ||
+		!deps.manualReadingRepository?.listManualReadingsByTenant ||
+		!deps.manualQuestionRepository?.listManualQuestionCountsByTenant ||
+		!deps.skillSharingRequestRepository?.listSkillSharingRequestsByTenant ||
+		!deps.manualLookup?.listManualsByTenantId ||
+		!deps.manualRepository?.listManualVersionsByTenantId
+	)
+		throw new Error("Skill evidence batch repositories are required");
+	const allWorks = await deps.skillRepository.listSkillWorksByTenant({
+		tenantId,
+	});
 	const worksBySkillId = new Map<string, SkillWork[]>();
 	for (const work of allWorks) {
 		const works = worksBySkillId.get(work.skillId) ?? [];
 		works.push(work);
 		worksBySkillId.set(work.skillId, works);
 	}
-	const allOccurrences = deps.skillWorkOccurrenceRepository
-		?.listSkillWorkOccurrencesByTenant
-		? await deps.skillWorkOccurrenceRepository.listSkillWorkOccurrencesByTenant(
-				{ tenantId },
-			)
-		: (
-				await Promise.all(
-					[...worksBySkillId.values()].map((works) =>
-						deps.skillWorkOccurrenceRepository?.listSkillWorkOccurrences({
-							tenantId,
-							workIds: works.map((work) => work.workId),
-						}),
-					),
-				)
-			).flatMap((occurrences) => occurrences ?? []);
-	const allAssessments = deps.skillAssessmentRepository
-		?.listSkillAssessmentsByTenant
-		? await deps.skillAssessmentRepository.listSkillAssessmentsByTenant({
-				tenantId,
-			})
-		: (
-				await Promise.all(
-					skills.map((skill) =>
-						deps.skillAssessmentRepository?.listSkillAssessments({
-							tenantId,
-							skillId: skill.skillId,
-						}),
-					),
-				)
-			).flatMap((assessments) => assessments ?? []);
-	const allReadings = deps.manualReadingRepository?.listManualReadingsByTenant
-		? await deps.manualReadingRepository.listManualReadingsByTenant({
-				tenantId,
-			})
-		: [];
-	const allQuestionCounts = deps.manualQuestionRepository
-		?.listManualQuestionCountsByTenant
-		? await deps.manualQuestionRepository.listManualQuestionCountsByTenant({
-				tenantId,
-			})
-		: [];
-	const allSharingRequests = deps.skillSharingRequestRepository
-		?.listSkillSharingRequestsByTenant
-		? await deps.skillSharingRequestRepository.listSkillSharingRequestsByTenant(
-				{ tenantId },
-			)
-		: (
-				await Promise.all(
-					skills.map((skill) =>
-						deps.skillSharingRequestRepository?.listSkillSharingRequests({
-							tenantId,
-							filter: { skillId: skill.skillId, requestStatus: "answered" },
-						}),
-					),
-				)
-			).flatMap((requests) => requests ?? []);
-	const manualLister = deps.manualLookup as
-		| (typeof deps.manualLookup & {
-				listManualsByTenantId?: (input: {
-					tenantId: typeof tenantId;
-				}) => Promise<Array<{ manualId: string; workId: string }>>;
-		  })
-		| undefined;
-	const manuals = manualLister?.listManualsByTenantId
-		? await manualLister.listManualsByTenantId({ tenantId })
-		: [];
+	const allOccurrences =
+		await deps.skillWorkOccurrenceRepository.listSkillWorkOccurrencesByTenant({
+			tenantId,
+		});
+	const allAssessments =
+		await deps.skillAssessmentRepository.listSkillAssessmentsByTenant({
+			tenantId,
+		});
+	const allReadings =
+		await deps.manualReadingRepository.listManualReadingsByTenant({ tenantId });
+	const allQuestionCounts =
+		await deps.manualQuestionRepository.listManualQuestionCountsByTenant({
+			tenantId,
+		});
+	const allSharingRequests =
+		await deps.skillSharingRequestRepository.listSkillSharingRequestsByTenant({
+			tenantId,
+		});
+	const manuals = await deps.manualLookup.listManualsByTenantId({ tenantId });
 	const manualVersionsById = new Map<string, number>();
-	if (deps.manualRepository)
-		for (const manual of manuals) {
-			const versions = await deps.manualRepository.listManualVersionsByManualId(
-				{ manualId: manual.manualId as never },
+	const allVersions = await deps.manualRepository.listManualVersionsByTenantId({
+		tenantId,
+	});
+	for (const manual of manuals) {
+		const versions = allVersions.filter(
+			(version) => version.manualId === manual.manualId,
+		);
+		if (versions.length > 0)
+			manualVersionsById.set(
+				manual.manualId,
+				Math.max(...versions.map((version) => version.manualVersionNumber)),
 			);
-			if (versions.length > 0)
-				manualVersionsById.set(
-					manual.manualId,
-					Math.max(...versions.map((version) => version.manualVersionNumber)),
-				);
-		}
+	}
 	const evidenceBySkillAndUser = new Map<
 		string,
 		ReturnType<typeof calculateSkillLevelEvidence>

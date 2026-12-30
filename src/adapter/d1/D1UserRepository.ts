@@ -83,20 +83,21 @@ export class D1UserRepository implements UserRepository {
 		const result = await statement.all<Record<string, unknown>>();
 		const users = result.results.map(map);
 		if (users.length === 0) return users;
-		const userIds = users.map((user) => user.userId);
-		const placeholders = userIds.map(() => "?").join(", ");
+		const tenantCondition =
+			input.tenantId === null ? "" : " WHERE u.tenant_id = ?";
+		const tenantValues = input.tenantId === null ? [] : [input.tenantId];
 		const [roles, positions, organizations] = await Promise.all([
 			this.database
 				.prepare(
-					`SELECT user_id, role_id FROM user_roles WHERE user_id IN (${placeholders})`,
+					`SELECT ur.user_id, ur.role_id FROM user_roles ur INNER JOIN users u ON u.user_id = ur.user_id${tenantCondition}`,
 				)
-				.bind(...userIds)
+				.bind(...tenantValues)
 				.all<{ user_id: string; role_id: string }>(),
 			this.database
 				.prepare(
-					`SELECT user_id, organization_id, position_id FROM user_organization_positions WHERE user_id IN (${placeholders})`,
+					`SELECT uop.user_id, uop.organization_id, uop.position_id FROM user_organization_positions uop INNER JOIN users u ON u.user_id = uop.user_id${tenantCondition}`,
 				)
-				.bind(...userIds)
+				.bind(...tenantValues)
 				.all<{
 					user_id: string;
 					organization_id: string;
@@ -104,17 +105,11 @@ export class D1UserRepository implements UserRepository {
 				}>(),
 			this.database
 				.prepare(
-					`SELECT user_id, organization_id FROM user_organizations WHERE user_id IN (${placeholders})`,
+					`SELECT uo.user_id, uo.organization_id FROM user_organizations uo INNER JOIN users u ON u.user_id = uo.user_id${tenantCondition}`,
 				)
-				.bind(...userIds)
+				.bind(...tenantValues)
 				.all<{ user_id: string; organization_id: string }>(),
 		]);
-		if (
-			roles.results.length === 0 &&
-			positions.results.length === 0 &&
-			organizations.results.length === 0
-		)
-			return Promise.all(users.map((user) => this.withRelatedRows(user)));
 		return users.map((user) => ({
 			...user,
 			roleIds: roles.results

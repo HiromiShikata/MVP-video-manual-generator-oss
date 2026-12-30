@@ -88,6 +88,15 @@ export class InMemorySkillRepository implements SkillRepository {
 					(skillWork) => skillWork.skillId === skill.skillId,
 				);
 	}
+	async listSkillWorksByTenant(input: { tenantId: TenantId }) {
+		return this.skillWorks.filter((skillWork) =>
+			this.skills.some(
+				(skill) =>
+					skill.skillId === skillWork.skillId &&
+					skill.tenantId === input.tenantId,
+			),
+		);
+	}
 }
 
 export class InMemorySkillAssessmentRepository
@@ -115,6 +124,10 @@ export class InMemorySkillAssessmentRepository
 		return this.assessments.filter((assessment) => {
 			return assessment.skillId === input.skillId;
 		});
+	}
+	async listSkillAssessmentsByTenant(input: { tenantId: TenantId }) {
+		void input;
+		return [...this.assessments];
 	}
 }
 
@@ -171,6 +184,10 @@ export class InMemorySkillSharingRequestRepository
 					request.requestStatus === input.filter.requestStatus),
 		);
 	}
+	async listSkillSharingRequestsByTenant(input: { tenantId: TenantId }) {
+		void input;
+		return [...this.requests];
+	}
 }
 
 export class InMemorySkillWorkOccurrenceRepository
@@ -187,6 +204,10 @@ export class InMemorySkillWorkOccurrenceRepository
 			workIdSet.has(occurrence.workId),
 		);
 	}
+	async listSkillWorkOccurrencesByTenant(input: { tenantId: TenantId }) {
+		void input;
+		return [...this.occurrences];
+	}
 }
 
 export class InMemoryManualQuestionRepository
@@ -197,6 +218,10 @@ export class InMemoryManualQuestionRepository
 		tenantId: TenantId;
 		skillId: Skill["skillId"];
 	}) {
+		void input;
+		return [];
+	}
+	async listManualQuestionCountsByTenant(input: { tenantId: TenantId }) {
 		void input;
 		return [];
 	}
@@ -260,6 +285,10 @@ export class InMemoryManualReadingRepository
 			(reading) => reading.manualId === input.manualId,
 		);
 	}
+	async listManualReadingsByTenant(input: { tenantId: TenantId }) {
+		void input;
+		return [...this.readings];
+	}
 }
 
 export class InMemoryManualRepository implements ManualRepository {
@@ -288,6 +317,9 @@ export class InMemoryManualRepository implements ManualRepository {
 		return this.versions.filter(
 			(version) => version.manualId === input.manualId,
 		);
+	}
+	async listManualVersionsByTenantId(_input: { tenantId: TenantId }) {
+		return [...this.versions];
 	}
 	async saveManualVersion(version: ManualVersion) {
 		this.versions.push(version);
