@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+	BRAND_FEATURE_FLAG,
 	MANUAL_FEATURE_FLAG,
 	RECORDING_FEATURE_FLAG,
 	WORK_LIST_FEATURE_FLAG,
@@ -9,6 +10,8 @@ import { useAppRoute } from "./app/useAppRoute";
 import { useCurrentUser } from "./app/useCurrentUser";
 import { AppShell } from "./app-shell/AppShell";
 import { adminRouteCodes, routeLabels } from "./app-shell/routes";
+import { productNameFor } from "./brand/brand";
+import { useBrandTheme } from "./brand/useBrandTheme";
 import type { CurrentUser } from "./currentUser";
 import { LoginPage } from "./login/LoginPage";
 import { ManualPage } from "./manual";
@@ -40,7 +43,6 @@ export function App({
 	>(null);
 	useEffect(() => {
 		if (
-			user === null ||
 			workSharingEnabled !== undefined ||
 			manualEnabled !== undefined ||
 			recordingEnabled !== undefined
@@ -65,10 +67,18 @@ export function App({
 		return () => {
 			active = false;
 		};
-	}, [manualEnabled, recordingEnabled, user, workSharingEnabled]);
-	if (!loaded) return null;
-	if (user === null) return <LoginPage onLoggedIn={setUser} />;
+	}, [manualEnabled, recordingEnabled, workSharingEnabled]);
 	const enabledFeatureFlags = loadedFeatureFlags ?? [];
+	const brandEnabled = enabledFeatureFlags.includes(BRAND_FEATURE_FLAG);
+	useBrandTheme(brandEnabled);
+	if (!loaded) return null;
+	if (user === null)
+		return (
+			<LoginPage
+				onLoggedIn={setUser}
+				productName={productNameFor(brandEnabled)}
+			/>
+		);
 	const showsWorkSharingInbox =
 		(workSharingEnabled ??
 			enabledFeatureFlags.includes(WORK_SHARING_FEATURE_FLAG)) &&
@@ -93,6 +103,7 @@ export function App({
 		<AppShell
 			currentUser={user}
 			activeRoute={activeRoute}
+			productName={productNameFor(brandEnabled)}
 			onNavigate={(code) => {
 				navigateTo(code);
 			}}

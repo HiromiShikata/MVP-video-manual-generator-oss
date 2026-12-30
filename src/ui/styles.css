@@ -5,6 +5,34 @@
 	--color-foreground: #171717;
 	--color-muted: #737373;
 	--color-surface: #ffffff;
+	--color-neutral-50: var(--palette-neutral-50);
+	--color-neutral-100: var(--palette-neutral-100);
+	--color-neutral-200: var(--palette-neutral-200);
+	--color-neutral-300: var(--palette-neutral-300);
+	--color-neutral-400: var(--palette-neutral-400);
+	--color-neutral-500: var(--palette-neutral-500);
+	--color-neutral-600: var(--palette-neutral-600);
+	--color-neutral-700: var(--palette-neutral-700);
+	--color-neutral-800: var(--palette-neutral-800);
+	--color-neutral-900: var(--palette-neutral-900);
+	--color-neutral-950: var(--palette-neutral-950);
+	--color-action: var(--palette-action);
+	--color-action-hover: var(--palette-action-hover);
+	--color-login-action: var(--palette-login-action);
+	--color-sidebar: var(--palette-sidebar);
+	--color-sidebar-ink: var(--palette-sidebar-ink);
+	--color-sidebar-muted: var(--palette-sidebar-muted);
+	--color-sidebar-line: var(--palette-sidebar-line);
+	--color-sidebar-hover: var(--palette-sidebar-hover);
+	--color-sidebar-active: var(--palette-sidebar-active);
+	--color-page: var(--palette-page);
+	--color-error: var(--palette-error);
+	--color-recording: var(--palette-recording);
+	--color-success: var(--palette-success);
+	--color-progress: var(--palette-progress);
+	--color-red-600: var(--palette-recording);
+	--color-red-700: var(--palette-error);
+	--color-slate-500: var(--palette-progress);
 }
 
 @layer base {
@@ -18,9 +46,64 @@
 }
 
 :root {
+	--palette-neutral-50: oklch(98.5% 0 none);
+	--palette-neutral-100: oklch(97% 0 none);
+	--palette-neutral-200: oklch(92.2% 0 none);
+	--palette-neutral-300: oklch(87% 0 none);
+	--palette-neutral-400: oklch(70.8% 0 none);
+	--palette-neutral-500: oklch(55.6% 0 none);
+	--palette-neutral-600: oklch(43.9% 0 none);
+	--palette-neutral-700: oklch(37.1% 0 none);
+	--palette-neutral-800: oklch(26.9% 0 none);
+	--palette-neutral-900: oklch(20.5% 0 none);
+	--palette-neutral-950: oklch(14.5% 0 none);
+	--palette-action: oklch(14.5% 0 none);
+	--palette-action-hover: oklch(26.9% 0 none);
+	--palette-login-action: oklch(37.1% 0 none);
+	--palette-sidebar: #ffffff;
+	--palette-sidebar-ink: oklch(14.5% 0 none);
+	--palette-sidebar-muted: oklch(55.6% 0 none);
+	--palette-sidebar-line: oklch(92.2% 0 none);
+	--palette-sidebar-hover: oklch(97% 0 none);
+	--palette-sidebar-active: transparent;
+	--palette-page: #ffffff;
+	--palette-error: oklch(50.5% 0.213 27.518);
+	--palette-recording: oklch(57.7% 0.245 27.325);
+	--palette-success: oklch(44.8% 0.119 151.328);
+	--palette-progress: oklch(55.4% 0.046 257.417);
+
 	color: #171717;
-	background: #ffffff;
+	background: var(--palette-page);
 	font-family: ui-sans-serif, system-ui, sans-serif;
+}
+
+:root[data-brand="on"] {
+	--palette-neutral-50: #fbfaf7;
+	--palette-neutral-100: #e9eff6;
+	--palette-neutral-200: #d9d7d1;
+	--palette-neutral-300: #bdbab2;
+	--palette-neutral-400: #657183;
+	--palette-neutral-500: #596579;
+	--palette-neutral-600: #4b5565;
+	--palette-neutral-700: #374151;
+	--palette-neutral-800: #1d4e89;
+	--palette-neutral-900: #163b65;
+	--palette-neutral-950: #1f2937;
+	--palette-action: #1d4e89;
+	--palette-action-hover: #163b65;
+	--palette-login-action: #1d4e89;
+	--palette-sidebar: #163b65;
+	--palette-sidebar-ink: #f8fafc;
+	--palette-sidebar-muted: #a9b8cc;
+	--palette-sidebar-line: #2c4a70;
+	--palette-sidebar-hover: #1f4a7d;
+	--palette-sidebar-active: #1d4e89;
+	--palette-page: #fbfaf7;
+	--palette-error: #b91c1c;
+	--palette-recording: #dc2626;
+	--palette-success: #166534;
+	--palette-progress: #596579;
+	color: #1f2937;
 }
 
 body {

@@ -1,13 +1,16 @@
 import { type FormEvent, useState } from "react";
+import { CURRENT_PRODUCT_NAME } from "../brand/brand";
 
 type LoginFormInput = { loginEmail: string; password: string };
 
 export function LoginForm({
 	invalid,
 	onSubmit,
+	productName = CURRENT_PRODUCT_NAME,
 }: {
 	invalid: boolean;
 	onSubmit: (input: LoginFormInput) => void;
+	productName?: string;
 }) {
 	const [loginEmail, setLoginEmail] = useState("");
 	const [password, setPassword] = useState("");
@@ -22,7 +25,8 @@ export function LoginForm({
 				className="w-full max-w-sm rounded-xl border border-neutral-200 bg-white p-8 shadow-sm"
 			>
 				<h1 className="mb-8 flex items-center gap-3 text-xl font-bold">
-					<span aria-hidden="true">▣</span>AIマニュアル自動作成
+					<span aria-hidden="true">▣</span>
+					{productName}
 				</h1>
 				<label className="mb-2 block text-sm" htmlFor="login-email">
 					メールアドレス
@@ -53,7 +57,7 @@ export function LoginForm({
 				) : null}
 				<button
 					type="submit"
-					className="h-10 w-full rounded-md bg-neutral-700 text-sm font-medium text-white"
+					className="h-10 w-full rounded-md bg-login-action text-sm font-medium text-white"
 				>
 					ログイン
 				</button>
