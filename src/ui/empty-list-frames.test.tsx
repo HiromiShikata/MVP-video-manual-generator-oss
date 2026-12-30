@@ -1,0 +1,95 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { WorkListGetResult } from "../usecase/workList/WorkListGetUseCase";
+import { EmptyStateFlagProvider } from "./EmptyListLine";
+import { WorkListPage } from "./work-list/WorkListPage";
+import { WorkSharingRequestInboxScreen } from "./work-sharing-inbox/adapter/presentation/WorkSharingRequestInboxScreen";
+
+const emptyAnalyzedWorkList: Extract<
+	WorkListGetResult,
+	{ status: "analyzed" }
+> = {
+	status: "analyzed",
+	analyzedAt: "2026-01-15T00:30:00.000Z",
+	analyzedRecordingDayCount: 0,
+	recorderCount: 0,
+	rows: [],
+};
+
+const workTableHeader = "作業時間に占める割合";
+const inboxEmptyLine = "依頼はまだありません";
+
+const renderWorkList = (enabled: boolean) =>
+	render(
+		<EmptyStateFlagProvider enabled={enabled}>
+			<WorkListPage loading={false} error={null} data={emptyAnalyzedWorkList} />
+		</EmptyStateFlagProvider>,
+	);
+
+const renderInbox = (enabled: boolean, loaded: boolean) =>
+	render(
+		<EmptyStateFlagProvider enabled={enabled}>
+			<WorkSharingRequestInboxScreen
+				items={[]}
+				loaded={loaded}
+				selectedDetail={null}
+				unreadWorkSharingRequestIds={[]}
+				replyText=""
+				onSelectWorkSharingRequest={vi.fn()}
+				onReplyTextChange={vi.fn()}
+				onStartVoiceSharing={vi.fn()}
+				onStartChatSharing={vi.fn()}
+				onSendReply={vi.fn()}
+			/>
+		</EmptyStateFlagProvider>,
+	);
+
+describe("empty work list frame", () => {
+	afterEach(() => {
+		cleanup();
+	});
+
+	it("with the flag on, shows only the heading and the empty line", () => {
+		renderWorkList(true);
+
+		expect(screen.getByRole("heading", { name: "業務" })).toBeInTheDocument();
+		expect(screen.getByText("業務はまだありません")).toBeInTheDocument();
+		expect(screen.queryByText(workTableHeader)).not.toBeInTheDocument();
+		expect(screen.queryByText("最終分析")).not.toBeInTheDocument();
+	});
+
+	it("with the flag off, keeps the summary and the table header", () => {
+		renderWorkList(false);
+
+		expect(screen.getByText(workTableHeader)).toBeInTheDocument();
+		expect(screen.getByText("最終分析")).toBeInTheDocument();
+		expect(screen.queryByText("業務はまだありません")).not.toBeInTheDocument();
+	});
+});
+
+describe("empty requests inbox frame", () => {
+	afterEach(() => {
+		cleanup();
+	});
+
+	it("with the flag on and the list loaded, drops the empty two-pane frame", () => {
+		const { container } = renderInbox(true, true);
+
+		expect(screen.getByText(inboxEmptyLine)).toBeInTheDocument();
+		expect(container.querySelector("ul")).toBeNull();
+	});
+
+	it("with the flag on and the list still loading, keeps the frame", () => {
+		const { container } = renderInbox(true, false);
+
+		expect(screen.queryByText(inboxEmptyLine)).not.toBeInTheDocument();
+		expect(container.querySelector("ul")).not.toBeNull();
+	});
+
+	it("with the flag off, keeps the frame and shows no line", () => {
+		const { container } = renderInbox(false, true);
+
+		expect(screen.queryByText(inboxEmptyLine)).not.toBeInTheDocument();
+		expect(container.querySelector("ul")).not.toBeNull();
+	});
+});
