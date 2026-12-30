@@ -1,4 +1,11 @@
 import { type ReactNode, useState } from "react";
+import {
+	framedTableBodyCellClassName,
+	framedTableBodyRowClassName,
+	framedTableHeaderCellClassName,
+	framedTableHeaderRowClassName,
+	framedTableWrapperClassName,
+} from "../object-table/framedTableClasses";
 import type { TenantOption } from "../users/UsersPage";
 export type OrganizationRow = {
 	organizationId: string;
@@ -10,11 +17,13 @@ export function OrganizationsPage({
 	errorMessage,
 	headerActions,
 	onCreateOrganization,
+	bulkUploadEnabled = false,
 }: {
 	organizations: OrganizationRow[];
 	tenants?: TenantOption[];
 	errorMessage?: string;
 	headerActions?: ReactNode;
+	bulkUploadEnabled?: boolean;
 	onCreateOrganization?: (input: {
 		organizationName: string;
 		tenantId?: string;
@@ -79,20 +88,46 @@ export function OrganizationsPage({
 					<button type="submit">保存</button>
 				</form>
 			) : null}
-			<table className="w-full text-left text-sm">
-				<thead>
-					<tr>
-						<th scope="col">組織名</th>
-					</tr>
-				</thead>
-				<tbody>
-					{organizations.map((organization) => (
-						<tr key={organization.organizationId}>
-							<td>{organization.organizationName}</td>
+			{bulkUploadEnabled ? (
+				<div className={framedTableWrapperClassName}>
+					<table className="w-full text-left text-sm">
+						<thead className={framedTableHeaderRowClassName}>
+							<tr>
+								<th scope="col" className={framedTableHeaderCellClassName}>
+									組織名
+								</th>
+							</tr>
+						</thead>
+						<tbody>
+							{organizations.map((organization) => (
+								<tr
+									key={organization.organizationId}
+									className={framedTableBodyRowClassName}
+								>
+									<td className={framedTableBodyCellClassName}>
+										{organization.organizationName}
+									</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+			) : (
+				<table className="w-full text-left text-sm">
+					<thead>
+						<tr>
+							<th scope="col">組織名</th>
 						</tr>
-					))}
-				</tbody>
-			</table>
+					</thead>
+					<tbody>
+						{organizations.map((organization) => (
+							<tr key={organization.organizationId}>
+								<td>{organization.organizationName}</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			)}
 		</section>
 	);
 }

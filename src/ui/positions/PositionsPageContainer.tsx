@@ -84,6 +84,7 @@ export function PositionsPageContainer({
 				) : undefined
 			}
 			positions={positions}
+			bulkUploadEnabled={bulkUploadEnabled}
 			onCreatePosition={async (input) => {
 				const response = await fetch("/api/positions", {
 					method: "POST",

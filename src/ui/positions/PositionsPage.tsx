@@ -1,4 +1,11 @@
 import { type ReactNode, useState } from "react";
+import {
+	framedTableBodyCellClassName,
+	framedTableBodyRowClassName,
+	framedTableHeaderCellClassName,
+	framedTableHeaderRowClassName,
+	framedTableWrapperClassName,
+} from "../object-table/framedTableClasses";
 import type { TenantOption } from "../users/UsersPage";
 export type PositionRow = {
 	positionId: string;
@@ -11,11 +18,13 @@ export function PositionsPage({
 	errorMessage,
 	headerActions,
 	onCreatePosition,
+	bulkUploadEnabled = false,
 }: {
 	positions: PositionRow[];
 	tenants?: TenantOption[];
 	errorMessage?: string;
 	headerActions?: ReactNode;
+	bulkUploadEnabled?: boolean;
 	onCreatePosition?: (input: {
 		positionName: string;
 		positionRank: number;
@@ -93,22 +102,54 @@ export function PositionsPage({
 					<button type="submit">保存</button>
 				</form>
 			) : null}
-			<table className="w-full text-left text-sm">
-				<thead>
-					<tr>
-						<th scope="col">役職名</th>
-						<th scope="col">順位</th>
-					</tr>
-				</thead>
-				<tbody>
-					{positions.map((position) => (
-						<tr key={position.positionId}>
-							<td>{position.positionName}</td>
-							<td>{position.positionRank}</td>
+			{bulkUploadEnabled ? (
+				<div className={framedTableWrapperClassName}>
+					<table className="w-full text-left text-sm">
+						<thead className={framedTableHeaderRowClassName}>
+							<tr>
+								<th scope="col" className={framedTableHeaderCellClassName}>
+									役職名
+								</th>
+								<th scope="col" className={framedTableHeaderCellClassName}>
+									順位
+								</th>
+							</tr>
+						</thead>
+						<tbody>
+							{positions.map((position) => (
+								<tr
+									key={position.positionId}
+									className={framedTableBodyRowClassName}
+								>
+									<td className={framedTableBodyCellClassName}>
+										{position.positionName}
+									</td>
+									<td className={framedTableBodyCellClassName}>
+										{position.positionRank}
+									</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+			) : (
+				<table className="w-full text-left text-sm">
+					<thead>
+						<tr>
+							<th scope="col">役職名</th>
+							<th scope="col">順位</th>
 						</tr>
-					))}
-				</tbody>
-			</table>
+					</thead>
+					<tbody>
+						{positions.map((position) => (
+							<tr key={position.positionId}>
+								<td>{position.positionName}</td>
+								<td>{position.positionRank}</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			)}
 		</section>
 	);
 }

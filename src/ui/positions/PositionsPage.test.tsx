@@ -37,7 +37,14 @@ describe("positions page", () => {
 	});
 
 	it("frames the table with a shaded header row when bulk upload is enabled", () => {
-		render(<PositionsPage positions={[{ positionId: "position-1", positionName: "部長", positionRank: 3 }]} bulkUploadEnabled />);
+		render(
+			<PositionsPage
+				positions={[
+					{ positionId: "position-1", positionName: "部長", positionRank: 3 },
+				]}
+				bulkUploadEnabled
+			/>,
+		);
 
 		const table = screen.getByRole("table");
 		expect(table.parentElement).toHaveClass(
@@ -50,7 +57,13 @@ describe("positions page", () => {
 	});
 
 	it("keeps the unframed table when bulk upload is disabled", () => {
-		render(<PositionsPage positions={[{ positionId: "position-1", positionName: "部長", positionRank: 3 }]} />);
+		render(
+			<PositionsPage
+				positions={[
+					{ positionId: "position-1", positionName: "部長", positionRank: 3 },
+				]}
+			/>,
+		);
 
 		const table = screen.getByRole("table");
 		expect(table.parentElement).not.toHaveClass("rounded-lg");

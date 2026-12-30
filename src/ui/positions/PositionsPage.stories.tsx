@@ -17,6 +17,7 @@ const unusedBulkReply = async () => ({ status: 200, body: {} });
 export const WithCsvButton = {
 	args: {
 		...Default.args,
+		bulkUploadEnabled: true,
 		headerActions: (
 			<BulkUploadPanel
 				resource="positions"

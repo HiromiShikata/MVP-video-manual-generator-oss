@@ -64,6 +64,7 @@ export function OrganizationsPageContainer({
 				) : undefined
 			}
 			organizations={organizations}
+			bulkUploadEnabled={bulkUploadEnabled}
 			onCreateOrganization={async (input) => {
 				const response = await fetch("/api/organizations", {
 					method: "POST",

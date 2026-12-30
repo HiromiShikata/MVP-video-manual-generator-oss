@@ -45,7 +45,14 @@ describe("organizations page", () => {
 	});
 
 	it("frames the table with a shaded header row when bulk upload is enabled", () => {
-		render(<OrganizationsPage organizations={[{ organizationId: "organization-1", organizationName: "営業部" }]} bulkUploadEnabled />);
+		render(
+			<OrganizationsPage
+				organizations={[
+					{ organizationId: "organization-1", organizationName: "営業部" },
+				]}
+				bulkUploadEnabled
+			/>,
+		);
 
 		const table = screen.getByRole("table");
 		expect(table.parentElement).toHaveClass(
@@ -58,7 +65,13 @@ describe("organizations page", () => {
 	});
 
 	it("keeps the unframed table when bulk upload is disabled", () => {
-		render(<OrganizationsPage organizations={[{ organizationId: "organization-1", organizationName: "営業部" }]} />);
+		render(
+			<OrganizationsPage
+				organizations={[
+					{ organizationId: "organization-1", organizationName: "営業部" },
+				]}
+			/>,
+		);
 
 		const table = screen.getByRole("table");
 		expect(table.parentElement).not.toHaveClass("rounded-lg");
