@@ -1,0 +1,76 @@
+import { canConfirmSkillAssessment } from "../../domain/permission/skillProficiencyPermission";
+import { createSkillAssessment } from "../../domain/skill/SkillAssessment";
+import type { User } from "../../domain/user/User";
+import {
+	active,
+	directoryData,
+	type SkillUseCaseDependencies,
+	targetUser,
+} from "./skillSupport";
+
+export const createSkillAssessmentCreateUseCase =
+	(deps: SkillUseCaseDependencies) =>
+	async (input: {
+		viewer: User;
+		skillId: string;
+		assessedUserId: string;
+		assessmentKind: "selfReport" | "supervisorConfirmation";
+		skillLevel: number;
+		commentText: string | null;
+	}) => {
+		if (!active(input.viewer)) return { status: "forbidden" as const };
+		const skill = await deps.skillRepository.findSkillById({
+			tenantId: input.viewer.tenantId,
+			skillId: input.skillId as never,
+		});
+		if (skill === null) return { status: "notFound" as const };
+		const assessedUser = await targetUser(
+			deps,
+			input.viewer,
+			input.assessedUserId as never,
+		);
+		if (
+			assessedUser === null ||
+			assessedUser.tenantId !== input.viewer.tenantId
+		)
+			return { status: "forbidden" as const };
+		const { positions, roles } = await directoryData(
+			deps,
+			input.viewer.tenantId,
+		);
+		if (
+			input.assessmentKind === "supervisorConfirmation" &&
+			!canConfirmSkillAssessment({
+				viewer: input.viewer,
+				assessedUser,
+				positions,
+				roles,
+			})
+		)
+			return { status: "forbidden" as const };
+		if (
+			input.assessmentKind === "selfReport" &&
+			input.viewer.userId !== assessedUser.userId
+		)
+			return { status: "forbidden" as const };
+		const created = createSkillAssessment({
+			skillAssessmentId: deps.newId() as never,
+			skillId: skill.skillId,
+			assessedUserId: assessedUser.userId,
+			assessorUserId: input.viewer.userId,
+			assessmentKind: input.assessmentKind,
+			skillLevel: input.skillLevel,
+			commentText: input.commentText ?? "",
+			assessedAt: deps.now(),
+		});
+		if (created.status === "error")
+			return { status: "badRequest" as const, reason: created.reason };
+		await deps.skillAssessmentRepository?.appendSkillAssessment({
+			tenantId: input.viewer.tenantId,
+			assessment: created.assessment,
+		});
+		return {
+			status: "ok" as const,
+			skillAssessmentId: created.assessment.skillAssessmentId,
+		};
+	};

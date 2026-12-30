@@ -1,4 +1,5 @@
 import { D1RecordingAnalysisFailureRepository } from "../adapter/d1/D1RecordingAnalysisFailureRepository";
+import { D1SkillRepository } from "../adapter/d1/D1SkillRepository";
 import { D1TenantRepository } from "../adapter/d1/D1TenantRepository";
 import { D1UserDirectory } from "../adapter/d1/D1UserDirectory";
 import { D1WorkAnalysisRepository } from "../adapter/d1/D1WorkAnalysisRepository";
@@ -9,9 +10,12 @@ import { createD1RecordingRepository } from "../adapter/repository/D1RecordingRe
 import { createR2RecordingAudioSource } from "../adapter/storage/R2RecordingAudioSource";
 import { createR2RecordingFrameSource } from "../adapter/storage/R2RecordingFrameSource";
 import type { TenantId } from "../domain/shared/ids";
+import { SKILL_MAP_FEATURE_FLAG } from "../featureFlags";
+import { createSkillWorkAutoLinkUseCase } from "../usecase/skill/SkillWorkAutoLinkUseCase";
 import { WorkAnalysisCreateForTenantsUseCase } from "../usecase/workAnalysis/WorkAnalysisCreateForTenantsUseCase";
 import { WorkAnalysisCreateUseCase } from "../usecase/workAnalysis/WorkAnalysisCreateUseCase";
 import type { WorkerEnvironment } from "./environment";
+import { isFeatureFlagEnabled, parseFeatureFlags } from "./featureFlags";
 
 export const runDailyWorkAnalysis = async (
 	environment: WorkerEnvironment,
@@ -69,13 +73,45 @@ export const runDailyWorkAnalysis = async (
 					users.map((user) => user.userId),
 					{ includeMetadata: false },
 				);
-			return createWorkAnalysisForTenant({
+			const result = await createWorkAnalysisForTenant({
 				tenantId,
 				workAnalysisId,
 				analyzedAt,
 				previousDayJstCalendarDate,
 				recordings,
 			});
+			if (
+				isFeatureFlagEnabled(
+					parseFeatureFlags(environment.FEATURE_FLAGS),
+					SKILL_MAP_FEATURE_FLAG,
+				) &&
+				result.status === "created"
+			) {
+				try {
+					await createSkillWorkAutoLinkUseCase({
+						skillRepository: new D1SkillRepository(database),
+						now: () => new Date().toISOString() as never,
+						newId: () => crypto.randomUUID(),
+					})({
+						tenantId: tenantId as TenantId,
+						newWorks: (
+							await database
+								.prepare(
+									"SELECT work_id, work_name FROM works WHERE work_analysis_id = ?",
+								)
+								.bind(result.workAnalysis.workAnalysisId)
+								.all<{ work_id: string; work_name: string }>()
+						).results.map((work) => ({
+							workId: work.work_id,
+							workName: work.work_name,
+						})),
+					});
+				} catch (error) {
+					console.error(error);
+					throw error;
+				}
+			}
+			return result;
 		},
 	});
 	await runForTenants({

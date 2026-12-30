@@ -1,0 +1,17 @@
+import type { TenantId, UserId } from "../../domain/shared/ids";
+
+export interface WorkSharingRequestDeliverer {
+	deliver(input: {
+		tenantId: TenantId;
+		requesterUserId: UserId;
+		recipientUserId: UserId;
+		workId: string;
+	}): Promise<{ workSharingRequestId: string }>;
+}
+
+export interface SkillWorkLookup {
+	findWorkTenantId(input: { workId: string }): Promise<TenantId | null>;
+	listWorksByTenantId(input: {
+		tenantId: TenantId;
+	}): Promise<Array<{ workId: string; workName: string; analyzedAt: string }>>;
+}
