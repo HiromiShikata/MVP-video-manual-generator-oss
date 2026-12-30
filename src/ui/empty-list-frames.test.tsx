@@ -2,6 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WorkListGetResult } from "../usecase/workList/WorkListGetUseCase";
 import { EmptyStateFlagProvider } from "./EmptyListLine";
+import { RecordingListPage } from "./recording/RecordingListPage";
 import { WorkListPage } from "./work-list/WorkListPage";
 import { WorkSharingRequestInboxScreen } from "./work-sharing-inbox/adapter/presentation/WorkSharingRequestInboxScreen";
 
@@ -18,6 +19,23 @@ const emptyAnalyzedWorkList: Extract<
 
 const workTableHeader = "作業時間に占める割合";
 const inboxEmptyLine = "依頼はまだありません";
+const recordingTableHeaders = [
+	"日付",
+	"録画した人",
+	"開始",
+	"終了",
+	"長さ",
+	"状態",
+	"業務",
+];
+
+const recording = {
+	recordingId: "recording-1",
+	recorderUserId: "user-1",
+	startedAt: "2026-12-23T00:00:00Z",
+	stoppedAt: "2026-12-23T01:00:00Z",
+	recordingStatus: "saved" as const,
+};
 
 const renderWorkList = (enabled: boolean) =>
 	render(
@@ -41,6 +59,16 @@ const renderInbox = (enabled: boolean, loaded: boolean) =>
 				onStartChatSharing={vi.fn()}
 				onSendReply={vi.fn()}
 			/>
+		</EmptyStateFlagProvider>,
+	);
+
+const renderRecordings = (
+	enabled: boolean,
+	recordings: (typeof recording)[] = [],
+) =>
+	render(
+		<EmptyStateFlagProvider enabled={enabled}>
+			<RecordingListPage recordings={recordings} />
 		</EmptyStateFlagProvider>,
 	);
 
@@ -91,5 +119,73 @@ describe("empty requests inbox frame", () => {
 
 		expect(screen.queryByText(inboxEmptyLine)).not.toBeInTheDocument();
 		expect(container.querySelector("ul")).not.toBeNull();
+	});
+});
+
+describe("empty recordings frame", () => {
+	afterEach(() => {
+		cleanup();
+	});
+
+	it("renders the expected frame for each flag and recording state", () => {
+		const cases = [
+			{
+				flag: true,
+				recordings: [],
+				expected: {
+					emptyMessage: true,
+					filters: false,
+					headers: false,
+				},
+			},
+			{
+				flag: false,
+				recordings: [],
+				expected: {
+					emptyMessage: false,
+					filters: true,
+					headers: true,
+				},
+			},
+			{
+				flag: true,
+				recordings: [recording],
+				expected: {
+					emptyMessage: false,
+					filters: true,
+					headers: true,
+				},
+			},
+		];
+
+		for (const { flag, recordings, expected } of cases) {
+			renderRecordings(flag, recordings);
+			expect(screen.getByRole("heading", { name: "録画" })).toBeInTheDocument();
+			if (expected.emptyMessage)
+				expect(screen.getByText("録画はまだありません")).toBeInTheDocument();
+			else
+				expect(
+					screen.queryByText("録画はまだありません"),
+				).not.toBeInTheDocument();
+			if (expected.filters)
+				expect(screen.getAllByLabelText("期間")).toHaveLength(2);
+			else expect(screen.queryAllByLabelText("期間")).toHaveLength(0);
+			if (expected.filters)
+				expect(
+					screen.getByRole("combobox", { name: "録画した人" }),
+				).toBeInTheDocument();
+			else
+				expect(
+					screen.queryByRole("combobox", { name: "録画した人" }),
+				).not.toBeInTheDocument();
+			for (const header of recordingTableHeaders) {
+				const headerElement = screen.queryByRole("columnheader", {
+					name: header,
+				});
+				if (expected.headers) expect(headerElement).toBeInTheDocument();
+				else expect(headerElement).not.toBeInTheDocument();
+			}
+			cleanup();
+		}
 	});
 });

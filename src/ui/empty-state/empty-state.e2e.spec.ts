@@ -13,6 +13,7 @@ const emptyStateFlagOn = (process.env.E2E_FEATURE_FLAGS ?? "")
 	.includes("empty-state");
 
 const emptyLineText = "依頼はまだありません";
+const recordingEmptyLineText = "録画はまだありません";
 
 const logIn = async (page: Page) => {
 	await page.goto("/");
@@ -26,6 +27,21 @@ const openRequests = async (page: Page) => {
 	await page
 		.getByRole("navigation", { name: "メインメニュー" })
 		.getByRole("link", { name: "依頼" })
+		.click();
+};
+
+const answerRecordingsEmpty = async (page: Page) => {
+	await page.route("**/api/recordings", (route) =>
+		route.request().method() === "GET"
+			? route.fulfill({ json: { recordings: [] } })
+			: route.continue(),
+	);
+};
+
+const openRecordings = async (page: Page) => {
+	await page
+		.getByRole("navigation", { name: "メインメニュー" })
+		.getByRole("link", { name: "録画" })
 		.click();
 };
 
@@ -69,6 +85,24 @@ test.describe("empty state of the requests inbox @flag-on", () => {
 			await expect(page.getByText(emptyLineText, { exact: true })).toHaveCount(
 				0,
 			);
+		});
+
+		test("recordings shows only the heading and empty line with no recordings", async ({
+			page,
+		}) => {
+			await answerRecordingsEmpty(page);
+			await logIn(page);
+			await openRecordings(page);
+			await expect(
+				page.getByRole("heading", { name: "録画", exact: true }),
+			).toBeVisible();
+			await expect(
+				page.getByText(recordingEmptyLineText, { exact: true }),
+			).toBeVisible();
+			await expect(page.getByText("日付", { exact: true })).not.toBeVisible();
+			await expect(
+				page.getByRole("combobox", { name: "録画した人" }),
+			).not.toBeVisible();
 		});
 	});
 
