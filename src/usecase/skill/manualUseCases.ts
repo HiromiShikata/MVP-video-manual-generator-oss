@@ -107,10 +107,11 @@ export const createManualReadingStatusGetUseCase =
 export const createManualReadingStatusListUseCase =
 	(deps: SkillUseCaseDependencies) => async (input: { viewer: User }) => {
 		if (!active(input.viewer)) return { status: "forbidden" as const };
-		const manuals =
-			(await deps.manualLookup?.listManualsByTenantId?.({
-				tenantId: input.viewer.tenantId,
-			})) ?? [];
+		const manuals = deps.manualLookup
+			? await deps.manualLookup.listManualsByTenantId({
+					tenantId: input.viewer.tenantId,
+				})
+			: [];
 		const readingStatuses = [];
 		for (const manual of manuals) {
 			const manualId = parseManualId(manual.manualId);
