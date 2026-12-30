@@ -60,18 +60,24 @@ export const createManualQuestion = (
 
 export interface ManualQuestionAnswerInput {
 	answeredByUserId: UserId;
+	isAnswererPermitted: boolean;
 	answerText: string;
 	answeredAt: UtcIso8601;
 }
 
 export type ManualQuestionAnswerResult =
 	| { status: "ok"; question: ManualQuestion }
-	| { status: "error"; reason: "emptyAnswerText" | "alreadyAnswered" };
+	| {
+			status: "error";
+			reason: "emptyAnswerText" | "alreadyAnswered" | "answerNotPermitted";
+	  };
 
 export const answerManualQuestion = (
 	question: ManualQuestion,
 	input: ManualQuestionAnswerInput,
 ): ManualQuestionAnswerResult => {
+	if (!input.isAnswererPermitted)
+		return { status: "error", reason: "answerNotPermitted" };
 	if (question.answer !== null)
 		return { status: "error", reason: "alreadyAnswered" };
 	const answerText = input.answerText.trim();

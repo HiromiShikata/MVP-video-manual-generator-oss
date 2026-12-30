@@ -22,6 +22,7 @@ export interface SkillAssessmentCreationInput {
 	assessedUserId: UserId;
 	assessorUserId: UserId;
 	assessmentKind: SkillAssessmentKind;
+	isAssessorPermittedToConfirm: boolean;
 	skillLevel: number;
 	commentText: string;
 	assessedAt: UtcIso8601;
@@ -34,6 +35,7 @@ export type SkillAssessmentCreationResult =
 			reason:
 				| "invalidSkillLevel"
 				| "selfConfirmationRejected"
+				| "confirmationNotPermitted"
 				| "selfReportByOtherUserRejected";
 	  };
 
@@ -46,6 +48,11 @@ export const createSkillAssessment = (
 	const isSelfAssessment = input.assessorUserId === input.assessedUserId;
 	if (input.assessmentKind === "supervisorConfirmation" && isSelfAssessment)
 		return { status: "error", reason: "selfConfirmationRejected" };
+	if (
+		input.assessmentKind === "supervisorConfirmation" &&
+		!input.isAssessorPermittedToConfirm
+	)
+		return { status: "error", reason: "confirmationNotPermitted" };
 	if (input.assessmentKind === "selfReport" && !isSelfAssessment)
 		return { status: "error", reason: "selfReportByOtherUserRejected" };
 	return {
