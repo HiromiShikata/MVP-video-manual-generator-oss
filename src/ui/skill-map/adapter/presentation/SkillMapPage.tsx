@@ -1,24 +1,20 @@
+import type { ReactNode } from "react";
 import { Button } from "../../../../components/ui/button";
 import { Card } from "../../../../components/ui/card";
-import type { SkillLevel } from "../../../../domain/skill/SkillLevel";
 import { skillLevels } from "../../../../domain/skill/SkillLevel";
 import { cn } from "../../../../lib/utils";
+import { formatOccurrenceAndMedian } from "../../domain/formatSkillValues";
 import type {
+	SkillMapOrganizationPayload,
 	SkillMapPersonPayload,
 	SkillMapSkillPayload,
 } from "../../domain/skillMapPayload";
 import { SkillLevelBadge } from "./SkillLevelBadge";
 
-export type SkillMapOrganization = {
-	organizationId: string;
-	organizationName: string;
-};
-
 export type SkillMapPageProps = {
 	skills: SkillMapSkillPayload[];
 	people: SkillMapPersonPayload[];
-	hiddenPersonCount: number;
-	organizations: SkillMapOrganization[];
+	organizations: SkillMapOrganizationPayload[];
 	selectedOrganizationId: string | null;
 	canExportProficiency: boolean;
 	exportCsvHref: string;
@@ -26,27 +22,38 @@ export type SkillMapPageProps = {
 	onSelectSkill: (skillId: string) => void;
 };
 
-type CellValue =
-	| { kind: "confirmed"; level: SkillLevel }
-	| { kind: "candidate"; level: SkillLevel }
-	| { kind: "none" };
+type LevelEntry = SkillMapPersonPayload["levels"][number];
 
-const cellValueOf = (
+const levelEntryOf = (
 	person: SkillMapPersonPayload,
 	skillId: string,
-): CellValue => {
-	const entry = person.levels.find((level) => level.skillId === skillId);
-	if (entry?.confirmedLevel)
-		return { kind: "confirmed", level: entry.confirmedLevel };
-	if (entry?.candidateLevel)
-		return { kind: "candidate", level: entry.candidateLevel };
-	return { kind: "none" };
+): LevelEntry | undefined =>
+	person.levels.find((entry) => entry.skillId === skillId);
+
+const badgeOf = (entry: LevelEntry | undefined): ReactNode => {
+	if (entry === undefined) return null;
+	if (entry.confirmedLevel !== null)
+		return <SkillLevelBadge level={entry.confirmedLevel} kind="confirmed" />;
+	if (entry.candidateLevel !== null)
+		return <SkillLevelBadge level={entry.candidateLevel} kind="candidate" />;
+	return null;
 };
 
-function CellBadge({ value }: { value: CellValue }) {
-	if (value.kind === "none")
-		return <span className="text-sm text-neutral-600">記録なし</span>;
-	return <SkillLevelBadge level={value.level} kind={value.kind} />;
+function GridCell({ entry }: { entry: LevelEntry | undefined }) {
+	const badge = badgeOf(entry);
+	if (entry === undefined || badge === null)
+		return <span className="text-neutral-600">記録なし</span>;
+	return (
+		<span className="inline-flex items-center gap-2 whitespace-nowrap">
+			{badge}
+			<span className="text-sm text-neutral-900">
+				{formatOccurrenceAndMedian(
+					entry.occurrenceCount,
+					entry.medianDurationSeconds,
+				)}
+			</span>
+		</span>
+	);
 }
 
 function OrganizationFilter({
@@ -113,7 +120,7 @@ function SkillMapTable({
 	onSelectSkill,
 }: Pick<SkillMapPageProps, "skills" | "people" | "onSelectSkill">) {
 	return (
-		<div className="hidden overflow-x-auto rounded-md border border-neutral-200 md:block">
+		<div className="hidden overflow-x-auto rounded-md border border-neutral-200 bg-white md:block">
 			<table className="w-full min-w-max border-collapse text-sm">
 				<thead>
 					<tr className="border-b border-neutral-200 bg-neutral-50 text-left">
@@ -144,7 +151,7 @@ function SkillMapTable({
 							</th>
 							{skills.map((skill) => (
 								<td key={skill.skillId} className="px-4 py-3">
-									<CellBadge value={cellValueOf(person, skill.skillId)} />
+									<GridCell entry={levelEntryOf(person, skill.skillId)} />
 								</td>
 							))}
 						</tr>
@@ -191,7 +198,7 @@ function SkillMapCards({
 						<button
 							type="button"
 							onClick={() => onSelectSkill(skill.skillId)}
-							className="text-left font-semibold"
+							className="min-w-0 break-words text-left font-semibold"
 						>
 							{skill.skillName}
 						</button>
@@ -199,7 +206,7 @@ function SkillMapCards({
 							<span className="text-lg font-semibold">
 								{skill.independentPersonCount}
 							</span>
-							名
+							<span className="ml-1">名</span>
 						</span>
 					</div>
 					<p className="text-sm text-neutral-600">
@@ -209,15 +216,15 @@ function SkillMapCards({
 						{people.map((person) => (
 							<li
 								key={person.userId}
-								className="flex items-center justify-between gap-3 border-b border-neutral-100 py-2 last:border-b-0"
+								className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 py-2 last:border-b-0"
 							>
-								<span className="min-w-0">
+								<span className="min-w-0 break-words">
 									<span className="font-semibold">{person.userName}</span>{" "}
 									<span className="text-sm text-neutral-600">
 										{person.organizationName}
 									</span>
 								</span>
-								<CellBadge value={cellValueOf(person, skill.skillId)} />
+								<GridCell entry={levelEntryOf(person, skill.skillId)} />
 							</li>
 						))}
 					</ul>
@@ -230,7 +237,6 @@ function SkillMapCards({
 export function SkillMapPage({
 	skills,
 	people,
-	hiddenPersonCount,
 	organizations,
 	selectedOrganizationId,
 	canExportProficiency,
@@ -250,17 +256,14 @@ export function SkillMapPage({
 					</Button>
 				) : null}
 			</div>
-			<OrganizationFilter
-				organizations={organizations}
-				selectedOrganizationId={selectedOrganizationId}
-				onSelectOrganization={onSelectOrganization}
-			/>
-			<Legend />
-			{hiddenPersonCount > 0 ? (
-				<p className="text-sm text-neutral-600">
-					見られない社員 {hiddenPersonCount} 名
-				</p>
-			) : null}
+			<div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-3">
+				<OrganizationFilter
+					organizations={organizations}
+					selectedOrganizationId={selectedOrganizationId}
+					onSelectOrganization={onSelectOrganization}
+				/>
+				<Legend />
+			</div>
 			{skills.length === 0 ? (
 				<p className="rounded-md border border-neutral-200 bg-white p-6 text-center text-neutral-600">
 					スキルがありません

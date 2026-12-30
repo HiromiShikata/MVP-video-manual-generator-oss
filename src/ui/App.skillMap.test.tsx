@@ -16,7 +16,6 @@ const currentUser: CurrentUser = {
 const emptySkillMap = {
 	skills: [],
 	people: [],
-	hiddenPersonCount: 0,
 	canManageProficiency: false,
 	canExportProficiency: false,
 };

@@ -1,11 +1,7 @@
 import { useEffect, useState } from "react";
 import { routePathOf } from "../app-shell/routes";
-import {
-	type SkillMapOrganization,
-	SkillMapPage,
-} from "./adapter/presentation/SkillMapPage";
+import { SkillMapPage } from "./adapter/presentation/SkillMapPage";
 import { useSkillMap } from "./adapter/repository/useSkillMap";
-import type { SkillMapPersonPayload } from "./domain/skillMapPayload";
 
 export const organizationIdOfSearch = (search: string): string | null => {
 	const value = new URLSearchParams(search).get("organizationId");
@@ -21,19 +17,6 @@ export const skillMapPathWithOrganization = (
 		: `${base}?organizationId=${encodeURIComponent(organizationId)}`;
 };
 
-export const organizationsOf = (
-	people: SkillMapPersonPayload[],
-): SkillMapOrganization[] => {
-	const seen = new Map<string, SkillMapOrganization>();
-	for (const person of people)
-		if (!seen.has(person.organizationId))
-			seen.set(person.organizationId, {
-				organizationId: person.organizationId,
-				organizationName: person.organizationName,
-			});
-	return [...seen.values()];
-};
-
 export function SkillMapScreen({
 	onSelectSkill,
 }: {
@@ -41,9 +24,6 @@ export function SkillMapScreen({
 }) {
 	const [organizationId, setOrganizationId] = useState<string | null>(() =>
 		organizationIdOfSearch(window.location.search),
-	);
-	const [organizations, setOrganizations] = useState<SkillMapOrganization[]>(
-		[],
 	);
 	const state = useSkillMap(organizationId);
 
@@ -53,11 +33,6 @@ export function SkillMapScreen({
 		window.addEventListener("popstate", handlePopState);
 		return () => window.removeEventListener("popstate", handlePopState);
 	}, []);
-
-	useEffect(() => {
-		if (state.data === null || organizationId !== null) return;
-		setOrganizations(organizationsOf(state.data.people));
-	}, [state.data, organizationId]);
 
 	const selectOrganization = (nextOrganizationId: string | null) => {
 		setOrganizationId(nextOrganizationId);
@@ -82,8 +57,7 @@ export function SkillMapScreen({
 		<SkillMapPage
 			skills={state.data.skills}
 			people={state.data.people}
-			hiddenPersonCount={state.data.hiddenPersonCount}
-			organizations={organizations}
+			organizations={state.data.organizations}
 			selectedOrganizationId={organizationId}
 			canExportProficiency={state.data.canExportProficiency}
 			exportCsvHref={`/api/skill-assessments/export${organizationId === null ? "" : `?organizationId=${encodeURIComponent(organizationId)}`}`}

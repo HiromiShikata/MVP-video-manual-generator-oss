@@ -69,6 +69,7 @@ export function UserSkillsScreen({ userId }: { userId: string }) {
 				organizationName={data.organizationName}
 				isViewer={data.isViewer}
 				skills={data.skills}
+				assessmentHistory={data.assessmentHistory}
 				actionMessage={actionMessage}
 				onSelfReport={(skillId) => {
 					const skill = data.skills.find((entry) => entry.skillId === skillId);

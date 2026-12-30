@@ -1,9 +1,10 @@
 import type {
+	SkillMapOrganizationPayload,
 	SkillMapPersonPayload,
 	SkillMapSkillPayload,
 } from "../../domain/skillMapPayload";
 
-export const sampleOrganizations = [
+export const sampleOrganizations: SkillMapOrganizationPayload[] = [
 	{ organizationId: "org-general", organizationName: "総務部" },
 	{ organizationId: "org-accounting", organizationName: "経理部" },
 ];
@@ -42,9 +43,27 @@ export const samplePeople: SkillMapPersonPayload[] = [
 		organizationId: "org-general",
 		organizationName: "総務部",
 		levels: [
-			{ skillId: "skill-invoice", confirmedLevel: 3, candidateLevel: null },
-			{ skillId: "skill-expense", confirmedLevel: 4, candidateLevel: null },
-			{ skillId: "skill-attendance", confirmedLevel: null, candidateLevel: 2 },
+			{
+				skillId: "skill-invoice",
+				confirmedLevel: 3,
+				candidateLevel: null,
+				occurrenceCount: 6,
+				medianDurationSeconds: 660,
+			},
+			{
+				skillId: "skill-expense",
+				confirmedLevel: 4,
+				candidateLevel: null,
+				occurrenceCount: 5,
+				medianDurationSeconds: 420,
+			},
+			{
+				skillId: "skill-attendance",
+				confirmedLevel: null,
+				candidateLevel: 2,
+				occurrenceCount: 2,
+				medianDurationSeconds: 1800,
+			},
 		],
 	},
 	{
@@ -53,8 +72,27 @@ export const samplePeople: SkillMapPersonPayload[] = [
 		organizationId: "org-general",
 		organizationName: "総務部",
 		levels: [
-			{ skillId: "skill-invoice", confirmedLevel: 4, candidateLevel: null },
-			{ skillId: "skill-expense", confirmedLevel: null, candidateLevel: 3 },
+			{
+				skillId: "skill-invoice",
+				confirmedLevel: 4,
+				candidateLevel: null,
+				occurrenceCount: 9,
+				medianDurationSeconds: 600,
+			},
+			{
+				skillId: "skill-expense",
+				confirmedLevel: null,
+				candidateLevel: 3,
+				occurrenceCount: 3,
+				medianDurationSeconds: 720,
+			},
+			{
+				skillId: "skill-supplies",
+				confirmedLevel: null,
+				candidateLevel: 1,
+				occurrenceCount: 0,
+				medianDurationSeconds: null,
+			},
 		],
 	},
 	{
@@ -63,9 +101,27 @@ export const samplePeople: SkillMapPersonPayload[] = [
 		organizationId: "org-accounting",
 		organizationName: "経理部",
 		levels: [
-			{ skillId: "skill-invoice", confirmedLevel: 4, candidateLevel: null },
-			{ skillId: "skill-expense", confirmedLevel: 3, candidateLevel: null },
-			{ skillId: "skill-supplies", confirmedLevel: null, candidateLevel: 4 },
+			{
+				skillId: "skill-invoice",
+				confirmedLevel: 4,
+				candidateLevel: null,
+				occurrenceCount: 10,
+				medianDurationSeconds: 540,
+			},
+			{
+				skillId: "skill-expense",
+				confirmedLevel: 3,
+				candidateLevel: null,
+				occurrenceCount: 6,
+				medianDurationSeconds: 480,
+			},
+			{
+				skillId: "skill-supplies",
+				confirmedLevel: null,
+				candidateLevel: 4,
+				occurrenceCount: 4,
+				medianDurationSeconds: 300,
+			},
 		],
 	},
 	{
@@ -74,8 +130,20 @@ export const samplePeople: SkillMapPersonPayload[] = [
 		organizationId: "org-accounting",
 		organizationName: "経理部",
 		levels: [
-			{ skillId: "skill-invoice", confirmedLevel: null, candidateLevel: 2 },
-			{ skillId: "skill-attendance", confirmedLevel: 2, candidateLevel: null },
+			{
+				skillId: "skill-invoice",
+				confirmedLevel: null,
+				candidateLevel: 2,
+				occurrenceCount: 1,
+				medianDurationSeconds: 840,
+			},
+			{
+				skillId: "skill-attendance",
+				confirmedLevel: 2,
+				candidateLevel: null,
+				occurrenceCount: 2,
+				medianDurationSeconds: 3600,
+			},
 		],
 	},
 ];

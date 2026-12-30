@@ -38,7 +38,6 @@ const skillMapScreenInShellMeta = {
 			<SkillMapPage
 				skills={sampleSkills}
 				people={samplePeople}
-				hiddenPersonCount={0}
 				organizations={sampleOrganizations}
 				selectedOrganizationId={null}
 				canExportProficiency

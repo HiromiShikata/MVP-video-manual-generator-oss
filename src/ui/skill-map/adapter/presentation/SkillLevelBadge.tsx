@@ -39,10 +39,7 @@ export function SkillLevelBadge({
 				{level}
 			</span>
 			{showName ? (
-				<span className="whitespace-nowrap">
-					{skillLevelNames[level]}
-					{kind === "candidate" ? "（候補）" : ""}
-				</span>
+				<span className="whitespace-nowrap">{skillLevelNames[level]}</span>
 			) : null}
 		</span>
 	);

@@ -25,6 +25,7 @@ export type SkillPersonPayload = {
 	lastPerformedAt: string | null;
 	manualReadAt: string | null;
 	nextRequirement: SkillNextRequirement;
+	questionCount: number;
 };
 
 export type SkillMapSkillPayload = {
@@ -43,13 +44,20 @@ export type SkillMapPersonPayload = {
 		skillId: string;
 		confirmedLevel: SkillLevel | null;
 		candidateLevel: SkillLevel | null;
+		occurrenceCount: number;
+		medianDurationSeconds: number | null;
 	}[];
+};
+
+export type SkillMapOrganizationPayload = {
+	organizationId: string;
+	organizationName: string;
 };
 
 export type SkillMapResponse = {
 	skills: SkillMapSkillPayload[];
 	people: SkillMapPersonPayload[];
-	hiddenPersonCount: number;
+	organizations: SkillMapOrganizationPayload[];
 	canManageProficiency: boolean;
 	canExportProficiency: boolean;
 };
@@ -71,7 +79,6 @@ export type SkillDetailResponse = {
 		assessedUserId: string;
 		assessedUserName: string;
 	})[];
-	hiddenPersonCount: number;
 	canManageProficiency: boolean;
 };
 
@@ -87,5 +94,9 @@ export type UserSkillsResponse = {
 		skillId: string;
 		skillName: string;
 		manual: { manualId: string; manualVersionNumber: number } | null;
+	})[];
+	assessmentHistory: (SkillMapAssessmentPayload & {
+		skillId: string;
+		skillName: string;
 	})[];
 };

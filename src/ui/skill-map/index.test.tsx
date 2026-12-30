@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { samplePeople } from "./adapter/presentation/skillMapSamples";
-import {
-	organizationIdOfSearch,
-	organizationsOf,
-	skillMapPathWithOrganization,
-} from "./index";
+import { organizationIdOfSearch, skillMapPathWithOrganization } from "./index";
 
 describe("skill map URL and organization helpers", () => {
 	it.each([
@@ -20,12 +15,5 @@ describe("skill map URL and organization helpers", () => {
 		{ organizationId: "org a", expected: "/skills?organizationId=org%20a" },
 	])("builds the path for $organizationId", ({ organizationId, expected }) => {
 		expect(skillMapPathWithOrganization(organizationId)).toBe(expected);
-	});
-
-	it("lists each organization once in first-seen order", () => {
-		expect(organizationsOf(samplePeople)).toEqual([
-			{ organizationId: "org-general", organizationName: "総務部" },
-			{ organizationId: "org-accounting", organizationName: "経理部" },
-		]);
 	});
 });

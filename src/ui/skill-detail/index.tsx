@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { SkillLevel } from "../../domain/skill/SkillLevel";
 import { SkillAssessmentDialog } from "../skill-map/adapter/presentation/SkillAssessmentDialog";
+import { SkillSharingRequestDialog } from "../skill-map/adapter/presentation/SkillSharingRequestDialog";
 import {
 	deleteSkillWork,
 	postSkillAssessment,
@@ -21,18 +22,16 @@ const errorMessageOf = (error: unknown): string =>
 		? "未回答の依頼があります"
 		: "保存できませんでした";
 
-export function SkillDetailScreen({
-	skillId,
-	onBackToSkillMap,
-}: {
-	skillId: string;
-	onBackToSkillMap: () => void;
-}) {
+export function SkillDetailScreen({ skillId }: { skillId: string }) {
 	const state = useSkillDetail(skillId);
 	const [confirmTarget, setConfirmTarget] = useState<ConfirmTarget | null>(
 		null,
 	);
 	const [confirmErrorMessage, setConfirmErrorMessage] = useState<string | null>(
+		null,
+	);
+	const [sharingDialogOpen, setSharingDialogOpen] = useState(false);
+	const [sharingErrorMessage, setSharingErrorMessage] = useState<string | null>(
 		null,
 	);
 	const [submitting, setSubmitting] = useState(false);
@@ -63,14 +62,17 @@ export function SkillDetailScreen({
 		}
 	};
 
-	const requestSharing = async (userId: string) => {
-		setActionMessage(null);
-		setActionErrorMessage(null);
+	const requestSharing = async (recipientUserId: string) => {
+		setSubmitting(true);
+		setSharingErrorMessage(null);
 		try {
-			await postSkillSharingRequest(fetch, skillId, userId);
+			await postSkillSharingRequest(fetch, skillId, recipientUserId);
+			setSharingDialogOpen(false);
 			setActionMessage("依頼しました");
 		} catch (error) {
-			setActionErrorMessage(errorMessageOf(error));
+			setSharingErrorMessage(errorMessageOf(error));
+		} finally {
+			setSubmitting(false);
 		}
 	};
 
@@ -108,12 +110,9 @@ export function SkillDetailScreen({
 				manual={detail.manual}
 				works={detail.works}
 				people={detail.people}
-				hiddenPersonCount={detail.hiddenPersonCount}
 				canManageProficiency={detail.canManageProficiency}
-				assessmentHistory={detail.assessmentHistory}
 				actionMessage={actionMessage}
 				actionErrorMessage={actionErrorMessage}
-				onBackToSkillMap={onBackToSkillMap}
 				onRemoveWork={(workId) => void removeWork(workId)}
 				onConfirmLevel={(userId) => {
 					const person = detail.people.find((entry) => entry.userId === userId);
@@ -125,8 +124,25 @@ export function SkillDetailScreen({
 						candidateLevel: person.candidateLevel,
 					});
 				}}
-				onRequestSharing={(userId) => void requestSharing(userId)}
+				onOpenSharingRequest={() => {
+					setSharingErrorMessage(null);
+					setSharingDialogOpen(true);
+				}}
 			/>
+			{sharingDialogOpen ? (
+				<SkillSharingRequestDialog
+					skillName={detail.skillName}
+					people={detail.people.map((person) => ({
+						userId: person.userId,
+						userName: person.userName,
+						organizationName: person.organizationName,
+					}))}
+					submitting={submitting}
+					errorMessage={sharingErrorMessage}
+					onSubmit={(recipientUserId) => void requestSharing(recipientUserId)}
+					onClose={() => setSharingDialogOpen(false)}
+				/>
+			) : null}
 			{confirmTarget !== null ? (
 				<SkillAssessmentDialog
 					key={confirmTarget.userId}

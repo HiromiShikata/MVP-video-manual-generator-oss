@@ -6,7 +6,7 @@ import { useSkillMap } from "./useSkillMap";
 const response: SkillMapResponse = {
 	skills: [],
 	people: [],
-	hiddenPersonCount: 2,
+	organizations: [],
 	canManageProficiency: true,
 	canExportProficiency: false,
 };

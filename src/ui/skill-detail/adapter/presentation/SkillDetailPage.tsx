@@ -1,12 +1,7 @@
 import { Button } from "../../../../components/ui/button";
 import { Card } from "../../../../components/ui/card";
 import { SkillLevelBadge } from "../../../skill-map/adapter/presentation/SkillLevelBadge";
-import {
-	formatDateOnly,
-	formatMinutes,
-	formatSkillNextRequirement,
-} from "../../../skill-map/domain/formatSkillValues";
-import { skillLevelNames } from "../../../skill-map/domain/skillLevelName";
+import { formatDateOnly } from "../../../skill-map/domain/formatSkillValues";
 import type {
 	SkillDetailResponse,
 	SkillPersonPayload,
@@ -20,143 +15,264 @@ export type SkillDetailPageProps = {
 	manual: SkillDetailResponse["manual"];
 	works: SkillDetailResponse["works"];
 	people: SkillPersonPayload[];
-	hiddenPersonCount: number;
 	canManageProficiency: boolean;
-	assessmentHistory: SkillDetailResponse["assessmentHistory"];
 	actionMessage?: string | null;
 	actionErrorMessage?: string | null;
-	onBackToSkillMap: () => void;
 	onRemoveWork: (workId: string) => void;
 	onConfirmLevel: (userId: string) => void;
-	onRequestSharing: (userId: string) => void;
+	onOpenSharingRequest: () => void;
 };
+
+const minutesOf = (seconds: number | null): number | null =>
+	seconds === null ? null : Math.round(seconds / 60);
+
+function Metric({
+	label,
+	value,
+	unit,
+}: {
+	label: string;
+	value: string;
+	unit: string;
+}) {
+	return (
+		<div className="flex flex-col gap-1 rounded-md border border-neutral-200 bg-white p-4">
+			<span className="text-xs text-neutral-600">{label}</span>
+			<span className="text-sm font-semibold">
+				<span className="text-2xl">{value}</span>
+				{unit === "" ? null : <span className="ml-1">{unit}</span>}
+			</span>
+		</div>
+	);
+}
 
 function Summary({
 	independentPersonCount,
 	referenceDurationSeconds,
 	durationLimitSeconds,
 	manual,
+	readPersonCount,
 }: Pick<
 	SkillDetailPageProps,
 	| "independentPersonCount"
 	| "referenceDurationSeconds"
 	| "durationLimitSeconds"
 	| "manual"
->) {
-	const items = [
-		{
-			label: "一人で実施",
-			value: (
-				<>
-					<span className="text-2xl font-semibold">
-						{independentPersonCount}
-					</span>
-					<span className="ml-1">名</span>
-				</>
-			),
-		},
-		{
-			label: "マニュアル",
-			value:
-				manual === null ? "なし" : `あり（読了 ${manual.readPersonCount} 名）`,
-		},
-		{ label: "基準の時間", value: formatMinutes(referenceDurationSeconds) },
-		{
-			label: "時間の上限",
-			value:
-				durationLimitSeconds === null
-					? "-分"
-					: formatMinutes(durationLimitSeconds),
-		},
-	];
+> & { readPersonCount: number | null }) {
+	const referenceMinutes = minutesOf(referenceDurationSeconds);
+	const limitMinutes = minutesOf(durationLimitSeconds);
 	return (
-		<dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-			{items.map((item) => (
-				<div
-					key={item.label}
-					className="rounded-md border border-neutral-200 bg-white p-3"
-				>
-					<dt className="text-xs text-neutral-600">{item.label}</dt>
-					<dd className="mt-1 text-sm font-semibold">{item.value}</dd>
-				</div>
-			))}
+		<dl className="grid grid-cols-2 gap-3 md:grid-cols-5">
+			<Metric
+				label="一人で実施"
+				value={String(independentPersonCount)}
+				unit="名"
+			/>
+			<Metric
+				label="基準の時間"
+				value={referenceMinutes === null ? "-" : String(referenceMinutes)}
+				unit={referenceMinutes === null ? "" : "分"}
+			/>
+			<Metric
+				label="段階 3 の上限"
+				value={limitMinutes === null ? "-" : String(limitMinutes)}
+				unit={limitMinutes === null ? "" : "分"}
+			/>
+			<Metric
+				label="マニュアル"
+				value={manual === null ? "なし" : `版 ${manual.manualVersionNumber}`}
+				unit=""
+			/>
+			<Metric
+				label="読了"
+				value={readPersonCount === null ? "-" : String(readPersonCount)}
+				unit={readPersonCount === null ? "" : "名"}
+			/>
 		</dl>
 	);
 }
 
-function PersonRow({
-	person,
+function LevelCell({ person }: { person: SkillPersonPayload }) {
+	if (person.confirmed === null)
+		return <span className="text-neutral-600">未確認</span>;
+	return (
+		<div className="flex flex-col gap-1">
+			<SkillLevelBadge level={person.confirmed.skillLevel} showName />
+			<span className="text-xs text-neutral-600">
+				確認 {formatDateOnly(person.confirmed.assessedAt)}
+			</span>
+		</div>
+	);
+}
+
+function CandidateCell({ person }: { person: SkillPersonPayload }) {
+	if (person.candidateLevel === null)
+		return <span className="text-neutral-600">記録なし</span>;
+	return (
+		<SkillLevelBadge level={person.candidateLevel} kind="candidate" showName />
+	);
+}
+
+function PersonTable({
+	people,
 	canManageProficiency,
 	onConfirmLevel,
-	onRequestSharing,
-}: {
-	person: SkillPersonPayload;
-	canManageProficiency: boolean;
-	onConfirmLevel: (userId: string) => void;
-	onRequestSharing: (userId: string) => void;
-}) {
+}: Pick<
+	SkillDetailPageProps,
+	"people" | "canManageProficiency" | "onConfirmLevel"
+>) {
 	return (
-		<Card className="flex flex-col gap-3 p-4">
-			<div className="flex flex-wrap items-center justify-between gap-3">
-				<div className="min-w-0">
-					<p className="font-semibold">{person.userName}</p>
-					<p className="text-sm text-neutral-600">{person.organizationName}</p>
-				</div>
-				<div className="flex items-center gap-3">
-					{person.confirmed !== null ? (
-						<SkillLevelBadge level={person.confirmed.skillLevel} showName />
-					) : person.candidateLevel !== null ? (
-						<SkillLevelBadge
-							level={person.candidateLevel}
-							kind="candidate"
-							showName
-						/>
-					) : (
-						<span className="text-sm text-neutral-600">記録なし</span>
-					)}
-				</div>
-			</div>
-			<dl className="grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
-				<div>
-					<dt className="text-xs text-neutral-600">録画の回数</dt>
-					<dd>{person.occurrenceCount} 回</dd>
-				</div>
-				<div>
-					<dt className="text-xs text-neutral-600">時間の中央値</dt>
-					<dd>{formatMinutes(person.medianDurationSeconds)}</dd>
-				</div>
-				<div>
-					<dt className="text-xs text-neutral-600">最後に行った日</dt>
-					<dd>{formatDateOnly(person.lastPerformedAt)}</dd>
-				</div>
-				<div>
-					<dt className="text-xs text-neutral-600">読了日</dt>
-					<dd>{formatDateOnly(person.manualReadAt)}</dd>
-				</div>
-			</dl>
-			<p className="text-sm">
-				次の段階: {formatSkillNextRequirement(person.nextRequirement)}
-			</p>
-			{person.selfReport !== null ? (
-				<p className="text-sm text-neutral-600">
-					申告 {skillLevelNames[person.selfReport.skillLevel]}
-				</p>
-			) : null}
-			{canManageProficiency ? (
-				<div className="flex flex-wrap gap-2">
-					<Button size="sm" onClick={() => onConfirmLevel(person.userId)}>
-						習熟度を確認
-					</Button>
-					<Button
-						size="sm"
-						variant="outline"
-						onClick={() => onRequestSharing(person.userId)}
-					>
-						共有を依頼
-					</Button>
-				</div>
-			) : null}
-		</Card>
+		<div className="hidden overflow-x-auto rounded-md border border-neutral-200 bg-white md:block">
+			<table className="w-full min-w-max border-collapse text-sm">
+				<thead>
+					<tr className="border-b border-neutral-200 bg-neutral-50 text-left">
+						<th scope="col" className="px-3 py-3 font-semibold">
+							社員
+						</th>
+						<th scope="col" className="px-3 py-3 font-semibold">
+							段階
+						</th>
+						<th scope="col" className="px-3 py-3 font-semibold">
+							候補
+						</th>
+						<th scope="col" className="px-3 py-3 font-semibold">
+							録画
+						</th>
+						<th scope="col" className="px-3 py-3 font-semibold">
+							中央値
+						</th>
+						<th scope="col" className="px-3 py-3 font-semibold">
+							最後
+						</th>
+						<th scope="col" className="px-3 py-3 font-semibold">
+							読了
+						</th>
+						<th scope="col" className="px-3 py-3 font-semibold">
+							質問
+						</th>
+						<th scope="col" className="px-3 py-3" />
+					</tr>
+				</thead>
+				<tbody>
+					{people.map((person) => (
+						<tr key={person.userId} className="border-b border-neutral-200">
+							<th scope="row" className="px-3 py-3 text-left font-normal">
+								<span className="block font-semibold">{person.userName}</span>
+								<span className="block text-neutral-600">
+									{person.organizationName}
+								</span>
+							</th>
+							<td className="px-3 py-3">
+								<LevelCell person={person} />
+							</td>
+							<td className="px-3 py-3">
+								<CandidateCell person={person} />
+							</td>
+							<td className="whitespace-nowrap px-3 py-3">
+								{person.occurrenceCount} 回
+							</td>
+							<td className="whitespace-nowrap px-3 py-3">
+								{minutesOf(person.medianDurationSeconds) === null
+									? "-"
+									: `${minutesOf(person.medianDurationSeconds)} 分`}
+							</td>
+							<td className="whitespace-nowrap px-3 py-3">
+								{formatDateOnly(person.lastPerformedAt)}
+							</td>
+							<td className="whitespace-nowrap px-3 py-3">
+								{formatDateOnly(person.manualReadAt)}
+							</td>
+							<td className="whitespace-nowrap px-3 py-3">
+								{person.questionCount} 件
+							</td>
+							<td className="px-3 py-3 text-right">
+								{canManageProficiency ? (
+									<Button
+										size="sm"
+										className="self-start"
+										variant="outline"
+										onClick={() => onConfirmLevel(person.userId)}
+									>
+										習熟度を確認
+									</Button>
+								) : null}
+							</td>
+						</tr>
+					))}
+				</tbody>
+			</table>
+		</div>
+	);
+}
+
+function PersonCards({
+	people,
+	canManageProficiency,
+	onConfirmLevel,
+}: Pick<
+	SkillDetailPageProps,
+	"people" | "canManageProficiency" | "onConfirmLevel"
+>) {
+	return (
+		<ul className="flex flex-col gap-3 md:hidden">
+			{people.map((person) => (
+				<li key={person.userId}>
+					<Card className="flex flex-col gap-3 p-4">
+						<div className="flex items-start justify-between gap-3">
+							<div className="min-w-0">
+								<p className="font-semibold">{person.userName}</p>
+								<p className="text-sm text-neutral-600">
+									{person.organizationName}
+								</p>
+							</div>
+							<LevelCell person={person} />
+						</div>
+						<dl className="grid grid-cols-2 gap-2 text-sm">
+							<div className="col-span-2">
+								<dt className="text-xs text-neutral-600">候補</dt>
+								<dd>
+									<CandidateCell person={person} />
+								</dd>
+							</div>
+							<div>
+								<dt className="text-xs text-neutral-600">録画</dt>
+								<dd>{person.occurrenceCount} 回</dd>
+							</div>
+							<div>
+								<dt className="text-xs text-neutral-600">中央値</dt>
+								<dd>
+									{minutesOf(person.medianDurationSeconds) === null
+										? "-"
+										: `${minutesOf(person.medianDurationSeconds)} 分`}
+								</dd>
+							</div>
+							<div>
+								<dt className="text-xs text-neutral-600">最後</dt>
+								<dd>{formatDateOnly(person.lastPerformedAt)}</dd>
+							</div>
+							<div>
+								<dt className="text-xs text-neutral-600">読了</dt>
+								<dd>{formatDateOnly(person.manualReadAt)}</dd>
+							</div>
+							<div>
+								<dt className="text-xs text-neutral-600">質問</dt>
+								<dd>{person.questionCount} 件</dd>
+							</div>
+						</dl>
+						{canManageProficiency ? (
+							<Button
+								size="sm"
+								className="self-start"
+								variant="outline"
+								onClick={() => onConfirmLevel(person.userId)}
+							>
+								習熟度を確認
+							</Button>
+						) : null}
+					</Card>
+				</li>
+			))}
+		</ul>
 	);
 }
 
@@ -168,30 +284,58 @@ export function SkillDetailPage({
 	manual,
 	works,
 	people,
-	hiddenPersonCount,
 	canManageProficiency,
-	assessmentHistory,
 	actionMessage = null,
 	actionErrorMessage = null,
-	onBackToSkillMap,
 	onRemoveWork,
 	onConfirmLevel,
-	onRequestSharing,
+	onOpenSharingRequest,
 }: SkillDetailPageProps) {
+	const readPersonCount = manual === null ? null : manual.readPersonCount;
 	return (
 		<section className="flex min-w-0 flex-col gap-5">
 			<div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-				<h1 className="min-w-0 text-2xl font-semibold">{skillName}</h1>
-				<Button variant="outline" size="sm" onClick={onBackToSkillMap}>
-					スキルマップ
-				</Button>
+				<h1 className="min-w-0 break-words text-2xl font-semibold">
+					{skillName}
+				</h1>
+				{canManageProficiency ? (
+					<Button variant="outline" onClick={onOpenSharingRequest}>
+						共有を依頼
+					</Button>
+				) : null}
 			</div>
 			<Summary
 				independentPersonCount={independentPersonCount}
 				referenceDurationSeconds={referenceDurationSeconds}
 				durationLimitSeconds={durationLimitSeconds}
 				manual={manual}
+				readPersonCount={readPersonCount}
 			/>
+			<div className="flex min-w-0 flex-wrap items-center gap-3 rounded-md border border-neutral-200 bg-white p-4">
+				<span className="text-sm text-neutral-600">まとめた業務</span>
+				{works.length === 0 ? (
+					<span className="text-neutral-600">業務がありません</span>
+				) : (
+					works.map((work) => (
+						<span
+							key={work.workId}
+							className="flex items-center gap-2 rounded-md border border-neutral-300 py-1 pl-3 pr-1 text-sm"
+						>
+							<span className="break-words">{work.workName}</span>
+							{canManageProficiency ? (
+								<Button
+									size="sm"
+									className="self-start"
+									variant="outline"
+									onClick={() => onRemoveWork(work.workId)}
+								>
+									外す
+								</Button>
+							) : null}
+						</span>
+					))
+				)}
+			</div>
 			{actionMessage !== null ? (
 				<p role="status" className="text-sm">
 					{actionMessage}
@@ -202,98 +346,24 @@ export function SkillDetailPage({
 					{actionErrorMessage}
 				</p>
 			) : null}
-			<section
-				aria-labelledby="skill-works-heading"
-				className="flex flex-col gap-2"
-			>
-				<h2 id="skill-works-heading" className="text-lg font-semibold">
-					業務
-				</h2>
-				{works.length === 0 ? (
-					<p className="text-neutral-600">業務がありません</p>
-				) : (
-					<ul className="flex flex-col divide-y divide-neutral-200 rounded-md border border-neutral-200 bg-white">
-						{works.map((work) => (
-							<li
-								key={work.workId}
-								className="flex items-center justify-between gap-3 px-4 py-2"
-							>
-								<span className="min-w-0 break-words">{work.workName}</span>
-								{canManageProficiency ? (
-									<Button
-										size="sm"
-										variant="outline"
-										onClick={() => onRemoveWork(work.workId)}
-									>
-										外す
-									</Button>
-								) : null}
-							</li>
-						))}
-					</ul>
-				)}
-			</section>
-			<section
-				aria-labelledby="skill-people-heading"
-				className="flex flex-col gap-2"
-			>
-				<h2 id="skill-people-heading" className="text-lg font-semibold">
-					社員
-				</h2>
-				{people.length === 0 ? (
-					<p className="text-neutral-600">社員がいません</p>
-				) : (
-					<ul className="flex flex-col gap-3">
-						{people.map((person) => (
-							<li key={person.userId}>
-								<PersonRow
-									person={person}
-									canManageProficiency={canManageProficiency}
-									onConfirmLevel={onConfirmLevel}
-									onRequestSharing={onRequestSharing}
-								/>
-							</li>
-						))}
-					</ul>
-				)}
-				{hiddenPersonCount > 0 ? (
-					<p className="text-sm text-neutral-600">
-						見られない社員 {hiddenPersonCount} 名
-					</p>
-				) : null}
-			</section>
-			<section
-				aria-labelledby="skill-history-heading"
-				className="flex flex-col gap-2"
-			>
-				<h2 id="skill-history-heading" className="text-lg font-semibold">
-					確認の履歴
-				</h2>
-				{assessmentHistory.length === 0 ? (
-					<p className="text-neutral-600">履歴がありません</p>
-				) : (
-					<ul className="flex flex-col divide-y divide-neutral-200 rounded-md border border-neutral-200 bg-white text-sm">
-						{assessmentHistory.map((entry) => (
-							<li
-								key={entry.skillAssessmentId}
-								className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2"
-							>
-								<span className="text-neutral-600">
-									{formatDateOnly(entry.assessedAt)}
-								</span>
-								<span className="font-semibold">{entry.assessedUserName}</span>
-								<span>{skillLevelNames[entry.skillLevel]}</span>
-								<span className="text-neutral-600">
-									{entry.assessmentKind === "supervisorConfirmation"
-										? "確認"
-										: "申告"}
-									・{entry.assessedByUserName}
-								</span>
-							</li>
-						))}
-					</ul>
-				)}
-			</section>
+			{people.length === 0 ? (
+				<p className="rounded-md border border-neutral-200 bg-white p-6 text-center text-neutral-600">
+					社員がいません
+				</p>
+			) : (
+				<>
+					<PersonTable
+						people={people}
+						canManageProficiency={canManageProficiency}
+						onConfirmLevel={onConfirmLevel}
+					/>
+					<PersonCards
+						people={people}
+						canManageProficiency={canManageProficiency}
+						onConfirmLevel={onConfirmLevel}
+					/>
+				</>
+			)}
 		</section>
 	);
 }

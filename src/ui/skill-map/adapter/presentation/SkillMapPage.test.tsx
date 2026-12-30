@@ -12,7 +12,6 @@ const baseProps = (
 ): SkillMapPageProps => ({
 	skills: sampleSkills,
 	people: samplePeople,
-	hiddenPersonCount: 0,
 	organizations: sampleOrganizations,
 	selectedOrganizationId: null,
 	canExportProficiency: true,
@@ -35,7 +34,28 @@ describe("SkillMapPage", () => {
 		expect(screen.queryByRole("link", { name: "CSV 出力" })).toBeNull();
 	});
 
-	it("marks the selected organization with aria-pressed and reports the chosen one", () => {
+	it("lists every organization from the response even when one is selected", () => {
+		render(
+			<SkillMapPage
+				{...baseProps({
+					selectedOrganizationId: "org-general",
+					people: samplePeople.filter(
+						(person) => person.organizationId === "org-general",
+					),
+				})}
+			/>,
+		);
+
+		const group = screen.getByRole("group", { name: "組織" });
+		expect(
+			within(group).getByRole("button", { name: "総務部" }),
+		).toHaveAttribute("aria-pressed", "true");
+		expect(
+			within(group).getByRole("button", { name: "経理部" }),
+		).toHaveAttribute("aria-pressed", "false");
+	});
+
+	it("reports the chosen organization", () => {
 		const onSelectOrganization = vi.fn();
 		render(
 			<SkillMapPage
@@ -45,62 +65,59 @@ describe("SkillMapPage", () => {
 				})}
 			/>,
 		);
-
 		const group = screen.getByRole("group", { name: "組織" });
-		expect(
-			within(group).getByRole("button", { name: "総務部" }),
-		).toHaveAttribute("aria-pressed", "true");
 		fireEvent.click(within(group).getByRole("button", { name: "全体" }));
 		expect(onSelectOrganization).toHaveBeenCalledWith(null);
 	});
 
-	it("shows the confirmed level, the candidate, and 記録なし for each cell", () => {
+	it("shows the badge with the count and median beside it in each cell", () => {
 		render(<SkillMapPage {...baseProps()} />);
 
 		const table = screen.getByRole("table");
 		const satoRow = within(table)
 			.getByRole("rowheader", { name: /佐藤 結衣/ })
 			.closest("tr");
-		const nakamuraRow = within(table)
-			.getByRole("rowheader", { name: /中村 葵/ })
-			.closest("tr");
-		expect(satoRow).not.toBeNull();
-		expect(nakamuraRow).not.toBeNull();
-		expect(
-			within(satoRow as HTMLElement).getByLabelText("確認済み 4 指導できる"),
-		).toBeInTheDocument();
-		expect(
-			within(nakamuraRow as HTMLElement).getByLabelText(
-				"候補 2 支援を受けて実施",
-			),
-		).toBeInTheDocument();
-		expect(within(table).getAllByText("記録なし").length).toBeGreaterThan(0);
+		if (satoRow === null) throw new Error("row for 佐藤 結衣 is missing");
+		expect(within(satoRow).getByText("6回・11分")).toBeTruthy();
+		expect(within(satoRow).getByText("5回・7分")).toBeTruthy();
+		expect(within(satoRow).getByText("2回・30分")).toBeTruthy();
 	});
 
-	it("opens a skill from its header button", () => {
+	it.each([
+		{ name: "a candidate with no recorded occurrence", cell: "0回" },
+		{ name: "an empty cell with neither level nor record", cell: "記録なし" },
+	])("shows $cell for $name", ({ cell }) => {
+		render(<SkillMapPage {...baseProps()} />);
+		expect(screen.getAllByText(cell).length).toBeGreaterThan(0);
+	});
+
+	it("never shows a count of people outside the viewable range", () => {
+		render(<SkillMapPage {...baseProps()} />);
+		expect(screen.queryByText(/見られない社員/)).toBeNull();
+	});
+
+	it("shows the skill-level legend with the candidate and 記録なし", () => {
+		render(<SkillMapPage {...baseProps()} />);
+		expect(screen.getByText("候補")).toBeTruthy();
+		expect(screen.getAllByText("記録なし").length).toBeGreaterThan(0);
+	});
+
+	it("shows the heading and a stateful empty message when there are no skills", () => {
+		render(<SkillMapPage {...baseProps({ skills: [], people: [] })} />);
+		expect(screen.getByRole("heading", { name: "スキルマップ" })).toBeTruthy();
+		expect(screen.getByText("スキルがありません")).toBeTruthy();
+	});
+
+	it("shows the heading and an empty message when there are no people", () => {
+		render(<SkillMapPage {...baseProps({ people: [] })} />);
+		expect(screen.getByRole("heading", { name: "スキルマップ" })).toBeTruthy();
+		expect(screen.getByText("社員がいません")).toBeTruthy();
+	});
+
+	it("reports the skill the viewer chose", () => {
 		const onSelectSkill = vi.fn();
 		render(<SkillMapPage {...baseProps({ onSelectSkill })} />);
-
-		fireEvent.click(
-			within(screen.getByRole("table")).getByRole("button", {
-				name: "勤怠の締め",
-			}),
-		);
-		expect(onSelectSkill).toHaveBeenCalledWith("skill-attendance");
-	});
-
-	it("keeps the heading and shows the empty state when there is no skill", () => {
-		render(<SkillMapPage {...baseProps({ skills: [], people: [] })} />);
-
-		expect(
-			screen.getByRole("heading", { level: 1, name: "スキルマップ" }),
-		).toBeInTheDocument();
-		expect(screen.getByText("スキルがありません")).toBeInTheDocument();
-	});
-
-	it("shows the count of people the viewer cannot see", () => {
-		render(<SkillMapPage {...baseProps({ hiddenPersonCount: 3 })} />);
-
-		expect(screen.getByText("見られない社員 3 名")).toBeInTheDocument();
+		fireEvent.click(screen.getAllByRole("button", { name: "請求書の登録" })[0]);
+		expect(onSelectSkill).toHaveBeenCalledWith("skill-invoice");
 	});
 });

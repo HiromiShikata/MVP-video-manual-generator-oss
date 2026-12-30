@@ -201,11 +201,7 @@ export function App({
 				/>
 			) : null}
 			{skillDetailShown && activeDetailId !== null ? (
-				<SkillDetailScreen
-					key={activeDetailId}
-					skillId={activeDetailId}
-					onBackToSkillMap={() => navigateTo("skills")}
-				/>
+				<SkillDetailScreen key={activeDetailId} skillId={activeDetailId} />
 			) : null}
 			{userSkillsShown && activeDetailId !== null ? (
 				<UserSkillsScreen key={activeDetailId} userId={activeDetailId} />

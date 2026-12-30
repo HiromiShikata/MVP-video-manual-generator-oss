@@ -16,7 +16,7 @@ describe("SkillLevelBadge", () => {
 
 		const badge = screen.getByLabelText("候補 2 支援を受けて実施");
 		expect(badge).toHaveAttribute("data-skill-level-kind", "candidate");
-		expect(badge).toHaveTextContent("支援を受けて実施（候補）");
+		expect(badge).toHaveTextContent("支援を受けて実施");
 	});
 
 	it("hides the name when showName is off", () => {

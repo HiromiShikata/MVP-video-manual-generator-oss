@@ -12,7 +12,6 @@ const skillMapPageMeta = {
 	args: {
 		skills: sampleSkills,
 		people: samplePeople,
-		hiddenPersonCount: 0,
 		organizations: sampleOrganizations,
 		selectedOrganizationId: null,
 		canExportProficiency: true,
@@ -33,7 +32,6 @@ export const FilteredToGeneralAffairs: SkillMapPageStory = {
 		people: samplePeople.filter(
 			(person) => person.organizationId === "org-general",
 		),
-		hiddenPersonCount: 3,
 	},
 };
 

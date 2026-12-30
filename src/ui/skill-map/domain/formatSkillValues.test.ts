@@ -3,6 +3,7 @@ import type { SkillNextRequirement } from "../../../domain/skill/skillLevelRules
 import {
 	formatDateOnly,
 	formatMinutes,
+	formatOccurrenceAndMedian,
 	formatSkillNextRequirement,
 } from "./formatSkillValues";
 
@@ -16,15 +17,33 @@ describe("formatSkillValues", () => {
 		expect(formatMinutes(seconds)).toBe(expected);
 	});
 
-	it.each([
-		{ isoUtc: null, expected: "-" },
-		{ isoUtc: "2026-12-20T03:00:00.000Z", expected: "2026-12-20" },
-	])("keeps the UTC date of $isoUtc", ({ isoUtc, expected }) => {
-		expect(formatDateOnly(isoUtc)).toBe(expected);
+	it("shows null as a dash", () => {
+		expect(formatDateOnly(null)).toBe("-");
 	});
 
+	it("shows the date in the viewer's local time zone", () => {
+		const localNoon = new Date(2026, 11, 24, 12, 0, 0);
+		expect(formatDateOnly(localNoon.toISOString())).toBe("2026/12/24");
+	});
+
+	it.each([
+		{ occurrenceCount: 0, medianDurationSeconds: null, expected: "0回" },
+		{ occurrenceCount: 6, medianDurationSeconds: 660, expected: "6回・11分" },
+		{ occurrenceCount: 1, medianDurationSeconds: null, expected: "1回" },
+	])(
+		"formats $occurrenceCount occurrences and median $medianDurationSeconds",
+		({ occurrenceCount, medianDurationSeconds, expected }) => {
+			expect(
+				formatOccurrenceAndMedian(occurrenceCount, medianDurationSeconds),
+			).toBe(expected);
+		},
+	);
+
 	it.each<{ requirement: SkillNextRequirement; expected: string }>([
-		{ requirement: { kind: "readCurrentManual" }, expected: "手順書を読む" },
+		{
+			requirement: { kind: "readCurrentManual" },
+			expected: "マニュアルを読む",
+		},
 		{
 			requirement: { kind: "recordOccurrences", remainingOccurrenceCount: 2 },
 			expected: "あと 2 回の実施",
@@ -39,7 +58,7 @@ describe("formatSkillValues", () => {
 				currentMedianSeconds: 1500,
 				limitSeconds: 1320,
 			},
-			expected: "1 回の時間を 22分 以内にする",
+			expected: "中央値 22 分以内",
 		},
 		{
 			requirement: { kind: "shareManual" },

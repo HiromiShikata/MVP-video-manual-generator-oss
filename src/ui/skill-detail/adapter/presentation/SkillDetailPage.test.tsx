@@ -1,97 +1,93 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { samplePeople } from "../../../skill-map/adapter/presentation/skillMapSamples";
 import { SkillDetailPage, type SkillDetailPageProps } from "./SkillDetailPage";
+import { skillDetailSamplePeople } from "./skillDetailSamples";
 
 const props = (
 	overrides: Partial<SkillDetailPageProps> = {},
 ): SkillDetailPageProps => ({
 	skillName: "請求書の登録",
-	independentPersonCount: 1,
-	referenceDurationSeconds: 660,
-	durationLimitSeconds: 1320,
+	independentPersonCount: 4,
+	referenceDurationSeconds: 720,
+	durationLimitSeconds: 1440,
 	manual: {
 		manualId: "manual-invoice",
-		manualVersionNumber: 2,
-		readPersonCount: 3,
+		manualVersionNumber: 3,
+		readPersonCount: 8,
 	},
-	works: [{ workId: "work-1", workName: "請求書の登録" }],
-	people: samplePeople.map((person) => ({
-		userId: person.userId,
-		userName: person.userName,
-		organizationId: person.organizationId,
-		organizationName: person.organizationName,
-		confirmed: null,
-		selfReport: null,
-		candidateLevel: null,
-		occurrenceCount: 0,
-		medianDurationSeconds: null,
-		lastPerformedAt: null,
-		manualReadAt: null,
-		nextRequirement: { kind: "readCurrentManual" },
-	})),
-	hiddenPersonCount: 0,
+	works: [{ workId: "work-register", workName: "請求書を登録する" }],
+	people: skillDetailSamplePeople,
 	canManageProficiency: true,
-	assessmentHistory: [],
-	onBackToSkillMap: () => {},
 	onRemoveWork: () => {},
 	onConfirmLevel: () => {},
-	onRequestSharing: () => {},
+	onOpenSharingRequest: () => {},
 	...overrides,
 });
 
 describe("SkillDetailPage", () => {
-	it("keeps the skill name as the page heading and shows the summary", () => {
+	it("shows the five summary values with the level-3 limit and the manual version", () => {
 		render(<SkillDetailPage {...props()} />);
+		expect(screen.getByText("段階 3 の上限")).toBeTruthy();
+		expect(screen.getByText("24")).toBeTruthy();
+		expect(screen.getByText("版 3")).toBeTruthy();
+		expect(screen.getByText("8")).toBeTruthy();
+	});
 
+	it("shows the person table with count, median, question count and the confirm button", () => {
+		render(<SkillDetailPage {...props()} />);
+		const table = screen.getByRole("table");
+		const satoRow = within(table)
+			.getByRole("rowheader", { name: /佐藤 結衣/ })
+			.closest("tr");
+		if (satoRow === null) throw new Error("row for 佐藤 結衣 is missing");
+		expect(within(satoRow).getByText("6 回")).toBeTruthy();
+		expect(within(satoRow).getByText("11 分")).toBeTruthy();
+		expect(within(satoRow).getByText("1 件")).toBeTruthy();
 		expect(
-			screen.getByRole("heading", { level: 1, name: "請求書の登録" }),
-		).toBeInTheDocument();
-		expect(screen.getByText("あり（読了 3 名）")).toBeInTheDocument();
-		expect(screen.getByText("11分")).toBeInTheDocument();
+			within(satoRow).getByRole("button", { name: "習熟度を確認" }),
+		).toBeTruthy();
 	});
 
-	it("removes a linked work only when the viewer can manage proficiency", () => {
-		const onRemoveWork = vi.fn();
-		const { unmount } = render(
-			<SkillDetailPage {...props({ onRemoveWork })} />,
+	it("opens the sharing request from the header button, not per person", () => {
+		const onOpenSharingRequest = vi.fn();
+		render(<SkillDetailPage {...props({ onOpenSharingRequest })} />);
+		expect(screen.getAllByRole("button", { name: "共有を依頼" })).toHaveLength(
+			1,
 		);
-		fireEvent.click(screen.getByRole("button", { name: "外す" }));
-		expect(onRemoveWork).toHaveBeenCalledWith("work-1");
-		unmount();
+		fireEvent.click(screen.getByRole("button", { name: "共有を依頼" }));
+		expect(onOpenSharingRequest).toHaveBeenCalledTimes(1);
+	});
 
+	it("hides the header sharing button and the confirm buttons without the permission", () => {
 		render(<SkillDetailPage {...props({ canManageProficiency: false })} />);
-		expect(screen.queryByRole("button", { name: "外す" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "共有を依頼" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "習熟度を確認" })).toBeNull();
 	});
 
-	it("requests sharing and confirms a level for the chosen person", () => {
-		const onRequestSharing = vi.fn();
+	it("reports the person whose level the viewer wants to confirm", () => {
 		const onConfirmLevel = vi.fn();
-		render(
-			<SkillDetailPage {...props({ onRequestSharing, onConfirmLevel })} />,
-		);
-
-		const row = screen.getByText("佐藤 結衣").closest("li");
-		expect(row).not.toBeNull();
+		render(<SkillDetailPage {...props({ onConfirmLevel })} />);
+		const table = screen.getByRole("table");
+		const satoRow = within(table)
+			.getByRole("rowheader", { name: /佐藤 結衣/ })
+			.closest("tr");
+		if (satoRow === null) throw new Error("row for 佐藤 結衣 is missing");
 		fireEvent.click(
-			within(row as HTMLElement).getByRole("button", { name: "共有を依頼" }),
+			within(satoRow).getByRole("button", { name: "習熟度を確認" }),
 		);
-		fireEvent.click(
-			within(row as HTMLElement).getByRole("button", { name: "習熟度を確認" }),
-		);
-
-		expect(onRequestSharing).toHaveBeenCalledWith("user-sato");
 		expect(onConfirmLevel).toHaveBeenCalledWith("user-sato");
 	});
 
-	it("shows the empty states under the heading when nothing is recorded", () => {
+	it("never shows a hidden person count", () => {
+		render(<SkillDetailPage {...props()} />);
+		expect(screen.queryByText(/見られない社員/)).toBeNull();
+	});
+
+	it("keeps the heading and shows an empty message with no people", () => {
 		render(
 			<SkillDetailPage {...props({ people: [], works: [], manual: null })} />,
 		);
-
-		expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
-		expect(screen.getByText("社員がいません")).toBeInTheDocument();
-		expect(screen.getByText("業務がありません")).toBeInTheDocument();
-		expect(screen.getByText("履歴がありません")).toBeInTheDocument();
+		expect(screen.getByRole("heading", { name: "請求書の登録" })).toBeTruthy();
+		expect(screen.getByText("社員がいません")).toBeTruthy();
 	});
 });
