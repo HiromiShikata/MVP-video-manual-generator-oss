@@ -14,7 +14,12 @@ import {
 	e2eLoginEmail,
 	e2eLoginPassword,
 	e2eOrganizationName,
+	e2ePersonDisplayName,
+	e2ePersonLoginEmail,
+	e2ePersonLoginPassword,
 	e2ePositionName,
+	e2eSkillId,
+	e2eSkillName,
 	e2eTenantName,
 	e2eVoiceSharingRequestId,
 	e2eWorkId,
@@ -40,6 +45,25 @@ const statements = buildInitialAccountStatements({
 	displayName: e2eDisplayName,
 	loginEmail: e2eLoginEmail,
 	passwordHash: await hashPassword(e2eLoginPassword),
+	createdAt: new Date().toISOString() as UtcIso8601,
+});
+
+const personStatements = buildInitialAccountStatements({
+	tenantId,
+	tenantName: e2eTenantName,
+	organizationId: "organization-e2e" as OrganizationId,
+	organizationName: e2eOrganizationName,
+	positionId: "position-e2e" as PositionId,
+	positionRank: 1,
+	positionName: e2ePositionName,
+	roleId: "role-e2e-person" as RoleId,
+	roleKind: "tenantDefined",
+	roleName: "E2E 担当者ロール",
+	permissionCodes: ["shareKnowledge"],
+	userId: "user-e2e-person" as UserId,
+	displayName: e2ePersonDisplayName,
+	loginEmail: e2ePersonLoginEmail,
+	passwordHash: await hashPassword(e2ePersonLoginPassword),
 	createdAt: new Date().toISOString() as UtcIso8601,
 });
 
@@ -69,6 +93,25 @@ process.stdout.write(
 		`INSERT INTO work_sharing_requests (work_sharing_request_id, recipient_user_id, work_id, delivered_at, estimated_required_minutes, request_status) VALUES ('${e2eVoiceSharingRequestId}', 'user-e2e-owner', '${e2eWorkId}', '2026-12-23T00:00:00.000Z', 30, 'unanswered');`,
 	].join("\n")}\n`,
 );
+for (const statement of personStatements) {
+	let valueIndex = 0;
+	const query = statement.query.replaceAll("?", () =>
+		sqlLiteral(statement.values[valueIndex++]),
+	);
+	process.stdout.write(`${query};\n`);
+}
+
+process.stdout.write(`
+INSERT INTO skills (skill_id, tenant_id, normalized_skill_name, skill_name, created_by_user_id, created_at)
+VALUES ('${e2eSkillId}', '${tenantId}', '${e2eSkillName}', '${e2eSkillName}', 'user-e2e-owner', '2026-12-20T00:00:00.000Z');
+INSERT INTO skill_works (skill_id, tenant_id, work_id, link_status)
+VALUES ('${e2eSkillId}', '${tenantId}', '${e2eWorkId}', 'linked');
+INSERT INTO work_occurrences (work_id, recording_id, worker_user_id, start_offset_seconds, end_offset_seconds)
+VALUES ('${e2eWorkId}', 'recording-e2e-monthly-close', 'user-e2e-person', 120, 720),
+	('${e2eWorkId}', 'recording-e2e-monthly-close', 'user-e2e-person', 1000, 1900),
+	('${e2eWorkId}', 'recording-e2e-monthly-close', 'user-e2e-person', 2000, 3200);
+`);
+
 process.stdout.write(`
 INSERT INTO work_analyses (work_analysis_id, tenant_id, analyzed_at, analyzed_recording_day_count)
 VALUES ('work-analysis-manual-e2e', '${tenantId}', '2026-12-22T00:00:00.000Z', 3);

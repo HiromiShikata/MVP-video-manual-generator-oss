@@ -36,7 +36,7 @@ function Metric({
 	unit: string;
 }) {
 	return (
-		<div className="flex flex-col gap-1 rounded-md border border-neutral-200 bg-white p-4">
+		<div className="flex flex-row items-baseline justify-between gap-3 rounded-md border border-neutral-200 bg-white px-4 py-3 md:flex-col md:justify-start md:gap-1 md:p-4">
 			<span className="text-xs text-neutral-600">{label}</span>
 			<span className="text-sm font-semibold">
 				<span className="text-2xl">{value}</span>
@@ -62,7 +62,7 @@ function Summary({
 	const referenceMinutes = minutesOf(referenceDurationSeconds);
 	const limitMinutes = minutesOf(durationLimitSeconds);
 	return (
-		<dl className="grid grid-cols-2 gap-3 md:grid-cols-5">
+		<dl className="flex flex-col gap-2 md:grid md:grid-cols-5 md:gap-3">
 			<Metric
 				label="一人で実施"
 				value={String(independentPersonCount)}

@@ -78,12 +78,14 @@ export function AppShell({
 							<span className="block">
 								{currentUser.organizationNames.map((name) => (
 									<span key={name}>
-										<span>{name}</span> 組織{" "}
+										<span>{name}</span>
+										{skillMapEnabled ? null : " 組織"}{" "}
 									</span>
 								))}
 								{currentUser.positionNames.map((name) => (
 									<span key={name}>
-										<span>{name}</span> 役職{" "}
+										<span>{name}</span>
+										{skillMapEnabled ? null : " 役職"}{" "}
 									</span>
 								))}
 							</span>
@@ -95,7 +97,11 @@ export function AppShell({
 				<aside className="w-full border-b border-sidebar-line bg-sidebar p-4 text-sidebar-ink md:w-64 md:shrink-0 md:border-b-0 md:border-r md:border-sidebar-line">
 					<nav
 						aria-label="メインメニュー"
-						className="flex flex-wrap gap-1 md:block md:space-y-1"
+						className={
+							skillMapEnabled
+								? "flex flex-nowrap gap-1 overflow-x-auto md:block md:space-y-1"
+								: "flex flex-wrap gap-1 md:block md:space-y-1"
+						}
 					>
 						{primaryRouteCodes.map((code) => link(code))}
 						{skillMapEnabled ? link("skills") : null}
