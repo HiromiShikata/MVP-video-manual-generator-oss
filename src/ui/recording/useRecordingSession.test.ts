@@ -1942,7 +1942,8 @@ describe("useRecordingSession analysis capture", () => {
 				.spyOn(document, "createElement")
 				.mockImplementation(((tagName: string) => {
 					if (tagName === "video") return video as unknown as HTMLVideoElement;
-					if (tagName === "canvas") return canvas as unknown as HTMLCanvasElement;
+					if (tagName === "canvas")
+						return canvas as unknown as HTMLCanvasElement;
 					return document.createElementNS(
 						"http://www.w3.org/1999/xhtml",
 						tagName,
@@ -1956,7 +1957,9 @@ describe("useRecordingSession analysis capture", () => {
 					uploadAudioSegment: vi.fn().mockResolvedValue(undefined),
 					uploadFrame,
 					stopRecording: vi.fn().mockResolvedValue(undefined),
-					startRecording: vi.fn().mockResolvedValue({ recordingId: "recording" }),
+					startRecording: vi
+						.fn()
+						.mockResolvedValue({ recordingId: "recording" }),
 				}),
 			);
 			await act(async () => {
@@ -1975,7 +1978,9 @@ describe("useRecordingSession analysis capture", () => {
 			expect(video.play).toHaveBeenCalledOnce();
 			expect(canvas.width).toBe(1280);
 			expect(canvas.height).toBe(720);
-			expect(uploadFrame.mock.calls.map((call) => [call[1], call[2][0]])).toEqual(
+			expect(
+				uploadFrame.mock.calls.map((call) => [call[1], call[2][0]]),
+			).toEqual(
 				Array.from(
 					{ length: 120000 / frameIntervalMilliseconds + 1 },
 					(_, index) => [index * (frameIntervalMilliseconds / 1000), 9],
