@@ -80,7 +80,8 @@ export function UsersPage({
 		"組織",
 		"役職",
 		"ロール",
-		...(userEditEnabled ? [] : ["今日の利用", "状態"]),
+		"今日の利用",
+		"状態",
 	];
 	const update = (field: keyof CreateUserInput, value: string) =>
 		setForm((current) => ({ ...current, [field]: value }));
@@ -293,24 +294,22 @@ export function UsersPage({
 								>
 									{user.roleName}
 								</td>
-								{userEditEnabled ? null : (
-									<>
-										<td
-											data-label="今日の利用"
-											className="flex justify-between gap-4 px-4 py-2 before:shrink-0 before:font-normal before:text-neutral-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-4 md:before:hidden"
-										>
-											{user.todayUsageCount} / 10
-										</td>
-										<td
-											data-label="状態"
-											className="flex justify-between gap-4 px-4 py-2 before:shrink-0 before:font-normal before:text-neutral-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-4 md:before:hidden"
-										>
-											<span className="rounded-full border border-neutral-300 px-2 py-1 text-xs">
-												{user.accountStatus === "active" ? "有効" : "停止"}
-											</span>
-										</td>
-									</>
-								)}
+								<>
+									<td
+										data-label="今日の利用"
+										className="flex justify-between gap-4 px-4 py-2 before:shrink-0 before:font-normal before:text-neutral-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-4 md:before:hidden"
+									>
+										{user.todayUsageCount} / 10
+									</td>
+									<td
+										data-label="状態"
+										className="flex justify-between gap-4 px-4 py-2 before:shrink-0 before:font-normal before:text-neutral-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-4 md:before:hidden"
+									>
+										<span className="rounded-full border border-neutral-300 px-2 py-1 text-xs">
+											{user.accountStatus === "active" ? "有効" : "停止"}
+										</span>
+									</td>
+								</>
 								{userEditEnabled &&
 								canEditUsers &&
 								user.userId !== undefined ? (
