@@ -27,6 +27,7 @@ import { consumeDailyOperation } from "../domain/usage/consumeDailyOperation";
 import {
 	MANUAL_FEATURE_FLAG,
 	RECORDING_FEATURE_FLAG,
+	SKILL_MAP_FEATURE_FLAG,
 	WORK_LIST_FEATURE_FLAG,
 	WORK_SHARING_FEATURE_FLAG,
 } from "../featureFlags";
@@ -40,6 +41,7 @@ import {
 } from "./rateLimiters";
 import { createSharingEndManualGeneration } from "./sharingEndManualGeneration";
 import { handleSharingRoute } from "./sharingRoutes";
+import { handleSkillRequest, isSkillMapPath } from "./skillRoutes";
 
 const worker = {
 	async fetch(
@@ -186,6 +188,18 @@ const worker = {
 				}),
 			);
 			if (manualResponse !== null) return manualResponse;
+		}
+		if (
+			environment.DB !== undefined &&
+			isFeatureFlagEnabled(featureFlags, SKILL_MAP_FEATURE_FLAG) &&
+			isSkillMapPath(requestUrl.pathname)
+		) {
+			const skillResponse = await handleSkillRequest(request, {
+				database: environment.DB,
+				viewerResolver:
+					environment.viewerResolver ?? createD1ViewerResolver(environment.DB),
+			});
+			if (skillResponse !== null) return skillResponse;
 		}
 
 		if (!requestUrl.pathname.startsWith("/api/")) {
