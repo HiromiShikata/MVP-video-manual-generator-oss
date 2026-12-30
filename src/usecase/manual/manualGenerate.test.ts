@@ -898,6 +898,19 @@ describe("manualGenerate step scene frames", () => {
 			stepWriterCalls[0]?.frames?.some((frame) => frame.offsetSeconds === 18),
 		).toBe(true);
 	});
+
+	it("rejects when a listed recording frame cannot be read", async () => {
+		const { dependencies, stepWriterCalls } = createFakes({
+			stepScenesEnabled: true,
+			recordingFrames: [frameAt(RECORDING_ID, 15)],
+		});
+		dependencies.frameSource.readRecordingFrame = async () => null;
+
+		await expect(manualGenerate(dependencies)(request)).rejects.toThrow(
+			"Missing recording frame",
+		);
+		expect(stepWriterCalls).toHaveLength(0);
+	});
 });
 
 describe("manualGenerate with manual-step-scenes disabled", () => {
