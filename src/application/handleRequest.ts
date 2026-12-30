@@ -332,6 +332,21 @@ export const handleRequest = async (
 		const viewableSetChanges =
 			[...requestedViewableIds].sort().join("\n") !==
 			[...currentViewableOrganizationIds].sort().join("\n");
+		const positionSetChanges =
+			[...assignments]
+				.map(
+					(assignment) =>
+						`${(assignment as Record<string, string>).organizationId}:${(assignment as Record<string, string>).positionId}`,
+				)
+				.sort()
+				.join("\n") !==
+			[...user.userOrganizationPositions]
+				.map(
+					(assignment) =>
+						`${assignment.organizationId}:${assignment.positionId}`,
+				)
+				.sort()
+				.join("\n");
 		const callerCanViewAcrossOrganizations = currentRoles.some(
 			(role) =>
 				role.tenantId === currentUser.tenantId &&
@@ -340,6 +355,10 @@ export const handleRequest = async (
 		if (
 			requestedRoles.length !== roleIds.length ||
 			requestedRoles.some((role) => role.roleKind === "superUser") ||
+			(!callerIsTenantAdministrator &&
+				positionSetChanges &&
+				(user.userId === currentUser.userId ||
+					!callerCanViewAcrossOrganizations)) ||
 			(!callerIsTenantAdministrator &&
 				viewableSetChanges &&
 				(user.userId === currentUser.userId ||
