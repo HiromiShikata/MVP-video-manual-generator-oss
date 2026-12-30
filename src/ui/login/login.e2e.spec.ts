@@ -7,6 +7,8 @@ import {
 	e2eWrongPassword,
 } from "../../e2e/loginFixture";
 
+test.use({ storageState: { cookies: [], origins: [] } });
+
 const mainMenuEntries = ["依頼", "録画", "業務", "マニュアル"];
 
 test("a wrong password is refused, then the correct login shows the header and sidebar", async ({

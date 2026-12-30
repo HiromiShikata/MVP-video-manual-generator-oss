@@ -13,6 +13,7 @@ const viewer: User = {
 	userOrganizationPositions: [
 		{ userId: "viewer", organizationId: "org-a", positionId: "senior" },
 	],
+	userOrganizations: [],
 	accountStatus: "active",
 };
 

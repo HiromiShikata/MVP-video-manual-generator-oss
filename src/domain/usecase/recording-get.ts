@@ -1,3 +1,4 @@
+import { USER_EDIT_FEATURE_FLAG } from "../../featureFlags";
 import { canViewRecording } from "../permission/canViewRecording";
 import type { Recording } from "../recording/Recording";
 import type { RecordingSegment } from "../recording/RecordingSegment";
@@ -21,7 +22,11 @@ export const recordingGet = async (
 	},
 	viewer: User,
 	recordingId: RecordingId,
+	featureFlags: ReadonlySet<string> = new Set(),
 ): Promise<RecordingGetOutcome> => {
+	const visibilityViewer = featureFlags.has(USER_EDIT_FEATURE_FLAG)
+		? viewer
+		: { ...viewer, userOrganizations: [] };
 	const recording =
 		await deps.recordingRepository.findRecordingById(recordingId);
 	if (recording == null) return { status: "error", reason: "notFound" };
@@ -31,12 +36,14 @@ export const recordingGet = async (
 	if (recorder === null || recorder.userId !== recording.recorderUserId)
 		return { status: "error", reason: "notFound" };
 	const [positions, tenantRoles, superUserRoles] = await Promise.all([
-		deps.userDirectory.listPositionsByTenantId(viewer.tenantId),
-		deps.userDirectory.listRolesByTenantId(viewer.tenantId),
+		deps.userDirectory.listPositionsByTenantId(visibilityViewer.tenantId),
+		deps.userDirectory.listRolesByTenantId(visibilityViewer.tenantId),
 		deps.userDirectory.listSuperUserRoles(),
 	]);
 	const roles = [...tenantRoles, ...superUserRoles];
-	if (!canViewRecording({ viewer, recorder, positions, roles }))
+	if (
+		!canViewRecording({ viewer: visibilityViewer, recorder, positions, roles })
+	)
 		return { status: "error", reason: "notFound" };
 	const segments = (
 		await deps.recordingSegmentRepository.listSegments(recordingId)

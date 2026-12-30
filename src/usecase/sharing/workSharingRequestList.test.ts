@@ -13,6 +13,7 @@ const user = (
 	loginEmail: `${id}@x.test`,
 	roleIds: [],
 	userOrganizationPositions: [],
+	userOrganizations: [],
 	accountStatus,
 });
 const req = (

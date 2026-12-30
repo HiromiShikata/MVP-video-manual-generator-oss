@@ -20,6 +20,7 @@ const viewer: User = {
 	loginEmail: "user@example.test",
 	roleIds: [],
 	userOrganizationPositions: [],
+	userOrganizations: [],
 	accountStatus: "active",
 };
 

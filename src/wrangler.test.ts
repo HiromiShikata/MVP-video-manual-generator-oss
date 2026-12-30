@@ -53,6 +53,31 @@ describe("Wrangler deployment environments", () => {
 			production.r2_buckets[0].bucket_name,
 		);
 	});
+
+	it.each([
+		{ environmentName: "staging", expected: true },
+		{ environmentName: "production", expected: false },
+	])(
+		"configures user-edit only for $environmentName",
+		({ environmentName, expected }) => {
+			const environment = wranglerConfiguration.env[
+				environmentName
+			] as (typeof wranglerConfiguration.env)[string] & {
+				vars?: { FEATURE_FLAGS?: string };
+			};
+			const flags = environment.vars?.FEATURE_FLAGS?.split(",") ?? [];
+			expect(flags.includes("user-edit")).toBe(expected);
+		},
+	);
+
+	it("does not enable user-edit in the top-level default", () => {
+		const configuration = parse(readFileSync("wrangler.toml", "utf8")) as {
+			vars?: { FEATURE_FLAGS?: string };
+		};
+		expect(configuration.vars?.FEATURE_FLAGS?.split(",") ?? []).not.toContain(
+			"user-edit",
+		);
+	});
 });
 
 describe("Wrangler development rate-limit switch", () => {

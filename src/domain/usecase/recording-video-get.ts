@@ -37,8 +37,9 @@ export const recordingVideoGet = async (
 	},
 	viewer: User,
 	recordingId: RecordingId,
+	featureFlags: ReadonlySet<string> = new Set(),
 ): Promise<RecordingVideoGetOutcome> => {
-	const detail = await recordingGet(deps, viewer, recordingId);
+	const detail = await recordingGet(deps, viewer, recordingId, featureFlags);
 	if (detail.status === "error") return detail;
 	if (detail.recording.recordingStatus === "failed")
 		return { status: "error", reason: "recordingFailed" };

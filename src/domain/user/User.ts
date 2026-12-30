@@ -1,3 +1,4 @@
+import type { UserOrganization } from "../organization/UserOrganization";
 import type { UserOrganizationPosition } from "../organization/UserOrganizationPosition";
 import type { RoleId, TenantId, UserId } from "../shared/ids";
 
@@ -10,5 +11,6 @@ export interface User {
 	loginEmail: string;
 	roleIds: RoleId[];
 	userOrganizationPositions: UserOrganizationPosition[];
+	userOrganizations: UserOrganization[];
 	accountStatus: AccountStatus;
 }

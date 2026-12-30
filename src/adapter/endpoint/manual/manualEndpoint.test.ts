@@ -2,9 +2,17 @@ import { describe, expect, it, vi } from "vitest";
 import type { ManualDocument } from "../../../domain/manual/createManualDocument";
 import type { Manual } from "../../../domain/manual/Manual";
 import type { ManualVersion } from "../../../domain/manual/ManualVersion";
-import type { ManualId, TenantId, UserId } from "../../../domain/shared/ids";
+import type {
+	ManualId,
+	OrganizationId,
+	PositionId,
+	TenantId,
+	UserId,
+} from "../../../domain/shared/ids";
 import type { UtcIso8601 } from "../../../domain/shared/UtcIso8601";
+import type { UserDirectory } from "../../../domain/usecase/ports";
 import type { User } from "../../../domain/user/User";
+import { USER_EDIT_FEATURE_FLAG } from "../../../featureFlags";
 import type {
 	ManualDocumentStore,
 	ManualLookup,
@@ -15,6 +23,14 @@ import type {
 } from "../../../usecase/manual/manualPorts";
 import type { ManualEndpointDependencies } from "./manualEndpoint";
 import { handleManualRequest } from "./manualEndpoint";
+
+const emptyUserDirectory: UserDirectory = {
+	findUserById: async () => null,
+	listUsersByTenantId: async () => [],
+	listPositionsByTenantId: async () => [],
+	listRolesByTenantId: async () => [],
+	listSuperUserRoles: async () => [],
+};
 
 const manualId = "manual-1" as ManualId;
 const tenantId = "tenant-1" as TenantId;
@@ -27,6 +43,7 @@ const viewer: User = {
 	loginEmail: "viewer@example.test",
 	roleIds: [],
 	userOrganizationPositions: [],
+	userOrganizations: [],
 	accountStatus: "active",
 };
 const manual: Manual = {
@@ -182,6 +199,8 @@ const makeDependencies = (
 	const base = {
 		viewerResolver,
 		manualLookup,
+		userDirectory: emptyUserDirectory,
+		featureFlags: new Set<string>(),
 		manualRepository,
 		manualDocumentStore,
 		manualVideoStore,
@@ -1161,5 +1180,88 @@ describe("manual detail reads", () => {
 		);
 		expect(response?.status).toBe(404);
 		expect(await response?.json()).toEqual({ error: "notFound" });
+	});
+});
+
+describe("manual visibility with the user-edit flag", () => {
+	const organizationOne = "organization-1" as OrganizationId;
+	const organizationTwo = "organization-2" as OrganizationId;
+	const viewerInOrganizationOne: User = {
+		...viewer,
+		userOrganizations: [{ userId: viewerId, organizationId: organizationOne }],
+	};
+	const recorderIn = (
+		userId: string,
+		organizationId: OrganizationId,
+	): User => ({
+		...viewer,
+		userId: userId as UserId,
+		userOrganizations: [],
+		userOrganizationPositions: [
+			{
+				userId: userId as UserId,
+				organizationId,
+				positionId: "position-1" as PositionId,
+			},
+		],
+	});
+	const recorders = [
+		recorderIn("recorder-visible", organizationOne),
+		recorderIn("recorder-hidden", organizationTwo),
+	];
+	const directory: UserDirectory = {
+		findUserById: async (userId: UserId) =>
+			recorders.find((recorder) => recorder.userId === userId) ?? null,
+		listUsersByTenantId: async () => recorders,
+		listPositionsByTenantId: async () => [],
+		listRolesByTenantId: async () => [],
+		listSuperUserRoles: async () => [],
+	};
+	const flagOnOverrides = {
+		featureFlags: new Set([USER_EDIT_FEATURE_FLAG]),
+		userDirectory: directory,
+	};
+
+	it("serves a manual to a same-tenant viewer who cannot see its source recording's organization", async () => {
+		const fakes = makeDependencies(viewerInOrganizationOne, flagOnOverrides);
+		const response = await handleManualRequest(
+			request(`/api/manuals/${manualId}`),
+			fakes.dependencies,
+		);
+		expect(response?.status).toBe(200);
+	});
+
+	it("lists every tenant manual with the flag on, regardless of recorder organizations", async () => {
+		const fakes = makeDependencies(viewerInOrganizationOne, flagOnOverrides);
+		const summaries = [
+			{ manualId: "manual-visible", workId: "work-1", workName: "Visible" },
+			{ manualId: "manual-hidden", workId: "work-2", workName: "Hidden" },
+		];
+		fakes.manualSummaryRepository.listManualSummariesByTenantId.mockResolvedValue(
+			summaries,
+		);
+		const response = await handleManualRequest(
+			request("/api/manuals"),
+			fakes.dependencies,
+		);
+		expect(await response?.json()).toEqual(summaries);
+	});
+
+	it("lists every tenant manual without recorder checks when the flag is off", async () => {
+		const fakes = makeDependencies(viewerInOrganizationOne, {
+			userDirectory: directory,
+		});
+		const summaries = [
+			{ manualId: "manual-visible", workId: "work-1", workName: "Visible" },
+			{ manualId: "manual-hidden", workId: "work-2", workName: "Hidden" },
+		];
+		fakes.manualSummaryRepository.listManualSummariesByTenantId.mockResolvedValue(
+			summaries,
+		);
+		const response = await handleManualRequest(
+			request("/api/manuals"),
+			fakes.dependencies,
+		);
+		expect(await response?.json()).toEqual(summaries);
 	});
 });

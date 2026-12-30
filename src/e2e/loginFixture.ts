@@ -11,3 +11,5 @@ export const e2eWorkName = "E2E 月次締め処理";
 export const e2eWorkSharingRequestId = "work-sharing-request-e2e";
 export const e2eWorkId = "work-e2e-monthly-close";
 export const e2eVoiceSharingRequestId = "work-sharing-request-voice-e2e";
+
+export const ownerStorageStatePath = "test-results/owner-storage-state.json";

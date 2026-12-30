@@ -38,6 +38,7 @@ export const WorkListGetUseCase =
 		workListRepository: WorkListRepository;
 		recordingRepository: RecordingRepository;
 		userDirectory: UserDirectory;
+		featureFlags?: ReadonlySet<string>;
 	}) =>
 	async (viewer: User): Promise<WorkListGetResult> => {
 		if (viewer.accountStatus !== "active") return { status: "forbidden" };
@@ -77,6 +78,7 @@ export const WorkListGetUseCase =
 				userDirectory: dependencies.userDirectory,
 			},
 			viewer,
+			dependencies.featureFlags,
 		);
 		const visibleOccurrences = filterWorkOccurrencesForViewer({
 			occurrences: snapshot.occurrences,

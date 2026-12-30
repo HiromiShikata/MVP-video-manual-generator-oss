@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { CurrentUser } from "../currentUser";
+import { toUserEditForm } from "./toUserEditForm";
 import { toUserRows, type UserResponseItem } from "./toUserRows";
 import {
 	type CreateUserInput,
@@ -7,12 +8,16 @@ import {
 	type PositionOption,
 	type RoleOption,
 	type TenantOption,
+	type UpdateUserInput,
 	UsersPage,
 } from "./UsersPage";
+
 export function UsersPageContainer({
 	currentUser,
+	userEditEnabled = false,
 }: {
 	currentUser: CurrentUser;
+	userEditEnabled?: boolean;
 }) {
 	const [users, setUsers] = useState<ReturnType<typeof toUserRows>>([]);
 	const [organizations, setOrganizations] = useState<OrganizationOption[]>([]);
@@ -20,6 +25,9 @@ export function UsersPageContainer({
 	const [roles, setRoles] = useState<RoleOption[]>([]);
 	const [tenants, setTenants] = useState<TenantOption[] | undefined>(undefined);
 	const [errorMessage, setErrorMessage] = useState<string>();
+	const canEditUsers =
+		currentUser.roleKind === "tenantAdministrator" ||
+		currentUser.permissionCodes.includes("registerUser");
 	const load = useCallback(async () => {
 		const [userResponse, organizationResponse, positionResponse, roleResponse] =
 			await Promise.all([
@@ -36,7 +44,19 @@ export function UsersPageContainer({
 			setTenants(tenantBody.tenants);
 		}
 		const userBody = (await userResponse.json()) as {
-			users: UserResponseItem[];
+			users: Array<
+				Omit<
+					UserResponseItem,
+					"roleIds" | "userOrganizationPositions" | "userOrganizations"
+				> & {
+					roleIds?: string[];
+					userOrganizationPositions?: {
+						organizationId: string;
+						positionId: string;
+					}[];
+					userOrganizations?: { organizationId: string }[];
+				}
+			>;
 			todayUsageCounts?: {
 				userId: string;
 				countedOperationCount: number;
@@ -53,6 +73,12 @@ export function UsersPageContainer({
 			}>;
 		};
 		const roleBody = (await roleResponse.json()) as { roles: RoleOption[] };
+		const users: UserResponseItem[] = userBody.users.map((user) => ({
+			...user,
+			roleIds: user.roleIds ?? [],
+			userOrganizationPositions: user.userOrganizationPositions ?? [],
+			userOrganizations: user.userOrganizations ?? [],
+		}));
 		setOrganizations(organizationBody.organizations);
 		setPositions(
 			positionBody.positions
@@ -75,26 +101,33 @@ export function UsersPageContainer({
 				(role): role is RoleOption => typeof role.roleId === "string",
 			),
 		);
+		const userRows = toUserRows({
+			users,
+			organizations: organizationBody.organizations,
+			positions: positionBody.positions.filter(
+				(
+					position,
+				): position is {
+					positionId: string;
+					positionRank: number;
+					positionName: string;
+				} =>
+					typeof position.positionId === "string" &&
+					typeof position.positionName === "string",
+			),
+			roles: roleBody.roles.filter(
+				(role): role is RoleOption => typeof role.roleId === "string",
+			),
+			todayUsageCounts: userBody.todayUsageCounts ?? [],
+		});
+		const userEditFormsByLoginEmail = new Map(
+			users.map((user) => [user.loginEmail, toUserEditForm(user)]),
+		);
 		setUsers(
-			toUserRows({
-				users: userBody.users,
-				organizations: organizationBody.organizations,
-				positions: positionBody.positions.filter(
-					(
-						position,
-					): position is {
-						positionId: string;
-						positionRank: number;
-						positionName: string;
-					} =>
-						typeof position.positionId === "string" &&
-						typeof position.positionName === "string",
-				),
-				roles: roleBody.roles.filter(
-					(role): role is RoleOption => typeof role.roleId === "string",
-				),
-				todayUsageCounts: userBody.todayUsageCounts ?? [],
-			}),
+			userRows.map((userRow) => ({
+				...userRow,
+				...userEditFormsByLoginEmail.get(userRow.loginEmail),
+			})),
 		);
 	}, [currentUser.roleKind]);
 	useEffect(() => {
@@ -128,6 +161,25 @@ export function UsersPageContainer({
 		setErrorMessage(undefined);
 		await load();
 	};
+	const update = async (
+		input: UpdateUserInput,
+	): Promise<string | undefined> => {
+		const response = await fetch(`/api/users/${input.userId}`, {
+			method: "PATCH",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({
+				roleIds: input.roleIds,
+				userOrganizationPositions: input.userOrganizationPositions,
+				userOrganizations: input.userOrganizations,
+			}),
+		});
+		if (!response.ok) {
+			const body = (await response.json()) as { message?: string };
+			return body.message ?? "保存できませんでした";
+		}
+		await load();
+		return undefined;
+	};
 	return (
 		<UsersPage
 			users={users}
@@ -137,6 +189,9 @@ export function UsersPageContainer({
 			onCreateUser={create}
 			tenants={tenants}
 			errorMessage={errorMessage}
+			userEditEnabled={userEditEnabled}
+			canEditUsers={canEditUsers}
+			onUpdateUser={update}
 		/>
 	);
 }

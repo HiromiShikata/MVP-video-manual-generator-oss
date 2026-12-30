@@ -20,6 +20,7 @@ const viewer = (
 	loginEmail: "viewer@example.com",
 	roleIds: [],
 	userOrganizationPositions: [],
+	userOrganizations: [],
 	accountStatus,
 });
 
@@ -76,7 +77,10 @@ describe("manualFeedbackCreate", () => {
 	it("saves feedback from an active same-tenant viewer without consuming a daily operation", async () => {
 		const { lookup, repository, savedFeedbacks } = setup();
 		const result = await manualFeedbackCreate(
-			{ manualLookup: lookup, manualRepository: repository },
+			{
+				manualLookup: lookup,
+				manualRepository: repository,
+			},
 			input("説明を補足してください"),
 		);
 		expect(result.status).toBe("ok");
@@ -94,7 +98,10 @@ describe("manualFeedbackCreate", () => {
 		async (feedbackText) => {
 			const { lookup, repository, savedFeedbacks } = setup();
 			const result = await manualFeedbackCreate(
-				{ manualLookup: lookup, manualRepository: repository },
+				{
+					manualLookup: lookup,
+					manualRepository: repository,
+				},
 				input(feedbackText),
 			);
 			expect(result).toEqual({ status: "emptyFeedbackText" });
@@ -105,7 +112,10 @@ describe("manualFeedbackCreate", () => {
 	it("refuses a viewer from another tenant without saving", async () => {
 		const { lookup, repository, savedFeedbacks } = setup();
 		const result = await manualFeedbackCreate(
-			{ manualLookup: lookup, manualRepository: repository },
+			{
+				manualLookup: lookup,
+				manualRepository: repository,
+			},
 			{ ...input("feedback"), viewer: viewer("active", otherTenantId) },
 		);
 		expect(result).toEqual({ status: "notAllowed" });
@@ -115,7 +125,10 @@ describe("manualFeedbackCreate", () => {
 	it("returns notFound when the manual is missing", async () => {
 		const { lookup, repository, savedFeedbacks } = setup({ manual: false });
 		const result = await manualFeedbackCreate(
-			{ manualLookup: lookup, manualRepository: repository },
+			{
+				manualLookup: lookup,
+				manualRepository: repository,
+			},
 			input("feedback"),
 		);
 		expect(result).toEqual({ status: "notFound" });
@@ -125,7 +138,10 @@ describe("manualFeedbackCreate", () => {
 	it("returns versionNotFound when the manual version is missing", async () => {
 		const { lookup, repository, savedFeedbacks } = setup({ versions: [] });
 		const result = await manualFeedbackCreate(
-			{ manualLookup: lookup, manualRepository: repository },
+			{
+				manualLookup: lookup,
+				manualRepository: repository,
+			},
 			input("feedback"),
 		);
 		expect(result).toEqual({ status: "versionNotFound" });

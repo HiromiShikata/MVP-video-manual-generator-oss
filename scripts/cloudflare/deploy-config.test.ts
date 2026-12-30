@@ -3,10 +3,10 @@ import { join } from "node:path/posix";
 import { parse } from "smol-toml";
 import { describe, expect, it } from "vitest";
 import {
-	type WranglerConfig,
 	parseEnvironmentName,
 	parseWranglerConfig,
 	resourceNamesFor,
+	type WranglerConfig,
 	withAssetsDirectoryRelativeTo,
 	withD1DatabaseId,
 	withEntryRelativeTo,
@@ -81,21 +81,22 @@ describe("parseEnvironmentName", () => {
 });
 
 describe("FEATURE_FLAGS deployment declarations", () => {
-	it("enables every released feature in staging and in production", () => {
+	it("enables brand and user-edit only in staging", () => {
 		const expectedFeatureFlags = "manual,recording,work-list,work-sharing";
+		const expectedStagingFeatureFlags = `${expectedFeatureFlags},brand,user-edit`;
 
 		expect(declaredWranglerConfig.vars?.FEATURE_FLAGS).toBe(
 			expectedFeatureFlags,
 		);
+		expect(declaredWranglerConfig.env.staging.vars?.FEATURE_FLAGS).toBe(
+			expectedStagingFeatureFlags,
+		);
 		expect(declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS).toBe(
 			expectedFeatureFlags,
 		);
-	});
-
-	it("enables the brand flag in staging and pull request environments only", () => {
-		expect(declaredWranglerConfig.env.staging.vars?.FEATURE_FLAGS).toBe(
-			"manual,recording,work-list,work-sharing,brand",
-		);
+		expect(
+			declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS,
+		).not.toContain("user-edit");
 		expect(
 			declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS,
 		).not.toContain("brand");
