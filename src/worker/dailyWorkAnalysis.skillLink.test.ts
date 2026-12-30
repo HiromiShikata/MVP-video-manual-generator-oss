@@ -215,30 +215,44 @@ describe("daily skill auto-link hook", () => {
 		expect(skillWorks.size).toBe(0);
 	});
 
-	it("does not auto-link a work whose earlier exclusion is recorded", async () => {
-		skillDefinitions.set("tenant-aurora", [skill("Invoice")]);
-		skillWorks.set("tenant-aurora:skill-aurora", [
-			{
-				skillId: "skill-aurora" as never,
-				workId: "older-work",
-				linkStatus: "excluded",
-			},
-		]);
+	it.each([
+		{
+			name: "already has a linked work",
+			linkStatus: "linked" as const,
+			expected: ["analysis-aurora:work:1"],
+			saves: true,
+		},
+		{
+			name: "previously excluded the normalized name",
+			linkStatus: "excluded" as const,
+			expected: ["older-work"],
+			saves: false,
+		},
+	])(
+		"applies the later normalized-name rule: $name",
+		async ({ linkStatus, expected, saves }) => {
+			skillDefinitions.set("tenant-aurora", [skill("Invoice")]);
+			skillWorks.set("tenant-aurora:skill-aurora", [
+				{
+					skillId: "skill-aurora" as never,
+					workId: "older-work",
+					linkStatus,
+				},
+			]);
 
-		await runDailyWorkAnalysis(
-			createEnvironment(createDatabase("Invoice"), "skill-map") as never,
-			scheduledTime,
-		);
+			await runDailyWorkAnalysis(
+				createEnvironment(createDatabase("Invoice"), "skill-map") as never,
+				scheduledTime,
+			);
 
-		expect(skillWorks.get("tenant-aurora:skill-aurora")).toEqual([
-			{
-				skillId: "skill-aurora" as never,
-				workId: "older-work",
-				linkStatus: "excluded",
-			},
-		]);
-		expect(skillQueries).not.toContain("saveSkillWorks:tenant-aurora");
-	});
+			expect(
+				skillWorks
+					.get("tenant-aurora:skill-aurora")
+					?.map((work) => work.workId),
+			).toEqual(expected);
+			expect(skillQueries.includes("saveSkillWorks:tenant-aurora")).toBe(saves);
+		},
+	);
 
 	it("logs tenant failure, aggregates it, and still links the next tenant", async () => {
 		skillDefinitions.set("tenant-aurora", [skill("Invoice")]);

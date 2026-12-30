@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Position } from "../../domain/position/Position";
 import type { Role } from "../../domain/role/Role";
-import type { Skill } from "../../domain/skill/Skill";
+import type { Skill, SkillWork } from "../../domain/skill/Skill";
 import type { SkillWorkOccurrence } from "../../domain/skill/skillOccurrences";
 import type { User } from "../../domain/user/User";
 import { createManualQuestionAnswerUseCase } from "./ManualQuestionAnswerUseCase";
@@ -179,21 +179,49 @@ describe("skill map use cases", () => {
 		).resolves.toMatchObject({ status: "badRequest" });
 	});
 
-	it("auto-links normalized new work names and preserves an earlier exclusion", async () => {
-		const useCase = createSkillWorkAutoLinkUseCase(dependencies);
-		await expect(
-			useCase({
-				tenantId: "tenant" as never,
-				newWorks: [{ workId: "work-1", workName: "　Ｉｎｖｏｉｃｅ　" }],
-			}),
-		).resolves.toMatchObject({ status: "ok", linkedWorkIds: ["work-1"] });
-		await expect(
-			useCase({
-				tenantId: "tenant" as never,
-				newWorks: [{ workId: "work-2", workName: "Invoice" }],
-			}),
-		).resolves.toMatchObject({ status: "ok", linkedWorkIds: [] });
-	});
+	it.each([
+		{
+			name: "already has a linked work",
+			existing: [
+				{ workId: "work-1", linkStatus: "linked" as const },
+			] satisfies Array<Pick<SkillWork, "workId" | "linkStatus">>,
+			expected: ["work-2"],
+		},
+		{
+			name: "previously excluded the normalized name",
+			existing: [
+				{ workId: "work-1", linkStatus: "excluded" as const },
+			] satisfies Array<Pick<SkillWork, "workId" | "linkStatus">>,
+			expected: [],
+		},
+	])(
+		"auto-links a later normalized name unless it was excluded: $name",
+		async ({ existing, expected }) => {
+			const skillRepository = new InMemorySkillRepository();
+			skillRepository.skills.push(makeSkill());
+			skillRepository.skillWorks.push(
+				...existing.map(
+					(skillWork) =>
+						({
+							skillId: "skill-1" as never,
+							workId: skillWork.workId,
+							linkStatus: skillWork.linkStatus,
+						}) satisfies SkillWork,
+				),
+			);
+			const useCase = createSkillWorkAutoLinkUseCase({
+				skillRepository,
+				now: fixedNow,
+				newId: fixedId,
+			});
+			await expect(
+				useCase({
+					tenantId: "tenant" as never,
+					newWorks: [{ workId: "work-2", workName: "　Ｉｎｖｏｉｃｅ　" }],
+				}),
+			).resolves.toMatchObject({ status: "ok", linkedWorkIds: expected });
+		},
+	);
 
 	it.each([
 		{
