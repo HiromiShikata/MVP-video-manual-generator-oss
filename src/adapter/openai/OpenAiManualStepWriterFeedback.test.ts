@@ -33,6 +33,7 @@ describe("buildOpenAiManualStepRequestBody feedback", () => {
 			buildOpenAiManualStepRequestBody(
 				{ messages: [], occurrences: [], feedbackTexts },
 				"model-1",
+				true,
 			),
 		) as { input: InputItem[] };
 		expect(requestPayload(body.input).feedbackTexts).toEqual(feedbackTexts);
