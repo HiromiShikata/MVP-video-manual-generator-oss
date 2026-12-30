@@ -7,7 +7,6 @@ import {
 } from "../../domain/skill/ManualQuestion";
 import { createManualReading } from "../../domain/skill/ManualReading";
 import type { User } from "../../domain/user/User";
-import type { SkillManualLister } from "./skillPorts";
 import {
 	active,
 	directoryData,
@@ -108,28 +107,37 @@ export const createManualReadingStatusGetUseCase =
 export const createManualReadingStatusListUseCase =
 	(deps: SkillUseCaseDependencies) => async (input: { viewer: User }) => {
 		if (!active(input.viewer)) return { status: "forbidden" as const };
-		const manualLister = deps.manualLookup as SkillManualLister | undefined;
-		const manuals = manualLister
-			? await manualLister.listManualsByTenantId({
-					tenantId: input.viewer.tenantId,
-				})
-			: [];
+		if (
+			deps.manualLookup?.listManualsByTenantId === undefined ||
+			deps.manualRepository?.listManualVersionsByTenantId === undefined ||
+			deps.manualReadingRepository?.listManualReadingsByTenant === undefined
+		)
+			throw new Error("Manual reading batch repositories are required");
+		const manuals = await deps.manualLookup.listManualsByTenantId({
+			tenantId: input.viewer.tenantId,
+		});
+		const [manualVersions, readings] = await Promise.all([
+			deps.manualRepository.listManualVersionsByTenantId({
+				tenantId: input.viewer.tenantId,
+			}),
+			deps.manualReadingRepository.listManualReadingsByTenant({
+				tenantId: input.viewer.tenantId,
+			}),
+		]);
 		const readingStatuses = [];
 		for (const manual of manuals) {
 			const manualId = parseManualId(manual.manualId);
 			if (manualId === null) continue;
-			const manualVersions = await versions(deps, manual.manualId);
-			if (manualVersions.length === 0) continue;
-			const currentVersionNumber = Math.max(
-				...manualVersions.map((version) => version.manualVersionNumber),
+			const versionsForManual = manualVersions.filter(
+				(version) => version.manualId === manual.manualId,
 			);
-			const readings =
-				(await deps.manualReadingRepository?.listManualReadings({
-					tenantId: input.viewer.tenantId,
-					manualId,
-				})) ?? [];
+			if (versionsForManual.length === 0) continue;
+			const currentVersionNumber = Math.max(
+				...versionsForManual.map((version) => version.manualVersionNumber),
+			);
 			const reading = readings.find(
 				(item) =>
+					item.manualId === manualId &&
 					item.readerUserId === input.viewer.userId &&
 					item.manualVersionNumber === currentVersionNumber,
 			);
@@ -142,12 +150,16 @@ export const createManualReadingStatusListUseCase =
 		return { status: "ok" as const, readingStatuses };
 	};
 
-const questionPayload = (question: ManualQuestion, canAnswer: boolean) => ({
+const questionPayload = (
+	question: ManualQuestion,
+	canAnswer: boolean,
+	stepTitle: string | null,
+) => ({
 	manualQuestionId: question.manualQuestionId,
 	manualId: question.manualId,
 	manualVersionNumber: question.manualVersionNumber,
 	stepNumber: question.stepNumber,
-	stepTitle: null,
+	stepTitle,
 	askedByUserId: question.askedByUserId,
 	questionText: question.questionText,
 	askedAt: question.askedAt,
@@ -160,25 +172,78 @@ const manualQuestionPayload = async (
 	canAnswer: boolean,
 	users: User[],
 	manualName: string,
+	stepTitle: string | null,
 ) => {
 	return {
-		...questionPayload(question, canAnswer),
-		manualName: manualName || question.manualId,
-		askedByUserName:
-			users.find((user) => user.userId === question.askedByUserId)
-				?.displayName ?? question.askedByUserId,
+		...questionPayload(question, canAnswer, stepTitle),
+		manualName: manualName,
+		askedByUserName: (() => {
+			const user = users.find(
+				(candidate) => candidate.userId === question.askedByUserId,
+			);
+			if (user === undefined)
+				throw new Error("Referenced question user is missing");
+			return user.displayName;
+		})(),
 		answer:
 			question.answer === null
 				? null
 				: {
 						answerText: question.answer.answerText,
-						answeredByUserName:
-							users.find(
-								(user) => user.userId === question.answer?.answeredByUserId,
-							)?.displayName ?? question.answer.answeredByUserId,
+						answeredByUserName: (() => {
+							const user = users.find(
+								(candidate) =>
+									candidate.userId === question.answer?.answeredByUserId,
+							);
+							if (user === undefined)
+								throw new Error("Referenced answer user is missing");
+							return user.displayName;
+						})(),
 						answeredAt: question.answer.answeredAt,
 					},
 	};
+};
+
+const manualQuestionStepTitles = async (
+	deps: SkillUseCaseDependencies,
+	questions: ManualQuestion[],
+) => {
+	if (questions.length === 0) return new Map<string, string | null>();
+	if (deps.manualDocumentStore === undefined)
+		throw new Error("Manual document store is required");
+	const documents = new Map<
+		string,
+		Awaited<
+			ReturnType<
+				NonNullable<
+					SkillUseCaseDependencies["manualDocumentStore"]
+				>["findManualDocument"]
+			>
+		>
+	>();
+	for (const question of questions) {
+		const key = `${question.manualId}:${question.manualVersionNumber}`;
+		if (!documents.has(key))
+			documents.set(
+				key,
+				await deps.manualDocumentStore.findManualDocument({
+					manualId: question.manualId,
+					manualVersionNumber: question.manualVersionNumber,
+				}),
+			);
+	}
+	return new Map(
+		questions.map((question) => {
+			const document = documents.get(
+				`${question.manualId}:${question.manualVersionNumber}`,
+			);
+			return [
+				question.manualQuestionId,
+				document?.steps.find((step) => step.stepNumber === question.stepNumber)
+					?.instruction ?? null,
+			] as const;
+		}),
+	);
 };
 
 const manualSharerUserIds = async (
@@ -215,6 +280,56 @@ const manualSharerUserIds = async (
 		.map((request) => request.recipientUserId);
 };
 
+const manualSharerUserIdsFromBatch = ({
+	manualId,
+	manuals,
+	works,
+	requests,
+}: {
+	manualId: string;
+	manuals: Awaited<
+		ReturnType<
+			NonNullable<
+				NonNullable<
+					SkillUseCaseDependencies["manualLookup"]
+				>["listManualsByTenantId"]
+			>
+		>
+	>;
+	works: Awaited<
+		ReturnType<
+			NonNullable<
+				SkillUseCaseDependencies["skillRepository"]["listSkillWorksByTenant"]
+			>
+		>
+	>;
+	requests: Awaited<
+		ReturnType<
+			NonNullable<
+				NonNullable<
+					SkillUseCaseDependencies["skillSharingRequestRepository"]
+				>["listSkillSharingRequestsByTenant"]
+			>
+		>
+	>;
+}) => {
+	const manual = manuals.find((candidate) => candidate.manualId === manualId);
+	if (manual === undefined) return [];
+	const skillIds = new Set(
+		works
+			.filter(
+				(work) => work.workId === manual.workId && work.linkStatus === "linked",
+			)
+			.map((work) => work.skillId),
+	);
+	return requests
+		.filter(
+			(request) =>
+				request.requestStatus === "answered" && skillIds.has(request.skillId),
+		)
+		.map((request) => request.recipientUserId);
+};
+
 export const createManualQuestionListUseCase =
 	(deps: SkillUseCaseDependencies) =>
 	async (input: { viewer: User; manualId: string }) => {
@@ -228,18 +343,19 @@ export const createManualQuestionListUseCase =
 			})) ?? [];
 		const { roles } = await directoryData(deps, input.viewer.tenantId);
 		const { users } = await directoryData(deps, input.viewer.tenantId);
+		const stepTitles = await manualQuestionStepTitles(deps, questions);
 		const sharerUserIds = await manualSharerUserIds(
 			deps,
 			input.viewer.tenantId,
 			context.manual.manualId,
 		);
-		const manualName =
-			(
-				await deps.workLookup?.listWorksByTenantId({
-					tenantId: input.viewer.tenantId,
-				})
-			)?.find((work) => work.workId === context.manual.workId)?.workName ??
-			context.manual.manualId;
+		const manualName = (
+			await deps.workLookup?.listWorksByTenantId({
+				tenantId: input.viewer.tenantId,
+			})
+		)?.find((work) => work.workId === context.manual.workId)?.workName;
+		if (manualName === undefined)
+			throw new Error("Referenced manual work is missing");
 		return {
 			status: "ok" as const,
 			questions: await Promise.all(
@@ -253,6 +369,7 @@ export const createManualQuestionListUseCase =
 						}),
 						users,
 						manualName,
+						stepTitles.get(question.manualQuestionId) ?? null,
 					),
 				),
 			),
@@ -358,33 +475,62 @@ export const createManualQuestionUnansweredListUseCase =
 		const manuals = await deps.manualLookup.listManualsByTenantId({
 			tenantId: input.viewer.tenantId,
 		});
-		const workNames = deps.workLookup
-			? await deps.workLookup.listWorksByTenantId({
-					tenantId: input.viewer.tenantId,
-				})
-			: [];
+		if (
+			deps.skillSharingRequestRepository?.listSkillSharingRequestsByTenant ===
+				undefined ||
+			deps.skillRepository.listSkillWorksByTenant === undefined
+		)
+			throw new Error("Manual question batch repositories are required");
+		const [allWorks, allSharingRequests] = await Promise.all([
+			deps.skillRepository.listSkillWorksByTenant({
+				tenantId: input.viewer.tenantId,
+			}),
+			deps.skillSharingRequestRepository.listSkillSharingRequestsByTenant({
+				tenantId: input.viewer.tenantId,
+			}),
+		]);
+		if (deps.workLookup === undefined && manuals.length > 0)
+			throw new Error("Work lookup is required");
+		const workNames =
+			deps.workLookup === undefined
+				? []
+				: await deps.workLookup.listWorksByTenantId({
+						tenantId: input.viewer.tenantId,
+					});
 		const manualNames = new Map(
-			manuals.map((manual) => [
-				manual.manualId,
-				workNames.find((work) => work.workId === manual.workId)?.workName ??
-					manual.manualId,
-			]),
+			manuals.map((manual) => {
+				const work = workNames.find(
+					(candidate) => candidate.workId === manual.workId,
+				);
+				if (work === undefined)
+					throw new Error("Referenced manual work is missing");
+				return [manual.manualId, work.workName] as const;
+			}),
 		);
 		const answerable = [];
+		const stepTitles = await manualQuestionStepTitles(deps, questions);
 		for (const question of questions) {
-			const sharerUserIds = await manualSharerUserIds(
-				deps,
-				input.viewer.tenantId,
-				question.manualId,
-			);
+			const sharerUserIds = manualSharerUserIdsFromBatch({
+				manualId: question.manualId,
+				manuals,
+				works: allWorks,
+				requests: allSharingRequests,
+			});
 			if (
 				!canAnswerManualQuestion({ viewer: input.viewer, roles, sharerUserIds })
 			)
 				continue;
-			const manualName =
-				manualNames.get(question.manualId) ?? question.manualId;
+			const manualName = manualNames.get(question.manualId);
+			if (manualName === undefined)
+				throw new Error("Referenced manual is missing");
 			answerable.push(
-				await manualQuestionPayload(question, true, users, manualName),
+				await manualQuestionPayload(
+					question,
+					true,
+					users,
+					manualName,
+					stepTitles.get(question.manualQuestionId) ?? null,
+				),
 			);
 		}
 		return { status: "ok" as const, questions: answerable };

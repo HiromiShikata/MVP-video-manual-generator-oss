@@ -1,6 +1,7 @@
 import {
 	canExportProficiency,
 	canRegisterSkill,
+	canViewSkillOrganization,
 	canViewSkillProficiencyOf,
 } from "../../domain/permission/skillProficiencyPermission";
 import { findLatestConfirmedSkillAssessment } from "../../domain/skill/SkillAssessment";
@@ -28,8 +29,34 @@ export const createSkillListUseCase =
 			(await deps.organizationRepository?.listOrganizations({
 				tenantId: input.viewer.tenantId,
 			})) ?? [];
-		const visiblePeople = users.filter(
+		const viewablePeople = users.filter(
 			(user) =>
+				canViewSkillProficiencyOf({
+					viewer: input.viewer,
+					target: user,
+					positions,
+					roles,
+				}) && user.accountStatus === "active",
+		);
+		const viewableOrganizationIds = new Set(
+			organizations
+				.filter((organization) =>
+					canViewSkillOrganization({
+						viewer: input.viewer,
+						organizationId: organization.organizationId,
+						people: users,
+						positions,
+						roles,
+					}),
+				)
+				.map((organization) => organization.organizationId),
+		);
+		const filterIsViewable =
+			input.organizationId === null ||
+			viewableOrganizationIds.has(input.organizationId);
+		const visiblePeople = viewablePeople.filter(
+			(user) =>
+				filterIsViewable &&
 				(input.organizationId === null ||
 					user.userOrganizationPositions.some(
 						(position) => position.organizationId === input.organizationId,
@@ -113,12 +140,7 @@ export const createSkillListUseCase =
 			people,
 			organizations: organizations
 				.filter((organization) =>
-					visiblePeople.some((user) =>
-						user.userOrganizationPositions.some(
-							(position) =>
-								position.organizationId === organization.organizationId,
-						),
-					),
+					viewableOrganizationIds.has(organization.organizationId),
 				)
 				.map((organization) => ({
 					organizationId: organization.organizationId,

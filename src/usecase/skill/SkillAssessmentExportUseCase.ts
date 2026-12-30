@@ -1,5 +1,6 @@
 import {
 	canExportProficiency,
+	canViewSkillOrganization,
 	canViewSkillProficiencyOf,
 } from "../../domain/permission/skillProficiencyPermission";
 import { findLatestConfirmedSkillAssessment } from "../../domain/skill/SkillAssessment";
@@ -32,8 +33,18 @@ export const createSkillAssessmentExportUseCase =
 		const skills = await deps.skillRepository.listSkills({
 			tenantId: input.viewer.tenantId,
 		});
+		const filterIsViewable =
+			input.organizationId === null ||
+			canViewSkillOrganization({
+				viewer: input.viewer,
+				organizationId: input.organizationId,
+				people: users,
+				positions,
+				roles,
+			});
 		const visiblePeople = users.filter(
 			(user) =>
+				filterIsViewable &&
 				canViewSkillProficiencyOf({
 					viewer: input.viewer,
 					target: user,
@@ -71,9 +82,14 @@ export const createSkillAssessmentExportUseCase =
 						)?.organizationName ?? "",
 					skillName: skill.skillName,
 					confirmedLevel: assessment.skillLevel,
-					confirmedBy:
-						users.find((user) => user.userId === assessment.assessorUserId)
-							?.displayName ?? assessment.assessorUserId,
+					confirmedBy: (() => {
+						const assessor = users.find(
+							(user) => user.userId === assessment.assessorUserId,
+						);
+						if (assessor === undefined)
+							throw new Error("Referenced assessor user is missing");
+						return assessor.displayName;
+					})(),
 					confirmedAt: assessment.assessedAt,
 				});
 			}

@@ -12,6 +12,7 @@ import { D1UserDirectory } from "../adapter/d1/D1UserDirectory";
 import { D1WorkAnalysisWorkReader } from "../adapter/d1/D1WorkAnalysisWorkReader";
 import type { UtcIso8601 } from "../domain/shared/UtcIso8601";
 import type { User } from "../domain/user/User";
+import type { ManualDocumentStore } from "../usecase/manual/manualPorts";
 import {
 	createManualQuestionAnswerUseCase,
 	createManualQuestionCreateUseCase,
@@ -92,6 +93,7 @@ export const handleSkillRequest = async (
 	request: Request,
 	input: {
 		database: D1SkillDatabase;
+		manualDocumentStore: ManualDocumentStore;
 		viewerResolver: (request: Request) => Promise<User | null>;
 		now?: () => UtcIso8601;
 	},
@@ -117,6 +119,7 @@ export const handleSkillRequest = async (
 		),
 		manualQuestionRepository: new D1ManualQuestionRepository(input.database),
 		manualReadingRepository: new D1ManualReadingRepository(input.database),
+		manualDocumentStore: input.manualDocumentStore,
 		manualLookup: new D1ManualLookup(input.database),
 		manualRepository: new D1ManualRepository(input.database),
 		organizationRepository: new D1OrganizationRepository(input.database),

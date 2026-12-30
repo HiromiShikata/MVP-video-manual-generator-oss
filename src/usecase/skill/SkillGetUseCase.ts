@@ -56,15 +56,20 @@ export const createSkillGetUseCase =
 		const works = (snapshot.worksBySkillId.get(skill.skillId) ?? []).map(
 			(work) => ({ workId: work.workId, workName: "" }),
 		);
-		const workNames = deps.workLookup?.listWorksByTenantId
-			? await deps.workLookup.listWorksByTenantId({
-					tenantId: input.viewer.tenantId,
-				})
-			: [];
-		for (const work of works)
-			work.workName =
-				workNames.find((candidate) => candidate.workId === work.workId)
-					?.workName ?? work.workId;
+		const workNames =
+			deps.workLookup?.listWorksByTenantId === undefined
+				? []
+				: await deps.workLookup.listWorksByTenantId({
+						tenantId: input.viewer.tenantId,
+					});
+		for (const work of works) {
+			const workName = workNames.find(
+				(candidate) => candidate.workId === work.workId,
+			)?.workName;
+			if (workName === undefined && deps.workLookup !== undefined)
+				throw new Error("Referenced work is missing");
+			work.workName = workName ?? "";
+		}
 		const people = visiblePeople.map((person) => {
 			const evidence = snapshot.evidenceBySkillAndUser.get(
 				`${skill.skillId}:${person.userId}`,
@@ -139,9 +144,14 @@ export const createSkillGetUseCase =
 			.map((assessment) => ({
 				...(assessmentPayload(assessment, users) ?? {}),
 				assessedUserId: assessment.assessedUserId,
-				assessedUserName:
-					users.find((user) => user.userId === assessment.assessedUserId)
-						?.displayName ?? assessment.assessedUserId,
+				assessedUserName: (() => {
+					const assessedUser = users.find(
+						(user) => user.userId === assessment.assessedUserId,
+					);
+					if (assessedUser === undefined)
+						throw new Error("Referenced assessed user is missing");
+					return assessedUser.displayName;
+				})(),
 			}));
 		const independentPersonCount = visiblePeople.filter(
 			(person) =>

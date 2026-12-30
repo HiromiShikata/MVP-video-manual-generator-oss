@@ -76,7 +76,10 @@ export const loadSkillEvidenceSnapshot = async (
 			tenantId,
 		});
 	const manuals = await deps.manualLookup.listManualsByTenantId({ tenantId });
-	const manualVersionsById = new Map<string, number>();
+	const manualVersionsById = new Map<
+		string,
+		{ manualVersionNumber: number; createdAt: string }
+	>();
 	const allVersions = await deps.manualRepository.listManualVersionsByTenantId({
 		tenantId,
 	});
@@ -84,11 +87,16 @@ export const loadSkillEvidenceSnapshot = async (
 		const versions = allVersions.filter(
 			(version) => version.manualId === manual.manualId,
 		);
-		if (versions.length > 0)
-			manualVersionsById.set(
-				manual.manualId,
-				Math.max(...versions.map((version) => version.manualVersionNumber)),
-			);
+		if (versions.length > 0) {
+			const current = versions.sort(
+				(first, second) =>
+					second.manualVersionNumber - first.manualVersionNumber,
+			)[0];
+			manualVersionsById.set(manual.manualId, {
+				manualVersionNumber: current.manualVersionNumber,
+				createdAt: current.createdAt,
+			});
+		}
 	}
 	const evidenceBySkillAndUser = new Map<
 		string,
@@ -138,30 +146,63 @@ export const loadSkillEvidenceSnapshot = async (
 			evidenceBySkillAndUser.set(key, evidence);
 		}
 		manualBySkillId.set(skill.skillId, null);
-		const manual = manuals.find((candidate) =>
-			linkedWorkIds.includes(candidate.workId),
-		);
+		const manualCandidates = manuals
+			.filter(
+				(candidate) =>
+					linkedWorkIds.includes(candidate.workId) &&
+					manualVersionsById.has(candidate.manualId),
+			)
+			.sort((first, second) => {
+				const firstVersion = manualVersionsById.get(first.manualId) ?? {
+					manualVersionNumber: 0,
+					createdAt: "",
+				};
+				const secondVersion = manualVersionsById.get(second.manualId) ?? {
+					manualVersionNumber: 0,
+					createdAt: "",
+				};
+				return (
+					secondVersion.createdAt.localeCompare(firstVersion.createdAt) ||
+					second.manualId.localeCompare(first.manualId)
+				);
+			});
+		const manual = manualCandidates[0];
 		if (manual !== undefined && manualVersionsById.has(manual.manualId)) {
-			const currentVersionNumber = manualVersionsById.get(manual.manualId);
+			const currentVersionNumber = manualVersionsById.get(
+				manual.manualId,
+			)?.manualVersionNumber;
 			if (currentVersionNumber === undefined) continue;
-			const readAtByUserId = new Map(
-				allReadings
-					.filter(
-						(reading) =>
-							reading.manualId === manual.manualId &&
-							reading.manualVersionNumber === currentVersionNumber,
-					)
-					.map((reading) => [reading.readerUserId, reading.completedAt]),
+			const currentManualVersions = new Map([
+				[
+					manual.manualId,
+					manualVersionsById.get(manual.manualId)?.manualVersionNumber,
+				],
+			]);
+			const readAtByUserId = new Map<string, string>();
+			for (const reading of allReadings) {
+				if (
+					currentManualVersions.get(reading.manualId) !==
+					reading.manualVersionNumber
+				)
+					continue;
+				const currentReadAt = readAtByUserId.get(reading.readerUserId);
+				if (currentReadAt === undefined || currentReadAt < reading.completedAt)
+					readAtByUserId.set(reading.readerUserId, reading.completedAt);
+			}
+			const questionCounts = new Map(
+				allQuestionCounts
+					.filter((count) => count.skillId === skill.skillId)
+					.map((count) => [count.askedByUserId, count.questionCount]),
 			);
-			const questionCount = allQuestionCounts
-				.filter((count) => count.skillId === skill.skillId)
-				.reduce((total, count) => total + count.questionCount, 0);
 			manualBySkillId.set(skill.skillId, {
 				manualId: manual.manualId,
 				manualVersionNumber: currentVersionNumber,
 				readAtByUserId,
 				questionCountByUserId: new Map(
-					users.map((user) => [user.userId, questionCount]),
+					users.map((user) => [
+						user.userId,
+						questionCounts.get(user.userId) ?? 0,
+					]),
 				),
 			});
 			for (const user of users) {
@@ -205,15 +246,20 @@ export const assessmentPayload = (
 ) =>
 	assessment === null
 		? null
-		: {
-				skillAssessmentId: assessment.skillAssessmentId,
-				assessmentKind: assessment.assessmentKind,
-				skillLevel: assessment.skillLevel,
-				commentText:
-					assessment.commentText === "" ? null : assessment.commentText,
-				assessedByUserId: assessment.assessorUserId,
-				assessedByUserName:
-					users.find((user) => user.userId === assessment.assessorUserId)
-						?.displayName ?? assessment.assessorUserId,
-				assessedAt: assessment.assessedAt,
-			};
+		: (() => {
+				const assessor = users.find(
+					(user) => user.userId === assessment.assessorUserId,
+				);
+				if (assessor === undefined)
+					throw new Error("Referenced assessor user is missing");
+				return {
+					skillAssessmentId: assessment.skillAssessmentId,
+					assessmentKind: assessment.assessmentKind,
+					skillLevel: assessment.skillLevel,
+					commentText:
+						assessment.commentText === "" ? null : assessment.commentText,
+					assessedByUserId: assessment.assessorUserId,
+					assessedByUserName: assessor.displayName,
+					assessedAt: assessment.assessedAt,
+				};
+			})();
