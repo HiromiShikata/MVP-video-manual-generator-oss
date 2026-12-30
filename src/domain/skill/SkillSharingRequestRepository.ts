@@ -30,5 +30,7 @@ export interface SkillSharingRequestRepository {
 		tenantId: TenantId;
 		filter: SkillSharingRequestFilter;
 	}): Promise<SkillSharingRequest[]>;
-	listSkillSharingRequestsByTenant?(input: { tenantId: TenantId }): Promise<SkillSharingRequest[]>;
+	listSkillSharingRequestsByTenant?(input: {
+		tenantId: TenantId;
+	}): Promise<SkillSharingRequest[]>;
 }

@@ -90,8 +90,15 @@ export class D1SkillAssessmentRepository implements SkillAssessmentRepository {
 		return result.results.map(mapSkillAssessment);
 	}
 
-	async listSkillAssessmentsByTenant(input: { tenantId: TenantId }): Promise<SkillAssessment[]> {
-		const result = await this.database.prepare("SELECT * FROM skill_assessments WHERE tenant_id = ? ORDER BY assessed_at, skill_assessment_id").bind(input.tenantId).all<SkillAssessmentRow>();
+	async listSkillAssessmentsByTenant(input: {
+		tenantId: TenantId;
+	}): Promise<SkillAssessment[]> {
+		const result = await this.database
+			.prepare(
+				"SELECT * FROM skill_assessments WHERE tenant_id = ? ORDER BY assessed_at, skill_assessment_id",
+			)
+			.bind(input.tenantId)
+			.all<SkillAssessmentRow>();
 		return result.results.map(mapSkillAssessment);
 	}
 }

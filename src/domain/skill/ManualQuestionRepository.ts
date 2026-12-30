@@ -17,7 +17,9 @@ export interface ManualQuestionRepository {
 		tenantId: TenantId;
 		skillId: SkillId;
 	}): Promise<SkillManualQuestionCount[]>;
-	listManualQuestionCountsByTenant?(input: { tenantId: TenantId }): Promise<Array<SkillManualQuestionCount & { skillId: SkillId }>>;
+	listManualQuestionCountsByTenant?(input: {
+		tenantId: TenantId;
+	}): Promise<Array<SkillManualQuestionCount & { skillId: SkillId }>>;
 	/** Saves the question, including its answer when it has one. */
 	saveManualQuestion(input: {
 		tenantId: TenantId;

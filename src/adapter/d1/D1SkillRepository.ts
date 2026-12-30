@@ -136,8 +136,15 @@ export class D1SkillRepository implements SkillRepository {
 		return result.results.map(mapSkillWork);
 	}
 
-	async listSkillWorksByTenant(input: { tenantId: TenantId }): Promise<SkillWork[]> {
-		const result = await this.database.prepare("SELECT skill_id, work_id, link_status FROM skill_works WHERE tenant_id = ? ORDER BY skill_id, work_id").bind(input.tenantId).all<SkillWorkRow>();
+	async listSkillWorksByTenant(input: {
+		tenantId: TenantId;
+	}): Promise<SkillWork[]> {
+		const result = await this.database
+			.prepare(
+				"SELECT skill_id, work_id, link_status FROM skill_works WHERE tenant_id = ? ORDER BY skill_id, work_id",
+			)
+			.bind(input.tenantId)
+			.all<SkillWorkRow>();
 		return result.results.map(mapSkillWork);
 	}
 }
