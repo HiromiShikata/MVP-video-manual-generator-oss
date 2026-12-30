@@ -13,6 +13,12 @@ type TenantRow = {
 	tenant_id: string;
 };
 
+const mapManual = (row: ManualRow): Manual => ({
+	manualId: row.manual_id,
+	workId: row.work_id,
+	voiceReuseAllowed: row.voice_reuse_allowed === 1,
+});
+
 export class D1ManualLookup implements ManualLookup {
 	constructor(private readonly db: D1Like) {}
 
@@ -42,6 +48,18 @@ export class D1ManualLookup implements ManualLookup {
 			.bind(input.manualId)
 			.first<TenantRow>();
 		return row === null ? null : (row.tenant_id as TenantId);
+	}
+
+	async listManualsByTenantId(input: {
+		tenantId: TenantId;
+	}): Promise<Manual[]> {
+		const result = await this.db
+			.prepare(
+				"SELECT manuals.manual_id, manuals.work_id, manuals.voice_reuse_allowed FROM manuals INNER JOIN works ON works.work_id = manuals.work_id INNER JOIN work_analyses ON work_analyses.work_analysis_id = works.work_analysis_id WHERE work_analyses.tenant_id = ?",
+			)
+			.bind(input.tenantId)
+			.all<ManualRow>();
+		return result.results.map(mapManual);
 	}
 
 	async findWorkTenantId(input: { workId: string }): Promise<TenantId | null> {

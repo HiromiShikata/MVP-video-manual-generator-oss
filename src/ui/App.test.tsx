@@ -319,6 +319,24 @@ describe("URL-addressed screens", () => {
 		expect(screen.queryByText("会社名")).not.toBeInTheDocument();
 	});
 
+	it("hides the header settings link when settings is disabled", async () => {
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			if (String(input).endsWith("/api/feature-flags"))
+				return Response.json({ enabledFeatureFlags: [] });
+			return Response.json({ displayName: "Alice", tenantName: "Acme" });
+		});
+		window.history.pushState({}, "", "/requests");
+
+		render(<App initialUser={administrator} />);
+
+		await waitFor(() =>
+			expect(screen.getByRole("heading", { name: "依頼" })).toBeInTheDocument(),
+		);
+		expect(
+			screen.queryByRole("link", { name: "設定" }),
+		).not.toBeInTheDocument();
+	});
+
 	it("renders the settings page when the settings flag is enabled", async () => {
 		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
 			if (String(input).endsWith("/api/feature-flags"))

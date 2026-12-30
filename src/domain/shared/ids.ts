@@ -15,3 +15,30 @@ export type SkillSharingRequestId = string & {
 export type ManualQuestionId = string & {
 	readonly __brand: "ManualQuestionId";
 };
+
+const parseBrandedId = <Brand extends string>(
+	value: string,
+): string & { readonly __brand: Brand } =>
+	value as string & { readonly __brand: Brand };
+
+const parseId = <Brand extends string>(
+	value: string,
+): (string & { readonly __brand: Brand }) | null =>
+	value.trim() === "" ? null : parseBrandedId<Brand>(value);
+
+export const parseUserId = (value: string): UserId | null =>
+	parseId<"UserId">(value);
+export const parseTenantId = (value: string): TenantId | null =>
+	parseId<"TenantId">(value);
+export const parseManualId = (value: string): ManualId | null =>
+	parseId<"ManualId">(value);
+export const parseSkillId = (value: string): SkillId | null =>
+	parseId<"SkillId">(value);
+export const parseSkillAssessmentId = (
+	value: string,
+): SkillAssessmentId | null => parseId<"SkillAssessmentId">(value);
+export const parseSkillSharingRequestId = (
+	value: string,
+): SkillSharingRequestId | null => parseId<"SkillSharingRequestId">(value);
+export const parseManualQuestionId = (value: string): ManualQuestionId | null =>
+	parseId<"ManualQuestionId">(value);
