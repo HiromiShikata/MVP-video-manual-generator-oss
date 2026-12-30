@@ -222,16 +222,15 @@ export const createManualQuestionAnswerUseCase =
 			})) ?? null;
 		if (question === null) return { status: "notFound" as const };
 		const { roles } = await directoryData(deps, input.viewer.tenantId);
-		if (
-			!canAnswerManualQuestion({
-				viewer: input.viewer,
-				roles,
-				sharerUserIds: [],
-			})
-		)
-			return { status: "forbidden" as const };
+		const isAnswererPermitted = canAnswerManualQuestion({
+			viewer: input.viewer,
+			roles,
+			sharerUserIds: [],
+		});
+		if (!isAnswererPermitted) return { status: "forbidden" as const };
 		const answered = answerManualQuestion(question, {
 			answeredByUserId: input.viewer.userId,
+			isAnswererPermitted,
 			answerText: input.answerText,
 			answeredAt: deps.now(),
 		});

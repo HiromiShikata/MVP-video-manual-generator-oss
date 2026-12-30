@@ -1,3 +1,4 @@
+import type { WorkSharingRequest } from "../../domain/sharing/WorkSharingRequest";
 import { createSkillSharingRequest } from "../../domain/skill/SkillSharingRequest";
 import type { User } from "../../domain/user/User";
 import type { WorkSharingRequestDeliverer } from "./skillPorts";
@@ -65,10 +66,23 @@ export const createSkillSharingRequestCreateUseCase =
 			recipientUserId: recipient.userId,
 			workId: works[works.length - 1].workId,
 		});
-		await deps.skillSharingRequestRepository?.saveSkillSharingRequest({
-			tenantId: input.viewer.tenantId,
-			request: created.request,
-		});
+		const stored =
+			await deps.skillSharingRequestRepository?.storeSkillSharingRequestWithWorkSharingRequest(
+				{
+					tenantId: input.viewer.tenantId,
+					request: created.request,
+					workSharingRequest: {
+						workSharingRequestId: delivered.workSharingRequestId,
+						recipientUserId: recipient.userId,
+						workId: works[works.length - 1].workId,
+						deliveredAt: deps.now(),
+						estimatedRequiredMinutes: 1,
+						requestStatus: "unanswered",
+					} satisfies WorkSharingRequest,
+				},
+			);
+		if (stored?.status === "duplicateUnansweredRequest")
+			return { status: "conflict" as const };
 		return {
 			status: "ok" as const,
 			skillSharingRequestId: created.request.skillSharingRequestId,

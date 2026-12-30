@@ -38,14 +38,25 @@ export const createSkillAssessmentCreateUseCase =
 			deps,
 			input.viewer.tenantId,
 		);
-		if (
+		const permissionViewer = {
+			...input.viewer,
+			userOrganizations: input.viewer.userOrganizations ?? [],
+		};
+		const permissionAssessedUser = {
+			...assessedUser,
+			userOrganizations: assessedUser.userOrganizations ?? [],
+		};
+		const isAssessorPermittedToConfirm =
 			input.assessmentKind === "supervisorConfirmation" &&
-			!canConfirmSkillAssessment({
-				viewer: input.viewer,
-				assessedUser,
+			canConfirmSkillAssessment({
+				viewer: permissionViewer,
+				assessedUser: permissionAssessedUser,
 				positions,
 				roles,
-			})
+			});
+		if (
+			input.assessmentKind === "supervisorConfirmation" &&
+			!isAssessorPermittedToConfirm
 		)
 			return { status: "forbidden" as const };
 		if (
@@ -59,6 +70,7 @@ export const createSkillAssessmentCreateUseCase =
 			assessedUserId: assessedUser.userId,
 			assessorUserId: input.viewer.userId,
 			assessmentKind: input.assessmentKind,
+			isAssessorPermittedToConfirm,
 			skillLevel: input.skillLevel,
 			commentText: input.commentText ?? "",
 			assessedAt: deps.now(),
