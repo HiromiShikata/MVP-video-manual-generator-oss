@@ -15,6 +15,7 @@ import {
 
 type RecordingStartResponse = { recordingId: string };
 type RecordingSessionProperties = {
+	frameIntervalMilliseconds: number;
 	startRecording: () => Promise<RecordingStartResponse>;
 	uploadSegment: (
 		recordingId: string,
@@ -55,6 +56,7 @@ export function useRecordingSession(
 	properties: RecordingSessionProperties,
 ): RecordingSession {
 	const {
+		frameIntervalMilliseconds,
 		startRecording,
 		uploadSegment,
 		uploadAudioSegment,
@@ -214,7 +216,7 @@ export function useRecordingSession(
 			frameCapturePromisesReference.current = [captureFrame()];
 			frameTimerReference.current = setInterval(() => {
 				frameCapturePromisesReference.current.push(captureFrame());
-			}, recordingEncoding.frameIntervalMilliseconds);
+			}, frameIntervalMilliseconds);
 			for (const track of displayTracks)
 				if (typeof track.addEventListener === "function")
 					track.addEventListener("ended", () => {

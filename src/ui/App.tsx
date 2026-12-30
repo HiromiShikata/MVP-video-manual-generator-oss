@@ -111,7 +111,12 @@ export function App({
 			}}
 			recordingControlSlot={
 				recordingFeatureEnabled ? (
-					<RecordingControlContainer currentUserId={user.userId} />
+					<RecordingControlContainer
+						currentUserId={user.userId}
+						stepScenesEnabled={enabledFeatureFlags.includes(
+							MANUAL_STEP_SCENES_FEATURE_FLAG,
+						)}
+					/>
 				) : null
 			}
 		>
