@@ -100,6 +100,16 @@ describe("skill sharing request estimate", () => {
 					listWorksByTenantId: async () => [
 						{ workId, workName: "Invoice", analyzedAt: fixedNow() },
 					],
+					listWorkUserStatisticsByTenantId: async () => [
+						{
+							workId,
+							workName: "Invoice",
+							workerUserId: recipient.userId,
+							dailyOccurrenceCount: 1,
+							dailyTimeSpentSeconds,
+							workingTimeSharePercent: 100,
+						},
+					],
 				},
 				workSharingRequestDeliverer: {
 					deliver: async (input) => {

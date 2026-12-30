@@ -306,6 +306,16 @@ describe("skill map use cases", () => {
 			expected,
 			expectedNextRequirement,
 		}) => {
+			const managerViewer = {
+				...viewer,
+				userOrganizationPositions: [
+					{
+						userId: viewer.userId,
+						organizationId: "organization",
+						positionId: "senior",
+					},
+				],
+			} as User;
 			const staff = makeUser("staff");
 			const referenceSharer = makeUser("reference-sharer");
 			const manualRepository =
@@ -372,14 +382,19 @@ describe("skill map use cases", () => {
 					})),
 				);
 			const fixture = detailDependencies({
-				users: [viewer, staff, referenceSharer],
+				viewer: managerViewer,
+				users: [managerViewer, staff, referenceSharer],
+				fixturePositions: positions,
 				occurrences: [...referenceOccurrences, ...personOccurrences],
 				manualRepository,
 				manualReadingRepository,
 				skillSharingRequestRepository,
 			});
 			const useCase = createSkillGetUseCase(fixture.deps);
-			const result = await useCase({ viewer, skillId: "skill-1" as never });
+			const result = await useCase({
+				viewer: managerViewer,
+				skillId: "skill-1" as never,
+			});
 			expect(result).toMatchObject({ status: "ok" });
 			const person =
 				result.status === "ok"
@@ -399,9 +414,21 @@ describe("skill map use cases", () => {
 	);
 
 	it("counts a recording segment once using the newest analysis in skill detail", async () => {
+		const managerViewer = {
+			...viewer,
+			userOrganizationPositions: [
+				{
+					userId: viewer.userId,
+					organizationId: "organization",
+					positionId: "senior",
+				},
+			],
+		} as User;
 		const staff = makeUser("staff");
 		const fixture = detailDependencies({
-			users: [viewer, staff],
+			viewer: managerViewer,
+			users: [managerViewer, staff],
+			fixturePositions: positions,
 			occurrences: [
 				occurrence(
 					"recording-1",
@@ -420,7 +447,7 @@ describe("skill map use cases", () => {
 			],
 		});
 		const result = await createSkillGetUseCase(fixture.deps)({
-			viewer,
+			viewer: managerViewer,
 			skillId: "skill-1" as never,
 		});
 		expect(result).toMatchObject({ status: "ok" });

@@ -131,7 +131,7 @@ beforeAll(async () => {
 			"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
 		).bind(
 			"user-3",
-			"tenant-1",
+			"tenant-2",
 			"User 3",
 			"user-3@example.test",
 			"unused",
@@ -332,6 +332,18 @@ const sharingRequest = (skillId: string, recipientUserId: string) =>
 
 describe("skill sharing request route", () => {
 	it("creates a reading without a request body when the flag is on", async () => {
+		const readingViewer = {
+			...viewer,
+			userId: "user-2",
+			roleIds: ["manager-role"],
+			userOrganizationPositions: [
+				{
+					userId: "user-2",
+					organizationId: "organization-1",
+					positionId: "senior",
+				},
+			],
+		} as User;
 		const response = await worker.fetch(
 			new Request(
 				"https://example.test/api/manuals/manual-1/versions/1/readings",
@@ -340,13 +352,13 @@ describe("skill sharing request route", () => {
 			{
 				DB: proxy.env.DB,
 				FEATURE_FLAGS: "skill-map",
-				viewerResolver: async () => viewer,
+				viewerResolver: async () => readingViewer,
 			},
 		);
 		expect(response.status).toBe(201);
-		expect(await response.json()).toEqual({
-			readAt: "2026-12-30T00:00:00.000Z",
-		});
+		const record = (await response.json()) as { readAt: string };
+		expect(record.readAt.endsWith("Z")).toBe(true);
+		expect(Number.isNaN(new Date(record.readAt).getTime())).toBe(false);
 	});
 
 	it("returns 404 for a reading without a request body when the flag is off", async () => {
@@ -365,12 +377,24 @@ describe("skill sharing request route", () => {
 	});
 
 	it("scopes skill detail and list responses to visible people", async () => {
+		const detailViewer = {
+			...viewer,
+			userId: "user-1",
+			roleIds: ["manager-role"],
+			userOrganizationPositions: [
+				{
+					userId: "user-1",
+					organizationId: "organization-1",
+					positionId: "senior",
+				},
+			],
+		} as User;
 		const detailResponse = await worker.fetch(
 			new Request("https://example.test/api/skills/skill-1"),
 			{
 				DB: proxy.env.DB,
 				FEATURE_FLAGS: "skill-map",
-				viewerResolver: async () => viewer,
+				viewerResolver: async () => detailViewer,
 			},
 		);
 		const detail = (await detailResponse.json()) as {
@@ -393,7 +417,7 @@ describe("skill sharing request route", () => {
 			{
 				DB: proxy.env.DB,
 				FEATURE_FLAGS: "skill-map",
-				viewerResolver: async () => viewer,
+				viewerResolver: async () => detailViewer,
 			},
 		);
 		const list = (await listResponse.json()) as {

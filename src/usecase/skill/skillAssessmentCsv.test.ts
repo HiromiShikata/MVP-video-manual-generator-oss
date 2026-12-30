@@ -52,7 +52,7 @@ describe("skill assessment CSV", () => {
 	it("quotes commas, quotes, and newlines and excludes an outside-range person", () => {
 		const csv = buildSkillAssessmentCsv([
 			{
-				personName: 'A,"B\nC',
+				personName: 'A,"B\nC"',
 				organizationName: "Org",
 				skillName: "Skill",
 				confirmedLevel: 2,
