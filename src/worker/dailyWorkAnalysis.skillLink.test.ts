@@ -203,6 +203,68 @@ describe("daily skill auto-link hook", () => {
 		]);
 	});
 
+	it("reads tenant works once regardless of the number of skills", async () => {
+		const workReadQuery =
+			"SELECT works.work_id, works.work_name, works.daily_time_spent_seconds, work_analyses.analyzed_at FROM works INNER JOIN work_analyses ON work_analyses.work_analysis_id = works.work_analysis_id WHERE work_analyses.tenant_id = ?";
+		const runWithSkillCount = async (skillCount: number) => {
+			skillDefinitions.clear();
+			skillWorks.clear();
+			skillQueries.length = 0;
+			skillDefinitions.set(
+				"tenant-aurora",
+				Array.from({ length: skillCount }, (_, index) => ({
+					...skill("Invoice"),
+					skillId: `skill-aurora-${index}` as never,
+				})),
+			);
+			const baseDatabase = createDatabase("Invoice");
+			let workReadCount = 0;
+			const database = new Proxy(baseDatabase, {
+				get(target, property, receiver) {
+					if (property !== "prepare")
+						return Reflect.get(target, property, receiver);
+					return (query: string) => {
+						const statement = target.prepare(query);
+						if (query !== workReadQuery) return statement;
+						return new Proxy(statement, {
+							get(statementTarget, statementProperty, statementReceiver) {
+								if (statementProperty !== "all")
+									return Reflect.get(
+										statementTarget,
+										statementProperty,
+										statementReceiver,
+									);
+								return () => {
+									workReadCount += 1;
+									return statementTarget.all();
+								};
+							},
+						});
+					};
+				},
+			}) as typeof baseDatabase;
+			await runDailyWorkAnalysis(
+				createEnvironment(database, "skill-map") as never,
+				scheduledTime,
+			);
+			return {
+				workReadCount,
+				linkedSkillIds: [...skillWorks.values()].map(
+					(works) => works[0]?.skillId,
+				),
+			};
+		};
+
+		const twoSkills = await runWithSkillCount(2);
+		const twentySkills = await runWithSkillCount(20);
+		expect(twentySkills.workReadCount).toBe(twoSkills.workReadCount);
+		expect(twoSkills.linkedSkillIds).toHaveLength(2);
+		expect(twentySkills.linkedSkillIds).toHaveLength(20);
+		expect(twentySkills.linkedSkillIds).toEqual(
+			Array.from({ length: 20 }, (_, index) => `skill-aurora-${index}`),
+		);
+	});
+
 	it("does not query or link skills when the skill-map flag is disabled", async () => {
 		skillDefinitions.set("tenant-aurora", [skill("Invoice")]);
 
