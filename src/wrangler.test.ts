@@ -101,3 +101,21 @@ describe("Wrangler development rate-limit switch", () => {
 		},
 	);
 });
+
+describe("Wrangler skill-map feature flag", () => {
+	it.each([
+		{ environmentName: "staging", expected: true },
+		{ environmentName: "production", expected: false },
+	])(
+		"is on=$expected in the $environmentName configuration",
+		({ environmentName, expected }) => {
+			const flags = (
+				wranglerConfiguration.env[environmentName].vars?.FEATURE_FLAGS ?? ""
+			)
+				.split(",")
+				.map((flag) => flag.trim());
+
+			expect(flags.includes("skill-map")).toBe(expected);
+		},
+	);
+});

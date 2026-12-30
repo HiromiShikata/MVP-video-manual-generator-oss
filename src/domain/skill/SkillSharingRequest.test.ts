@@ -49,6 +49,7 @@ const user = (
 	displayName: userId,
 	loginEmail: `${userId}@example.com`,
 	roleIds: [roleId],
+	userOrganizations: [],
 	userOrganizationPositions:
 		positionId === null
 			? []
