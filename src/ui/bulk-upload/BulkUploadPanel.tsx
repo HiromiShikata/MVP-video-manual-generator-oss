@@ -98,7 +98,7 @@ export function BulkUploadPanel({
 			<button
 				type="button"
 				onClick={() => setIsOpen(true)}
-				className="rounded-md bg-neutral-800 px-4 py-2 text-sm text-white"
+				className="whitespace-nowrap rounded-md bg-neutral-800 px-4 py-2 text-sm text-white"
 			>
 				CSVで一括登録
 			</button>

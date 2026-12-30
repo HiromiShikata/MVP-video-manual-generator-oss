@@ -26,9 +26,9 @@ export function OrganizationsPage({
 	return (
 		<section>
 			{errorMessage ? <div role="alert">{errorMessage}</div> : null}
-			<div className="mb-6 flex items-center justify-between">
+			<div className="mb-6 flex flex-wrap items-center justify-between gap-3">
 				<h1 className="text-2xl font-semibold">組織</h1>
-				<div className="flex items-center gap-3">
+				<div className="flex flex-wrap items-center gap-3">
 					{headerActions}
 					<button
 						type="button"
