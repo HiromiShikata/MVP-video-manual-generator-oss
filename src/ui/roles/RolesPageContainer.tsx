@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { CurrentUser } from "../currentUser";
+import { useEmptyStateFlag } from "../EmptyListLine";
 import { LIST_LOAD_FAILED_MESSAGE, requireOkResponse } from "../listLoad";
 import type { TenantOption } from "../users/UsersPage";
 import { type RoleRow, RolesPage } from "./RolesPage";
@@ -12,6 +13,7 @@ export function RolesPageContainer({
 	const [tenants, setTenants] = useState<TenantOption[] | undefined>();
 	const [errorMessage, setErrorMessage] = useState<string>();
 	const [loaded, setLoaded] = useState(false);
+	const emptyStateEnabled = useEmptyStateFlag();
 	const load = useCallback(async () => {
 		try {
 			const response = requireOkResponse(await fetch("/api/roles"));
@@ -26,9 +28,9 @@ export function RolesPageContainer({
 			}
 			setLoaded(true);
 		} catch {
-			setErrorMessage(LIST_LOAD_FAILED_MESSAGE);
+			if (emptyStateEnabled) setErrorMessage(LIST_LOAD_FAILED_MESSAGE);
 		}
-	}, [currentUser.roleKind]);
+	}, [currentUser.roleKind, emptyStateEnabled]);
 	useEffect(() => {
 		void load();
 	}, [load]);

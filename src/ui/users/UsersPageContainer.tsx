@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { CurrentUser } from "../currentUser";
+import { useEmptyStateFlag } from "../EmptyListLine";
 import { LIST_LOAD_FAILED_MESSAGE, requireOkResponse } from "../listLoad";
 import { toUserRows, type UserResponseItem } from "./toUserRows";
 import {
@@ -22,6 +23,7 @@ export function UsersPageContainer({
 	const [tenants, setTenants] = useState<TenantOption[] | undefined>(undefined);
 	const [errorMessage, setErrorMessage] = useState<string>();
 	const [loaded, setLoaded] = useState(false);
+	const emptyStateEnabled = useEmptyStateFlag();
 	const load = useCallback(async () => {
 		try {
 			const [
@@ -106,9 +108,9 @@ export function UsersPageContainer({
 			);
 			setLoaded(true);
 		} catch {
-			setErrorMessage(LIST_LOAD_FAILED_MESSAGE);
+			if (emptyStateEnabled) setErrorMessage(LIST_LOAD_FAILED_MESSAGE);
 		}
-	}, [currentUser.roleKind]);
+	}, [currentUser.roleKind, emptyStateEnabled]);
 	useEffect(() => {
 		void load();
 	}, [load]);
