@@ -236,7 +236,7 @@ const createFakes = (options: FakeOptions = {}) => {
 			},
 		},
 		recordingSegmentSource: {
-			listSegments: async (recordingId) => {
+			listSegments: async (recordingId: RecordingId) => {
 				segmentListReads.push(recordingId);
 				return recordingSegments;
 			},
