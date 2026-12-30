@@ -72,11 +72,9 @@ describe("createSharingEndManualGeneration", () => {
 				requestedByUserId: "user-1" as never,
 			});
 
-			if (stepScenesEnabled) {
-				expect(createRunner).toHaveBeenCalledWith(
-					expect.objectContaining({ stepScenesEnabled }),
-				);
-			}
+			expect(createRunner).toHaveBeenCalledWith(
+				expect.objectContaining({ stepScenesEnabled }),
+			);
 			expect(result).not.toHaveProperty("status", "noRecordingFrames");
 			expect(runner).toHaveBeenCalledWith({
 				workId: "work-1",
