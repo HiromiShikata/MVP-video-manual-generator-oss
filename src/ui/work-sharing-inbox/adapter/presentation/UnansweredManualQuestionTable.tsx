@@ -45,8 +45,8 @@ export function UnansweredManualQuestionTable({
 		null,
 	);
 	return (
-		<table className="w-full border border-neutral-300 text-left text-sm">
-			<thead className="bg-neutral-100 text-neutral-600">
+		<table className="block w-full border border-neutral-300 text-left text-sm md:table">
+			<thead className="!hidden bg-neutral-100 text-neutral-600 md:!table-header-group">
 				<tr>
 					{headers.map((header) => (
 						<th className="px-4 py-3 font-normal" key={header} scope="col">
@@ -95,17 +95,35 @@ function QuestionRows({
 }) {
 	return (
 		<>
-			<tr className="border-t border-neutral-200">
-				<td className="px-4 py-3 font-bold text-neutral-950">
+			<tr className="block border-t border-neutral-200 md:table-row">
+				<td className="flex justify-between gap-4 px-4 py-2 font-bold text-neutral-950 md:table-cell md:px-4 md:py-3">
 					{question.manualName}
 				</td>
-				<td className="px-4 py-3">
+				<td
+					className="flex justify-between gap-4 px-4 py-2 before:content-[attr(data-label)] before:text-neutral-500 md:table-cell md:px-4 md:py-3 md:before:hidden"
+					data-label="手順"
+				>
 					{question.stepNumber} {question.stepTitle}
 				</td>
-				<td className="px-4 py-3">{question.questionText}</td>
-				<td className="px-4 py-3">{question.askedByUserName}</td>
-				<td className="px-4 py-3">{formatSkillDate(question.askedAt)}</td>
-				<td className="px-4 py-3">
+				<td
+					className="flex justify-between gap-4 px-4 py-2 before:content-[attr(data-label)] before:text-neutral-500 md:table-cell md:px-4 md:py-3 md:before:hidden"
+					data-label="質問"
+				>
+					{question.questionText}
+				</td>
+				<td
+					className="flex justify-between gap-4 px-4 py-2 before:content-[attr(data-label)] before:text-neutral-500 md:table-cell md:px-4 md:py-3 md:before:hidden"
+					data-label="質問者"
+				>
+					{question.askedByUserName}
+				</td>
+				<td
+					className="flex justify-between gap-4 px-4 py-2 before:content-[attr(data-label)] before:text-neutral-500 md:table-cell md:px-4 md:py-3 md:before:hidden"
+					data-label="日付"
+				>
+					{formatSkillDate(question.askedAt)}
+				</td>
+				<td className="px-4 py-2 md:table-cell md:px-4 md:py-3">
 					<Button onClick={onToggleAnswering} type="button">
 						答える
 					</Button>
@@ -113,7 +131,7 @@ function QuestionRows({
 			</tr>
 			{answering ? (
 				<tr>
-					<td className="px-4 pb-4" colSpan={6}>
+					<td className="block px-4 pb-4 md:table-cell" colSpan={6}>
 						<AnswerRow onAnswer={onAnswer} />
 					</td>
 				</tr>
