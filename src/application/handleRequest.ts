@@ -3,6 +3,7 @@ import { hashPassword } from "../domain/account/passwordHashing";
 import type { Role } from "../domain/role/Role";
 import { createTenantDefinedRole } from "../domain/role/Role";
 import type {
+	OrganizationId,
 	PositionId,
 	RoleId,
 	TenantId,
@@ -636,6 +637,16 @@ export const handleRequest = async (
 							userOrganizationPositions: record.memberships.map(
 								(membership) => ({ userId, ...membership }),
 							),
+							userOrganizations: [
+								...new Set(
+									record.memberships.map(
+										(membership) => membership.organizationId,
+									),
+								),
+							].map((organizationId) => ({
+								userId,
+								organizationId: organizationId as OrganizationId,
+							})),
 							accountStatus: "active" as const,
 						},
 						passwordHash: await hashPassword(record.password),
