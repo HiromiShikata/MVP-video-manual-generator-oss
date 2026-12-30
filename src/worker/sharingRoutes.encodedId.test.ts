@@ -16,6 +16,7 @@ const recipient: User = {
 	loginEmail: "worker-a@example.test",
 	roleIds: [],
 	userOrganizationPositions: [],
+	userOrganizations: [],
 	accountStatus: "active",
 };
 const otherViewer: User = {

@@ -20,4 +20,5 @@ export type ApplicationDependencies = {
 		byAddressAndEmail: RequestRateLimiter;
 		byAddress: RequestRateLimiter;
 	};
+	featureFlags?: ReadonlySet<string>;
 };

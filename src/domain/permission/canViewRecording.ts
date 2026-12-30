@@ -18,6 +18,15 @@ export const canViewRecording = ({
 }: RecordingVisibilityInput): boolean => {
 	if (viewer.accountStatus !== "active") return false;
 	if (viewer.userId === recorder.userId) return true;
+	if (
+		viewer.userOrganizations.some((viewerOrganization) =>
+			recorder.userOrganizationPositions.some(
+				(recorderPosition) =>
+					recorderPosition.organizationId === viewerOrganization.organizationId,
+			),
+		)
+	)
+		return true;
 
 	const hasHigherPositionInSharedOrganization =
 		viewer.userOrganizationPositions.some((viewerPositionAssignment) =>

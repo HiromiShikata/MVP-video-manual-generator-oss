@@ -4,8 +4,17 @@ import type { ManualVersion } from "../../domain/manual/ManualVersion";
 import type { ManualId, UserId } from "../../domain/shared/ids";
 import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
 import type { CountOperationResult } from "../../domain/usage/UsageCount";
+import type { UserDirectory } from "../../domain/usecase/ports";
 import type { User } from "../../domain/user/User";
 import { manualFeedbackCreate } from "./manualFeedbackCreate";
+
+const emptyUserDirectory: UserDirectory = {
+	findUserById: async () => null,
+	listUsersByTenantId: async () => [],
+	listPositionsByTenantId: async () => [],
+	listRolesByTenantId: async () => [],
+	listSuperUserRoles: async () => [],
+};
 
 const manualId = "manual-1" as ManualId;
 const viewer = {
@@ -22,6 +31,8 @@ const createFakes = (consumeStatus: "counted" | "limitReached") => {
 		saved,
 		consumed,
 		deps: {
+			userDirectory: emptyUserDirectory,
+			featureFlags: new Set<string>(),
 			manualLookup: {
 				findManualById: async () => ({
 					manualId,

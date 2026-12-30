@@ -10,6 +10,7 @@ export type UserResponseItem = {
 		organizationId: string;
 		positionId: string;
 	}[];
+	userOrganizations?: { organizationId: string }[];
 };
 
 export type ToUserRowsInput = {

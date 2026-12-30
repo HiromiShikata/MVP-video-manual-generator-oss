@@ -28,6 +28,7 @@ const activeUser: User = {
 	loginEmail: "alice@example.com",
 	roleIds: ["owner"],
 	userOrganizationPositions: [],
+	userOrganizations: [],
 	accountStatus: "active",
 };
 const ownerRole: Role = {
@@ -50,6 +51,7 @@ class FakeDependencies {
 	];
 	sessions = new Map<string, { userId: UserId; expiresAt: UtcIso8601 }>();
 	savedUsers: { user: User; passwordHash: string }[] = [];
+	updatedUsers: User[] = [];
 	savedRoles: Role[] = [];
 	readonly now = () => "2026-12-23T12:00:00Z" as UtcIso8601;
 
@@ -71,6 +73,12 @@ class FakeDependencies {
 				saveUser: async (input) => {
 					this.savedUsers.push(input);
 					this.users.push(input.user);
+				},
+				updateUserAssignments: async ({ user }) => {
+					this.updatedUsers.push(user);
+					this.users = this.users.map((candidate) =>
+						candidate.userId === user.userId ? user : candidate,
+					);
 				},
 			},
 			sessionRepository: {
@@ -383,6 +391,499 @@ describe("authorization and management", () => {
 		);
 		return dependencies;
 	};
+
+	const patchUser = (
+		dependencies: FakeDependencies,
+		userPath: string,
+		body: unknown,
+		featureFlags = new Set(["user-edit"]),
+	) =>
+		handleRequest(
+			request("PATCH", userPath, body, "session=known"),
+			dependencies.asDependencies(),
+			featureFlags,
+		);
+
+	it.each([
+		{
+			featureFlags: new Set<string>(),
+			expectedKeys: ["userId", "displayName", "tenantId"],
+		},
+		{
+			featureFlags: new Set(["user-edit"]),
+			expectedKeys: [
+				"userId",
+				"displayName",
+				"tenantId",
+				"roleIds",
+				"userOrganizationPositions",
+				"userOrganizations",
+			],
+		},
+	])(
+		"returns the feature-flagged public user shape from POST /api/users",
+		async ({ featureFlags, expectedKeys }) => {
+			const dependencies = authenticated();
+			const response = await handleRequest(
+				request(
+					"POST",
+					"/api/users",
+					{
+						tenantId: tenantOne,
+						displayName: "Bob",
+						loginEmail: "bob-shape@example.com",
+						password: "password",
+						roleIds: [],
+						userOrganizationPositions: [],
+					},
+					"session=known",
+				),
+				dependencies.asDependencies(),
+				featureFlags,
+			);
+			expect(response.status).toBe(201);
+			expect(Object.keys((await json(response)).user).sort()).toEqual(
+				[...expectedKeys].sort(),
+			);
+		},
+	);
+
+	it("returns the feature-flagged public user shape from GET /api/users", async () => {
+		for (const featureFlags of [new Set<string>(), new Set(["user-edit"])]) {
+			const dependencies = authenticated();
+			const response = await handleRequest(
+				request("GET", "/api/users", undefined, "session=known"),
+				dependencies.asDependencies(),
+				featureFlags,
+			);
+			const keys = Object.keys((await json(response)).users[0]);
+			if (featureFlags.has("user-edit"))
+				expect(keys).toEqual(
+					expect.arrayContaining([
+						"roleIds",
+						"userOrganizationPositions",
+						"userOrganizations",
+					]),
+				);
+			else
+				expect(keys).not.toEqual(
+					expect.arrayContaining([
+						"roleIds",
+						"userOrganizationPositions",
+						"userOrganizations",
+					]),
+				);
+		}
+	});
+
+	it("returns the feature-flagged public user shape from PATCH /api/users/{userId}", async () => {
+		const dependencies = authenticated();
+		const response = await patchUser(dependencies, `/api/users/${userId}`, {
+			roleIds: [],
+			userOrganizationPositions: [],
+			userOrganizations: [],
+		});
+		expect(Object.keys((await json(response)).user).sort()).toEqual(
+			[
+				"displayName",
+				"roleIds",
+				"tenantId",
+				"userId",
+				"userOrganizationPositions",
+				"userOrganizations",
+			].sort(),
+		);
+	});
+
+	it("updates all user assignments for a tenant owner", async () => {
+		const dependencies = authenticated();
+		dependencies.organizations = [
+			{
+				organizationId: "organization-1",
+				tenantId: tenantOne,
+				organizationName: "One",
+			},
+		];
+		dependencies.positions = [
+			{ positionId: "position-1", tenantId: tenantOne, positionRank: 1 },
+		];
+		dependencies.roles.push({
+			roleId: "role-member",
+			roleKind: "tenantDefined",
+			tenantId: tenantOne,
+			roleName: "Member",
+			permissionCodes: [],
+		});
+		const body = {
+			roleIds: ["role-member"],
+			userOrganizationPositions: [
+				{ organizationId: "organization-1", positionId: "position-1" },
+			],
+			userOrganizations: [{ organizationId: "organization-1" }],
+		};
+		const response = await patchUser(
+			dependencies,
+			`/api/users/${userId}`,
+			body,
+		);
+		expect(response.status).toBe(200);
+		expect(await json(response)).toEqual({
+			user: expect.objectContaining({
+				userId,
+				roleIds: body.roleIds,
+				userOrganizationPositions: [
+					{ userId, ...body.userOrganizationPositions[0] },
+				],
+				userOrganizations: [{ userId, organizationId: "organization-1" }],
+			}),
+		});
+		expect(dependencies.updatedUsers[0]).toEqual(
+			expect.objectContaining({
+				roleIds: body.roleIds,
+				userOrganizationPositions: [
+					{ userId, ...body.userOrganizationPositions[0] },
+				],
+				userOrganizations: [{ userId, organizationId: "organization-1" }],
+			}),
+		);
+	});
+
+	it("does not write when user-edit is disabled", async () => {
+		const dependencies = authenticated();
+		const response = await patchUser(
+			dependencies,
+			`/api/users/${userId}`,
+			{ roleIds: [], userOrganizationPositions: [], userOrganizations: [] },
+			new Set(),
+		);
+		expect(response.status).toBe(404);
+		expect(dependencies.updatedUsers).toHaveLength(0);
+	});
+
+	it.each([
+		{
+			name: "a caller from another tenant",
+			caller: { ...activeUser, tenantId: tenantTwo, roleIds: ["owner"] },
+		},
+		{
+			name: "a caller without the owner role",
+			caller: { ...activeUser, roleIds: ["member"] },
+		},
+	])("rejects $name without writing", async ({ caller }) => {
+		const dependencies = authenticated();
+		dependencies.users[0] = caller;
+		const response = await patchUser(dependencies, `/api/users/${userId}`, {
+			roleIds: [],
+			userOrganizationPositions: [],
+			userOrganizations: [],
+		});
+		expect(response.status).toBe(403);
+		expect(dependencies.updatedUsers).toHaveLength(0);
+	});
+
+	it("rejects a target user from another tenant without writing", async () => {
+		const dependencies = authenticated();
+		dependencies.users.push({
+			...activeUser,
+			userId: "user-2" as UserId,
+			tenantId: tenantTwo,
+			roleIds: [],
+		});
+		const response = await patchUser(dependencies, "/api/users/user-2", {
+			roleIds: [],
+			userOrganizationPositions: [],
+			userOrganizations: [],
+		});
+		expect(response.status).toBe(403);
+		expect(dependencies.updatedUsers).toHaveLength(0);
+	});
+
+	it("refuses a registerUser caller that assigns the tenant administrator role", async () => {
+		const registrarRole: Role = {
+			roleId: "registrar",
+			roleKind: "tenantDefined",
+			tenantId: tenantOne,
+			roleName: "Registrar",
+			permissionCodes: ["registerUser"],
+		};
+		const dependencies = authenticated(registrarRole);
+		dependencies.roles = [registrarRole, ownerRole];
+		dependencies.users.push({
+			...activeUser,
+			userId: "user-2" as UserId,
+			roleIds: [],
+		});
+		const response = await patchUser(dependencies, "/api/users/user-2", {
+			roleIds: ["owner"],
+			userOrganizationPositions: [],
+			userOrganizations: [],
+		});
+		expect(response.status).toBe(403);
+		expect(dependencies.updatedUsers).toHaveLength(0);
+	});
+
+	it("refuses a registerUser caller that removes the tenant administrator role from a holder", async () => {
+		const registrarRole: Role = {
+			roleId: "registrar",
+			roleKind: "tenantDefined",
+			tenantId: tenantOne,
+			roleName: "Registrar",
+			permissionCodes: ["registerUser"],
+		};
+		const dependencies = authenticated(registrarRole);
+		dependencies.roles = [registrarRole, ownerRole];
+		dependencies.users.push({
+			...activeUser,
+			userId: "user-2" as UserId,
+			roleIds: ["owner"],
+		});
+		const response = await patchUser(dependencies, "/api/users/user-2", {
+			roleIds: [],
+			userOrganizationPositions: [],
+			userOrganizations: [],
+		});
+		expect(response.status).toBe(403);
+		expect(dependencies.updatedUsers).toHaveLength(0);
+	});
+
+	it("refuses a registerUser caller that grants a role to itself", async () => {
+		const registrarRole: Role = {
+			roleId: "registrar",
+			roleKind: "tenantDefined",
+			tenantId: tenantOne,
+			roleName: "Registrar",
+			permissionCodes: ["registerUser"],
+		};
+		const crossOrganizationRole: Role = {
+			roleId: "cross-organization",
+			roleKind: "tenantDefined",
+			tenantId: tenantOne,
+			roleName: "Cross organization",
+			permissionCodes: ["viewAcrossOrganizations"],
+		};
+		const dependencies = authenticated(registrarRole);
+		dependencies.roles = [registrarRole, crossOrganizationRole];
+		const response = await patchUser(dependencies, `/api/users/${userId}`, {
+			roleIds: ["registrar", "cross-organization"],
+			userOrganizationPositions: [],
+			userOrganizations: [],
+		});
+		expect(response.status).toBe(403);
+		expect(dependencies.updatedUsers).toHaveLength(0);
+	});
+
+	it("refuses a registerUser caller that changes its own viewable organizations", async () => {
+		const registrarRole: Role = {
+			roleId: "registrar",
+			roleKind: "tenantDefined",
+			tenantId: tenantOne,
+			roleName: "Registrar",
+			permissionCodes: ["registerUser"],
+		};
+		const dependencies = authenticated(registrarRole);
+		dependencies.roles = [registrarRole];
+		dependencies.organizations = [
+			{
+				organizationId: "organization-1",
+				tenantId: tenantOne,
+				organizationName: "One",
+			},
+		];
+		const response = await patchUser(dependencies, `/api/users/${userId}`, {
+			roleIds: ["registrar"],
+			userOrganizationPositions: [],
+			userOrganizations: [{ organizationId: "organization-1" }],
+		});
+		expect(response.status).toBe(403);
+		expect(dependencies.updatedUsers).toHaveLength(0);
+	});
+
+	it("refuses a registerUser caller that assigns its own organization position", async () => {
+		const registrarRole: Role = {
+			roleId: "registrar",
+			roleKind: "tenantDefined",
+			tenantId: tenantOne,
+			roleName: "Registrar",
+			permissionCodes: ["registerUser"],
+		};
+		const dependencies = authenticated(registrarRole);
+		dependencies.roles = [registrarRole];
+		dependencies.organizations = [
+			{
+				organizationId: "organization-1",
+				tenantId: tenantOne,
+				organizationName: "One",
+			},
+		];
+		dependencies.positions = [
+			{ positionId: "position-1", tenantId: tenantOne, positionRank: 1 },
+		];
+		const response = await patchUser(dependencies, `/api/users/${userId}`, {
+			roleIds: ["registrar"],
+			userOrganizationPositions: [
+				{ organizationId: "organization-1", positionId: "position-1" },
+			],
+			userOrganizations: [],
+		});
+		expect(response.status).toBe(403);
+		expect(dependencies.updatedUsers).toHaveLength(0);
+	});
+
+	it.each([
+		{
+			name: "an unknown user",
+			path: "/api/users/missing",
+			body: {},
+			status: 404,
+		},
+		{
+			name: "a malformed body",
+			path: `/api/users/${userId}`,
+			body: { roleIds: [] },
+			status: 400,
+		},
+	])("returns $status for $name", async ({ path, body, status }) => {
+		const dependencies = authenticated();
+		const response = await patchUser(dependencies, path, body);
+		expect(response.status).toBe(status);
+		expect(dependencies.updatedUsers).toHaveLength(0);
+	});
+
+	it.each([
+		{
+			name: "duplicate viewable organization",
+			body: {
+				roleIds: [],
+				userOrganizationPositions: [],
+				userOrganizations: [
+					{ organizationId: "organization-1" },
+					{ organizationId: "organization-1" },
+				],
+			},
+		},
+		{
+			name: "duplicate organization and position assignment",
+			body: {
+				roleIds: [],
+				userOrganizationPositions: [
+					{ organizationId: "organization-1", positionId: "position-1" },
+					{ organizationId: "organization-1", positionId: "position-1" },
+				],
+				userOrganizations: [],
+			},
+		},
+	])("rejects $name without writing", async ({ body }) => {
+		const dependencies = authenticated();
+		dependencies.organizations = [
+			{
+				organizationId: "organization-1",
+				tenantId: tenantOne,
+				organizationName: "One",
+			},
+		];
+		dependencies.positions = [
+			{ positionId: "position-1", tenantId: tenantOne, positionRank: 1 },
+		];
+		const response = await patchUser(
+			dependencies,
+			`/api/users/${userId}`,
+			body,
+		);
+		expect(response.status).toBe(400);
+		expect(await json(response)).toEqual({ error: "invalidRequest" });
+		expect(dependencies.updatedUsers).toHaveLength(0);
+	});
+
+	it.each([
+		{
+			name: "a tenantDefined role with registerUser",
+			permissionCodes: ["registerUser"] as const,
+			expectedStatus: 200,
+		},
+		{
+			name: "a tenantDefined role without registerUser",
+			permissionCodes: ["shareKnowledge"] as const,
+			expectedStatus: 403,
+		},
+	])(
+		"applies the user registration permission to PATCH for $name",
+		async ({ permissionCodes, expectedStatus }) => {
+			const dependencies = authenticated({
+				roleId: "editor",
+				roleKind: "tenantDefined",
+				tenantId: tenantOne,
+				roleName: "Editor",
+				permissionCodes,
+			});
+			const response = await patchUser(dependencies, `/api/users/${userId}`, {
+				roleIds: ["editor"],
+				userOrganizationPositions: [],
+				userOrganizations: [],
+			});
+			expect(response.status).toBe(expectedStatus);
+		},
+	);
+
+	it.each([
+		{
+			name: "an organization from another tenant",
+			body: {
+				roleIds: [],
+				userOrganizationPositions: [],
+				userOrganizations: [{ organizationId: "organization-2" }],
+			},
+		},
+		{
+			name: "a position from another tenant",
+			body: {
+				roleIds: [],
+				userOrganizationPositions: [
+					{ organizationId: "organization-1", positionId: "position-2" },
+				],
+				userOrganizations: [],
+			},
+		},
+		{
+			name: "a superUser role",
+			body: {
+				roleIds: ["super"],
+				userOrganizationPositions: [],
+				userOrganizations: [],
+			},
+		},
+	])("rejects $name without writing", async ({ body }) => {
+		const dependencies = authenticated();
+		dependencies.organizations = [
+			{
+				organizationId: "organization-1",
+				tenantId: tenantOne,
+				organizationName: "One",
+			},
+			{
+				organizationId: "organization-2",
+				tenantId: tenantTwo,
+				organizationName: "Two",
+			},
+		];
+		dependencies.positions = [
+			{ positionId: "position-1", tenantId: tenantOne, positionRank: 1 },
+			{ positionId: "position-2", tenantId: tenantTwo, positionRank: 2 },
+		];
+		dependencies.roles.push({
+			roleId: "super",
+			roleKind: "superUser",
+			tenantId: null,
+			roleName: "SuperAdmin",
+			permissionCodes: [],
+		});
+		const response = await patchUser(
+			dependencies,
+			`/api/users/${userId}`,
+			body,
+		);
+		expect(response.status).toBe(403);
+		expect(dependencies.updatedUsers).toHaveLength(0);
+	});
 
 	it("denies tenantDefined users without registerUser and allows tenant administrators", async () => {
 		const denied = authenticated({

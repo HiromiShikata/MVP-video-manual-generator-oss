@@ -6,15 +6,47 @@ export const Default = {
 	args: {
 		users: [
 			{
-				displayName: "Alice",
-				loginEmail: "alice@example.com",
-				organizationNames: ["Sales"],
-				positionNames: ["Manager"],
-				roleName: "Owner",
-				todayUsageCount: 7,
+				userId: "story-user-with-organizations",
+				displayName: "Story 利用者",
+				loginEmail: "story-user@example.com",
+				organizationNames: ["Story 組織 A"],
+				positionNames: ["Story 担当"],
+				roleName: "Story 管理者",
+				todayUsageCount: 2,
 				accountStatus: "active" as const,
+				roleIds: ["story-role-admin"],
+				userOrganizationPositions: [
+					{
+						organizationId: "story-organization-a",
+						positionId: "story-position",
+					},
+				],
+				userOrganizations: [{ organizationId: "story-organization-a" }],
+			},
+			{
+				displayName: "Story 利用者 B",
+				loginEmail: "story-user-b@example.com",
+				organizationNames: [],
+				positionNames: [],
+				roleName: "Story 閲覧者",
+				todayUsageCount: 0,
+				accountStatus: "stopped" as const,
 			},
 		],
-		tenants: [{ tenantId: "tenant-1", tenantName: "Tenant One" }],
+		organizations: [
+			{
+				organizationId: "story-organization-a",
+				organizationName: "Story 組織 A",
+			},
+			{
+				organizationId: "story-organization-b",
+				organizationName: "Story 組織 B",
+			},
+		],
+		positions: [{ positionId: "story-position", positionName: "Story 担当" }],
+		roles: [{ roleId: "story-role-admin", roleName: "Story 管理者" }],
+		userEditEnabled: true,
+		canEditUsers: true,
+		onUpdateUser: async () => undefined,
 	},
 };

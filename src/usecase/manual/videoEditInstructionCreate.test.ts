@@ -31,6 +31,7 @@ const viewer = (
 	loginEmail: "viewer@example.com",
 	roleIds: [],
 	userOrganizationPositions: [],
+	userOrganizations: [],
 	accountStatus,
 });
 

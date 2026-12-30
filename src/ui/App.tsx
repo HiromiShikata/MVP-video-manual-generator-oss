@@ -4,6 +4,7 @@ import {
 	MANUAL_FEATURE_FLAG,
 	RECORDING_FEATURE_FLAG,
 	SETTINGS_FEATURE_FLAG,
+	USER_EDIT_FEATURE_FLAG,
 	WORK_LIST_FEATURE_FLAG,
 	WORK_SHARING_FEATURE_FLAG,
 } from "../featureFlags";
@@ -139,7 +140,10 @@ export function App({
 			settingsEnabled={settingsEnabled}
 		>
 			{activeRoute === "users" ? (
-				<UsersPageContainer currentUser={user} />
+				<UsersPageContainer
+					currentUser={user}
+					userEditEnabled={enabledFeatureFlags.includes(USER_EDIT_FEATURE_FLAG)}
+				/>
 			) : null}
 			{activeRoute === "organizations" ? (
 				<OrganizationsPageContainer currentUser={user} />

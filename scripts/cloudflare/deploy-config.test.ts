@@ -81,33 +81,28 @@ describe("parseEnvironmentName", () => {
 });
 
 describe("FEATURE_FLAGS deployment declarations", () => {
-	it("enables every released feature in staging and in production", () => {
+	it("enables brand, user-edit, skill-map and settings only in staging", () => {
 		const expectedFeatureFlags = "manual,recording,work-list,work-sharing";
+		const expectedStagingFeatureFlags = `${expectedFeatureFlags},brand,user-edit,skill-map,settings`;
 
 		expect(declaredWranglerConfig.vars?.FEATURE_FLAGS).toBe(
 			expectedFeatureFlags,
 		);
+		expect(declaredWranglerConfig.env.staging.vars?.FEATURE_FLAGS).toBe(
+			expectedStagingFeatureFlags,
+		);
 		expect(declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS).toBe(
 			expectedFeatureFlags,
 		);
-	});
-
-	it("enables the settings flag in staging only and leaves production without it", () => {
-		expect(declaredWranglerConfig.env.staging.vars?.FEATURE_FLAGS).toContain(
-			"settings",
-		);
 		expect(
 			declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS,
-		).not.toContain("settings");
-	});
-
-	it("enables the brand flag in staging and pull request environments only", () => {
-		expect(declaredWranglerConfig.env.staging.vars?.FEATURE_FLAGS).toBe(
-			"manual,recording,work-list,work-sharing,brand,settings",
-		);
+		).not.toContain("user-edit");
 		expect(
 			declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS,
 		).not.toContain("brand");
+		expect(
+			declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS,
+		).not.toContain("settings");
 	});
 });
 

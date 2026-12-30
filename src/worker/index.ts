@@ -95,6 +95,7 @@ const worker = {
 				workListRepository: new D1WorkListRepository(environment.DB),
 				recordingRepository,
 				userDirectory,
+				featureFlags,
 			});
 			if (workListResponse !== null) return workListResponse;
 		}
@@ -118,6 +119,7 @@ const worker = {
 				),
 				userDirectory:
 					environment.userDirectory ?? new D1UserDirectory(environment.DB),
+				featureFlags,
 				clock: () => new Date(),
 				idGenerator: () => crypto.randomUUID() as RecordingId,
 			});
@@ -196,6 +198,7 @@ const worker = {
 						if (ctx !== undefined) ctx.waitUntil(task);
 						else void task;
 					},
+					featureFlags,
 				}),
 			);
 			if (manualResponse !== null) return manualResponse;
@@ -219,6 +222,7 @@ const worker = {
 			roleRepository: new D1RoleRepository(environment.DB),
 			tenantRepository: new D1TenantRepository(environment.DB),
 			now: () => new Date().toISOString() as UtcIso8601,
+			featureFlags,
 		});
 	},
 	async scheduled(

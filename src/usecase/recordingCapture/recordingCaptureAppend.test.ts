@@ -15,6 +15,7 @@ const viewer: User = {
 	loginEmail: "recorder@example.com",
 	roleIds: [],
 	userOrganizationPositions: [],
+	userOrganizations: [],
 	accountStatus: "active",
 };
 const openRecording: Recording = {

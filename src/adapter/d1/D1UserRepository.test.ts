@@ -44,6 +44,7 @@ const user: User = {
 	userOrganizationPositions: [
 		{ userId: "user-1", organizationId: "org-1", positionId: "pos-1" },
 	],
+	userOrganizations: [],
 	accountStatus: "active",
 };
 
@@ -81,6 +82,60 @@ describe("D1UserRepository", () => {
 		]);
 	});
 
+	it("updates assignments in one batch and propagates a failed insert", async () => {
+		const directRunCalls: string[] = [];
+		const batchCalls: D1Statement[][] = [];
+		let inBatch = false;
+		const database = {
+			prepare(query: string): D1Statement {
+				const statement: D1Statement = {
+					bind: () => statement,
+					first: async () => null,
+					all: async () => ({ results: [] }),
+					run: async () => {
+						if (!inBatch) directRunCalls.push(query);
+						if (
+							inBatch &&
+							query.includes("INSERT INTO user_organization_positions")
+						)
+							throw new Error("insert failed");
+					},
+				};
+				return statement;
+			},
+			async batch(statements: D1Statement[]) {
+				batchCalls.push(statements);
+				inBatch = true;
+				try {
+					for (const statement of statements) await statement.run();
+				} finally {
+					inBatch = false;
+				}
+			},
+		};
+		await expect(
+			new D1UserRepository(
+				database as unknown as D1Database,
+			).updateUserAssignments({
+				user: {
+					...user,
+					roleIds: ["role-new"],
+					userOrganizationPositions: [
+						{
+							userId: user.userId,
+							organizationId: "org-new",
+							positionId: "pos-new",
+						},
+					],
+					userOrganizations: [
+						{ userId: user.userId, organizationId: "org-viewable" },
+					],
+				},
+			}),
+		).rejects.toThrow("insert failed");
+		expect(batchCalls).toHaveLength(1);
+		expect(directRunCalls).toEqual([]);
+	});
 	it.each([
 		{ label: "no roles", roleIds: [] },
 		{ label: "one role", roleIds: ["role-a"] },
@@ -218,5 +273,32 @@ describe("D1UserRepository", () => {
 			[{ userId: "user-1", organizationId: "org-1", positionId: "pos-1" }],
 			[{ userId: "user-2", organizationId: "org-2", positionId: "pos-2" }],
 		]);
+	});
+
+	it("writes viewable organizations with user assignments", async () => {
+		const database = new FakeD1Database();
+		await new D1UserRepository(
+			database as unknown as D1Database,
+		).updateUserAssignments({
+			user: {
+				...user,
+				roleIds: ["role-new"],
+				userOrganizationPositions: [
+					{
+						userId: user.userId,
+						organizationId: "org-new",
+						positionId: "pos-new",
+					},
+				],
+				userOrganizations: [
+					{ userId: user.userId, organizationId: "org-viewable" },
+				],
+			},
+		});
+		expect(
+			database.statements
+				.filter((statement) => statement.query.includes("user_organizations"))
+				.map((statement) => statement.values),
+		).toContainEqual([user.userId, "org-viewable"]);
 	});
 });

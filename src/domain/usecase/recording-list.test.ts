@@ -22,6 +22,7 @@ const user = (
 		organizationId,
 		positionId,
 	})),
+	userOrganizations: [],
 	accountStatus: "active",
 });
 const recording = (recorderUserId: string, recordingId: string): Recording => ({

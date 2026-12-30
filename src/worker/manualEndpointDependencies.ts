@@ -78,6 +78,7 @@ export const createManualEndpointDependencies = (input: {
 	viewerResolver: (request: Request) => Promise<User | null>;
 	now: () => UtcIso8601;
 	runInBackground: (task: Promise<unknown>) => void;
+	featureFlags: ReadonlySet<string>;
 }): ManualEndpointDependencies => {
 	const usageCountRepository = new D1UsageCountRepository(input.database);
 	const manualRepository = new D1ManualRepository(input.database);
@@ -91,6 +92,7 @@ export const createManualEndpointDependencies = (input: {
 		viewerResolver: input.viewerResolver,
 		manualRepository,
 		manualLookup: new D1ManualLookup(input.database),
+		featureFlags: input.featureFlags,
 		manualDocumentStore,
 		manualVideoStore: manualVideoStorage,
 		manualVideoReader: manualVideoStorage,

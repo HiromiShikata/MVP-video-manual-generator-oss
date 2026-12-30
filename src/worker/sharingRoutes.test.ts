@@ -47,6 +47,7 @@ const viewer: User = {
 	loginEmail: "r@x.test",
 	roleIds: [],
 	userOrganizationPositions: [],
+	userOrganizations: [],
 	accountStatus: "active",
 };
 const deps = {
