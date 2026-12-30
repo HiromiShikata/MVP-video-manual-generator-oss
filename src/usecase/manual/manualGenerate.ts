@@ -242,6 +242,13 @@ export const manualGenerate =
 		if (existingManual && input.createOnly === true) {
 			return { status: "skipped", reason: "manualExists" };
 		}
+		const frames = stepScenesEnabled
+			? await readSuppliedFrames(dependencies.frameSource, source)
+			: undefined;
+		if (frames !== undefined && frames.length === 0) {
+			return { status: "error", reason: "noRecordingFrames" };
+		}
+
 		if (existingManual && input.countRegeneration !== false) {
 			const consumed = await dependencies.consumeDailyOperation({
 				userId: input.requestedByUserId,
@@ -253,21 +260,6 @@ export const manualGenerate =
 			}
 		}
 
-		const frames = stepScenesEnabled
-			? await readSuppliedFrames(dependencies.frameSource, source)
-			: undefined;
-		if (stepScenesEnabled && frames !== undefined) {
-			const recordingIdsWithFrames = new Set(
-				frames.map((frame) => frame.recordingId),
-			);
-			if (
-				source.occurrences.some(
-					(occurrence) => !recordingIdsWithFrames.has(occurrence.recordingId),
-				)
-			) {
-				return { status: "error", reason: "noRecordingFrames" };
-			}
-		}
 		const transcripts = stepScenesEnabled
 			? await readSuppliedTranscripts(dependencies, source)
 			: undefined;

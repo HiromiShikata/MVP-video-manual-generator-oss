@@ -214,7 +214,7 @@ export function useRecordingSession(
 			frameCapturePromisesReference.current = [captureFrame()];
 			frameTimerReference.current = setInterval(() => {
 				frameCapturePromisesReference.current.push(captureFrame());
-			}, 60000);
+			}, recordingEncoding.frameIntervalMilliseconds);
 			for (const track of displayTracks)
 				if (typeof track.addEventListener === "function")
 					track.addEventListener("ended", () => {

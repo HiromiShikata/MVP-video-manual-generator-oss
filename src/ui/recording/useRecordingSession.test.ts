@@ -1886,7 +1886,7 @@ describe("useRecordingSession analysis capture", () => {
 		expect(stopRecording).toHaveBeenCalledWith("recording", 0);
 	});
 
-	it("captures a frame at start and every minute, then stops capturing", async () => {
+	it("captures a frame at start and every 5 seconds, then stops capturing", async () => {
 		vi.useFakeTimers();
 		const displayVideoTrack = {
 			kind: "video",
@@ -1950,10 +1950,7 @@ describe("useRecordingSession analysis capture", () => {
 		expect(canvas.width).toBe(1280);
 		expect(canvas.height).toBe(720);
 		expect(uploadFrame.mock.calls.map((call) => [call[1], call[2][0]])).toEqual(
-			[
-				[0, 9],
-				[60, 9],
-			],
+			Array.from({ length: 13 }, (_, index) => [index * 5, 9]),
 		);
 	});
 });

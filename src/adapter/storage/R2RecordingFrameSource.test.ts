@@ -4,7 +4,7 @@ import { createR2RecordingFrameSource } from "./R2RecordingFrameSource";
 describe("R2RecordingFrameSource", () => {
 	it("reads frames in ascending offset order and keeps recording isolation", async () => {
 		const objects = new Map([
-			["recordings/r/frames/000010.jpg", Uint8Array.from([10])],
+			["recordings/r/frames/000062.jpg", Uint8Array.from([62])],
 			["recordings/r/frames/000002.jpg", Uint8Array.from([2])],
 			["recordings/other/frames/000001.jpg", Uint8Array.from([99])],
 		]);
@@ -34,8 +34,8 @@ describe("R2RecordingFrameSource", () => {
 			},
 			{
 				recordingId: "r",
-				offsetSeconds: 10,
-				imageBytes: Uint8Array.from([10]),
+				offsetSeconds: 62,
+				imageBytes: Uint8Array.from([62]),
 				imageMimeType: "image/jpeg",
 			},
 		]);
@@ -72,7 +72,7 @@ describe("R2RecordingFrameSource", () => {
 				return input.cursor === undefined
 					? { objects: firstPage, truncated: true, cursor: "next" }
 					: {
-							objects: [{ key: "recordings/r/frames/001001.jpg" }],
+							objects: [{ key: "recordings/r/frames/060060.jpg" }],
 							truncated: false,
 						};
 			},
