@@ -253,7 +253,7 @@ describe("users page", () => {
 		},
 	];
 
-	it("shows only name, email, organization, position, role, and 編集 when user-edit is on", () => {
+	it("keeps the usage and status columns and adds 操作 when user-edit is on", () => {
 		render(
 			<UsersPage
 				users={editableUsers}
@@ -269,9 +269,16 @@ describe("users page", () => {
 		);
 		expect(
 			screen.getAllByRole("columnheader").map((header) => header.textContent),
-		).toEqual(["名前", "メールアドレス", "組織", "役職", "ロール", "操作"]);
-		expect(screen.queryByText("今日の利用")).not.toBeInTheDocument();
-		expect(screen.queryByText("状態")).not.toBeInTheDocument();
+		).toEqual([
+			"名前",
+			"メールアドレス",
+			"組織",
+			"役職",
+			"ロール",
+			"今日の利用",
+			"状態",
+			"操作",
+		]);
 		expect(screen.getAllByRole("button", { name: "編集" })).toHaveLength(2);
 	});
 
