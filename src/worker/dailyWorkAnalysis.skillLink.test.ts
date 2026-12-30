@@ -30,6 +30,12 @@ vi.mock("../adapter/d1/D1SkillRepository", () => ({
 			skillQueries.push(`listSkillWorks:${input.tenantId}:${input.skillId}`);
 			return skillWorks.get(`${input.tenantId}:${input.skillId}`) ?? [];
 		}
+		async listSkillWorksByTenant(input: { tenantId: string }) {
+			skillQueries.push(`listSkillWorksByTenant:${input.tenantId}`);
+			return [...skillWorks.entries()]
+				.filter(([key]) => key.startsWith(`${input.tenantId}:`))
+				.flatMap(([, works]) => works);
+		}
 		async saveSkillWorks(input: { tenantId: string; skillWorks: SkillWork[] }) {
 			skillQueries.push(`saveSkillWorks:${input.tenantId}`);
 			skillWorks.set(
