@@ -3,6 +3,7 @@ import {
 	BRAND_FEATURE_FLAG,
 	MANUAL_FEATURE_FLAG,
 	RECORDING_FEATURE_FLAG,
+	SKILL_MAP_FEATURE_FLAG,
 	USER_EDIT_FEATURE_FLAG,
 	WORK_LIST_FEATURE_FLAG,
 	WORK_SHARING_FEATURE_FLAG,
@@ -10,7 +11,11 @@ import {
 import { useAppRoute } from "./app/useAppRoute";
 import { useCurrentUser } from "./app/useCurrentUser";
 import { AppShell } from "./app-shell/AppShell";
-import { adminRouteCodes, routeLabels } from "./app-shell/routes";
+import {
+	adminRouteCodes,
+	routeLabels,
+	skillRouteCodes,
+} from "./app-shell/routes";
 import { productNameFor } from "./brand/brand";
 import { useBrandTheme } from "./brand/useBrandTheme";
 import type { CurrentUser } from "./currentUser";
@@ -22,6 +27,10 @@ import { RecordingControlContainer } from "./recording/RecordingControlContainer
 import { RecordingDetailPageContainer } from "./recording/RecordingDetailPageContainer";
 import { RecordingListPageContainer } from "./recording/RecordingListPageContainer";
 import { RolesPageContainer } from "./roles/RolesPageContainer";
+import { SkillDetailScreen } from "./skill-detail";
+import { SkillMapScreen } from "./skill-map";
+import { useSkillMapTheme } from "./skill-map/useSkillMapTheme";
+import { UserSkillsScreen } from "./user-skills";
 import { UsersPageContainer } from "./users/UsersPageContainer";
 import { WorkListPageContainer } from "./work-list/WorkListPageContainer";
 import { WorkSharingRequestInboxPage } from "./work-sharing-inbox";
@@ -31,11 +40,13 @@ export function App({
 	workSharingEnabled,
 	manualEnabled,
 	recordingEnabled,
+	skillMapEnabled,
 }: {
 	initialUser?: CurrentUser | null;
 	workSharingEnabled?: boolean;
 	manualEnabled?: boolean;
 	recordingEnabled?: boolean;
+	skillMapEnabled?: boolean;
 }) {
 	const { user, setUser, loaded } = useCurrentUser(initialUser);
 	const { activeRoute, activeDetailId, navigateTo } = useAppRoute();
@@ -72,6 +83,19 @@ export function App({
 	const enabledFeatureFlags = loadedFeatureFlags ?? [];
 	const brandEnabled = enabledFeatureFlags.includes(BRAND_FEATURE_FLAG);
 	useBrandTheme(brandEnabled);
+	const skillMapFeatureEnabled =
+		skillMapEnabled ?? enabledFeatureFlags.includes(SKILL_MAP_FEATURE_FLAG);
+	useSkillMapTheme(skillMapFeatureEnabled && brandEnabled);
+	const featureFlagsKnown =
+		skillMapEnabled !== undefined || loadedFeatureFlags !== null;
+	useEffect(() => {
+		if (
+			featureFlagsKnown &&
+			!skillMapFeatureEnabled &&
+			skillRouteCodes.includes(activeRoute)
+		)
+			navigateTo("requests", null, { replace: true });
+	}, [activeRoute, featureFlagsKnown, skillMapFeatureEnabled, navigateTo]);
 	if (!loaded) return null;
 	if (user === null)
 		return (
@@ -94,8 +118,19 @@ export function App({
 		recordingEnabled ?? enabledFeatureFlags.includes(RECORDING_FEATURE_FLAG);
 	const recordingScreenShown =
 		recordingFeatureEnabled && activeRoute === "recordings";
+	const skillMapListShown =
+		skillMapFeatureEnabled &&
+		activeRoute === "skills" &&
+		activeDetailId === null;
+	const skillDetailShown =
+		skillMapFeatureEnabled &&
+		activeRoute === "skills" &&
+		activeDetailId !== null;
+	const userSkillsShown =
+		skillMapFeatureEnabled && activeRoute === "userSkills";
 	const showsPlaceholder =
 		!adminRouteCodes.includes(activeRoute) &&
+		!skillRouteCodes.includes(activeRoute) &&
 		!showsWorkSharingInbox &&
 		!showsWorkList &&
 		!showsManualPage &&
@@ -105,8 +140,10 @@ export function App({
 			currentUser={user}
 			activeRoute={activeRoute}
 			productName={productNameFor(brandEnabled)}
-			onNavigate={(code) => {
-				navigateTo(code);
+			activeDetailId={activeDetailId}
+			skillMapEnabled={skillMapFeatureEnabled}
+			onNavigate={(code, detailId) => {
+				navigateTo(code, detailId);
 			}}
 			recordingControlSlot={
 				recordingFeatureEnabled ? (
@@ -157,6 +194,21 @@ export function App({
 					selectedManualId={activeDetailId}
 					onSelectManual={(manualId) => navigateTo("manuals", manualId)}
 				/>
+			) : null}
+			{skillMapListShown ? (
+				<SkillMapScreen
+					onSelectSkill={(skillId) => navigateTo("skills", skillId)}
+				/>
+			) : null}
+			{skillDetailShown && activeDetailId !== null ? (
+				<SkillDetailScreen
+					key={activeDetailId}
+					skillId={activeDetailId}
+					onBackToSkillMap={() => navigateTo("skills")}
+				/>
+			) : null}
+			{userSkillsShown && activeDetailId !== null ? (
+				<UserSkillsScreen key={activeDetailId} userId={activeDetailId} />
 			) : null}
 			{showsPlaceholder ? (
 				<h1 className="text-2xl font-semibold">{routeLabels[activeRoute]}</h1>

@@ -93,3 +93,26 @@ describe("route codes", () => {
 		});
 	});
 });
+
+describe("skill map routes", () => {
+	it("parses the skill list, a skill detail, and a user's skills", () => {
+		expect(routeOfPathname("/skills")).toEqual({
+			code: "skills",
+			detailId: null,
+		});
+		expect(routeOfPathname("/skills/skill-1")).toEqual({
+			code: "skills",
+			detailId: "skill-1",
+		});
+		expect(routeOfPathname("/users/user-1/skills")).toEqual({
+			code: "userSkills",
+			detailId: "user-1",
+		});
+	});
+
+	it("builds the user's skills path from the user id", () => {
+		expect(routePathOf("userSkills", "user 1")).toBe("/users/user%201/skills");
+		expect(routeLabels.skills).toBe("スキルマップ");
+		expect(routeLabels.userSkills).toBe("自分のスキル");
+	});
+});

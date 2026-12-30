@@ -7,6 +7,8 @@ export const routeCodes = [
 	"organizations",
 	"positions",
 	"roles",
+	"skills",
+	"userSkills",
 ] as const;
 
 export type RouteCode = (typeof routeCodes)[number];
@@ -27,6 +29,8 @@ export const adminRouteCodes: readonly RouteCode[] = [
 	"roles",
 ];
 
+export const skillRouteCodes: readonly RouteCode[] = ["skills", "userSkills"];
+
 export const defaultRouteCode: RouteCode = "requests";
 
 export const routeLabels: Record<RouteCode, string> = {
@@ -38,17 +42,35 @@ export const routeLabels: Record<RouteCode, string> = {
 	organizations: "組織",
 	positions: "役職",
 	roles: "ロール",
+	skills: "スキルマップ",
+	userSkills: "自分のスキル",
 };
 
 export const routePathOf = (
 	code: RouteCode,
 	detailId?: string | null,
-): string =>
-	detailId === null || detailId === undefined
+): string => {
+	if (code === "userSkills")
+		return detailId === null || detailId === undefined
+			? "/users"
+			: `/users/${encodeURIComponent(detailId)}/skills`;
+	return detailId === null || detailId === undefined
 		? `/${code}`
 		: `/${code}/${encodeURIComponent(detailId)}`;
+};
 
 export const routeOfPathname = (pathname: string): AppRoute => {
+	const userSkillsMatch = /^\/users\/([^/]+)\/skills$/.exec(pathname);
+	if (userSkillsMatch !== null) {
+		try {
+			return {
+				code: "userSkills",
+				detailId: decodeURIComponent(userSkillsMatch[1]),
+			};
+		} catch {
+			return { code: defaultRouteCode, detailId: null };
+		}
+	}
 	const match = /^\/([^/]+)(?:\/([^/]+))?$/.exec(pathname);
 	if (match === null) return { code: defaultRouteCode, detailId: null };
 	const code = routeCodes.find((routeCode) => routeCode === match[1]);

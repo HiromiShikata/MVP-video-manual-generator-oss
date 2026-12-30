@@ -11,27 +11,33 @@ import {
 export function AppShell({
 	currentUser,
 	activeRoute,
+	activeDetailId = null,
 	onNavigate,
 	recordingControlSlot,
 	productName = CURRENT_PRODUCT_NAME,
+	skillMapEnabled = false,
 	children,
 }: {
 	currentUser: CurrentUser;
 	activeRoute: RouteCode;
-	onNavigate?: (code: RouteCode) => void;
+	activeDetailId?: string | null;
+	onNavigate?: (code: RouteCode, detailId?: string | null) => void;
 	recordingControlSlot: ReactNode;
 	productName?: string;
+	skillMapEnabled?: boolean;
 	children: ReactNode;
 }) {
 	const showAdmin =
 		currentUser.roleKind === "superUser" ||
 		currentUser.roleKind === "tenantAdministrator" ||
 		currentUser.permissionCodes.includes("registerUser");
-	const link = (code: RouteCode) => (
+	const link = (code: RouteCode, detailId: string | null = null) => (
 		<a
 			key={code}
-			href={routePathOf(code)}
-			aria-current={code === activeRoute ? "page" : undefined}
+			href={routePathOf(code, detailId)}
+			aria-current={
+				code === activeRoute && detailId === activeDetailId ? "page" : undefined
+			}
 			onClick={(event) => {
 				if (
 					event.button !== 0 ||
@@ -43,9 +49,9 @@ export function AppShell({
 					return;
 				}
 				event.preventDefault();
-				onNavigate?.(code);
+				onNavigate?.(code, detailId);
 			}}
-			className="block whitespace-nowrap rounded-md px-3 py-2 text-sm hover:bg-sidebar-hover aria-[current=page]:bg-sidebar-active"
+			className="block whitespace-nowrap rounded-md px-3 py-2 text-sm hover:bg-sidebar-hover aria-[current=page]:bg-sidebar-active aria-[current=page]:text-sidebar-active-ink"
 		>
 			{routeLabels[code]}
 		</a>
@@ -88,7 +94,9 @@ export function AppShell({
 						aria-label="メインメニュー"
 						className="flex flex-wrap gap-1 md:block md:space-y-1"
 					>
-						{primaryRouteCodes.map(link)}
+						{primaryRouteCodes.map((code) => link(code))}
+						{skillMapEnabled ? link("skills") : null}
+						{skillMapEnabled ? link("userSkills", currentUser.userId) : null}
 					</nav>
 					{showAdmin ? (
 						<div className="mt-4 border-t border-sidebar-line pt-3 md:mt-8 md:pt-5">
@@ -99,7 +107,7 @@ export function AppShell({
 								aria-label="管理メニュー"
 								className="flex flex-wrap gap-1 md:block md:space-y-1"
 							>
-								{adminRouteCodes.map(link)}
+								{adminRouteCodes.map((code) => link(code))}
 							</nav>
 						</div>
 					) : null}
