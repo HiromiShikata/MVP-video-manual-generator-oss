@@ -164,11 +164,11 @@ const readSuppliedTranscripts = async (
 		| "recordingSegmentSource"
 		| "recordingAudioSource"
 		| "recordingSegmentTranscriber"
-		| "logError"
 	>,
 	source: ManualSource,
 ): Promise<ManualSource["transcripts"]> => {
 	const transcripts: NonNullable<ManualSource["transcripts"]> = [];
+	const failures: string[] = [];
 	const recordingIds = [
 		...new Set(source.occurrences.map((occurrence) => occurrence.recordingId)),
 	];
@@ -182,6 +182,9 @@ const readSuppliedTranscripts = async (
 			),
 		});
 		if (selectedSegments.length === 0) continue;
+		const selectedSegmentSequenceNumbers = selectedSegments.map(
+			(segment) => segment.segmentSequenceNumber,
+		);
 		let audioSegments: Awaited<
 			ReturnType<RecordingAudioSource["readRecordingSegments"]>
 		>;
@@ -189,11 +192,12 @@ const readSuppliedTranscripts = async (
 			audioSegments =
 				await dependencies.recordingAudioSource.readRecordingSegments(
 					recordingId,
+					selectedSegmentSequenceNumbers,
 				);
 		} catch {
-			for (const segment of selectedSegments)
-				dependencies.logError(
-					`Missing recording audio for recording ${recordingId}, segment ${segment.segmentSequenceNumber}`,
+			for (const segmentSequenceNumber of selectedSegmentSequenceNumbers)
+				failures.push(
+					`recording ${recordingId}, segment ${segmentSequenceNumber}: missing recording audio`,
 				);
 			continue;
 		}
@@ -203,8 +207,8 @@ const readSuppliedTranscripts = async (
 					audioSegment.segmentSequenceNumber === segment.segmentSequenceNumber,
 			);
 			if (audio === undefined) {
-				dependencies.logError(
-					`Missing recording audio for recording ${recordingId}, segment ${segment.segmentSequenceNumber}`,
+				failures.push(
+					`recording ${recordingId}, segment ${segment.segmentSequenceNumber}: missing recording audio`,
 				);
 				continue;
 			}
@@ -220,12 +224,14 @@ const readSuppliedTranscripts = async (
 					text,
 				});
 			} catch {
-				dependencies.logError(
-					`Failed to transcribe recording ${recordingId}, segment ${segment.segmentSequenceNumber}`,
+				failures.push(
+					`recording ${recordingId}, segment ${segment.segmentSequenceNumber}: transcription failed`,
 				);
 			}
 		}
 	}
+	if (failures.length > 0)
+		throw new Error(`Manual transcript failures: ${failures.join("; ")}`);
 	return transcripts.sort(
 		(left, right) => left.startOffsetSeconds - right.startOffsetSeconds,
 	);
