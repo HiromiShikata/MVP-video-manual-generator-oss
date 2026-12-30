@@ -367,6 +367,11 @@ export class InMemoryManualLookup implements ManualLookup {
 	async findManualTenantId(input: { manualId: Manual["manualId"] }) {
 		return this.tenantIds.get(input.manualId) ?? null;
 	}
+	async listManualsByTenantId(input: { tenantId: TenantId }) {
+		return this.manuals.filter(
+			(manual) => this.tenantIds.get(manual.manualId) === input.tenantId,
+		);
+	}
 }
 
 export class InMemoryOrganizationRepository implements OrganizationRepository {
