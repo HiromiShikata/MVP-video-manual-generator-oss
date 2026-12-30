@@ -1,18 +1,31 @@
 import type { WorkListGetResult } from "../../usecase/workList/WorkListGetUseCase";
+import type { SkillSummaryValue } from "../skill/skillRequests";
 import { WorkAnalysisPending } from "../work-analysis-pending/WorkAnalysisPending";
 import { WorkListSummary } from "./WorkListSummary";
 import { WorkListTable } from "./WorkListTable";
+import {
+	WorkSkillMapPanel,
+	type WorkSkillMapTarget,
+} from "./WorkSkillMapPanel";
 
 export interface WorkListPageProperties {
 	loading: boolean;
 	error: Error | null;
 	data: WorkListGetResult | null;
+	skillMap?: {
+		selectedWorkIds: readonly string[];
+		onToggleWork: (workId: string) => void;
+		skills: SkillSummaryValue[];
+		errorMessage: string | null;
+		onSubmit: (target: WorkSkillMapTarget) => void;
+	};
 }
 
 export const WorkListPage = ({
 	loading,
 	error,
 	data,
+	skillMap,
 }: WorkListPageProperties) => (
 	<section className="flex flex-col gap-6">
 		<h1 className="text-xl font-semibold text-neutral-950">業務</h1>
@@ -31,8 +44,20 @@ export const WorkListPage = ({
 					analyzedRecordingDayCount={data.analyzedRecordingDayCount}
 					recorderCount={data.recorderCount}
 				/>
+				{skillMap !== undefined ? (
+					<WorkSkillMapPanel
+						onSubmit={skillMap.onSubmit}
+						errorMessage={skillMap.errorMessage}
+						selectedWorkCount={skillMap.selectedWorkIds.length}
+						skills={skillMap.skills}
+					/>
+				) : null}
 				<div className="overflow-x-auto">
-					<WorkListTable rows={data.rows} />
+					<WorkListTable
+						onToggleWork={skillMap?.onToggleWork}
+						rows={data.rows}
+						selectedWorkIds={skillMap?.selectedWorkIds}
+					/>
 				</div>
 			</>
 		) : null}

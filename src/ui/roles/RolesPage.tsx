@@ -1,7 +1,11 @@
 import { useState } from "react";
 import type { TenantOption } from "../users/UsersPage";
 export type PermissionCode =
-	"shareKnowledge" | "registerUser" | "viewAcrossOrganizations";
+	| "shareKnowledge"
+	| "registerUser"
+	| "viewAcrossOrganizations"
+	| "manageProficiency"
+	| "exportProficiency";
 export type RoleRow = {
 	roleId: string;
 	roleName: string;
@@ -13,12 +17,19 @@ const permissions: [string, PermissionCode][] = [
 	["ユーザーを登録する", "registerUser"],
 	["組織を横断して見る", "viewAcrossOrganizations"],
 ];
+
+const skillMapPermissions: [string, PermissionCode][] = [
+	["習熟度の管理", "manageProficiency"],
+	["習熟度の出力", "exportProficiency"],
+];
 export function RolesPage({
 	roles,
 	tenants,
 	errorMessage,
 	onCreateRole,
+	skillMapEnabled = false,
 }: {
+	skillMapEnabled?: boolean;
 	roles: RoleRow[];
 	tenants?: TenantOption[];
 	errorMessage?: string;
@@ -31,6 +42,9 @@ export function RolesPage({
 	const [open, setOpen] = useState(false);
 	const [name, setName] = useState("");
 	const [checked, setChecked] = useState<PermissionCode[]>([]);
+	const visiblePermissions = skillMapEnabled
+		? [...permissions, ...skillMapPermissions]
+		: permissions;
 	const [tenantId, setTenantId] = useState("");
 	return (
 		<section>
@@ -83,7 +97,7 @@ export function RolesPage({
 							className="ml-2 rounded border p-2"
 						/>
 					</label>
-					{permissions.map(([label, code]) => (
+					{visiblePermissions.map(([label, code]) => (
 						<label key={code}>
 							<input
 								type="checkbox"
@@ -115,7 +129,7 @@ export function RolesPage({
 						<tr key={role.roleId}>
 							<td>{role.roleName}</td>
 							<td>
-								{permissions.map(([label, code]) =>
+								{visiblePermissions.map(([label, code]) =>
 									role.permissionCodes.includes(code) ? (
 										<span key={code} className="mr-2">
 											{label}

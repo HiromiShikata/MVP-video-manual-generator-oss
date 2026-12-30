@@ -4,6 +4,7 @@ import {
 	MANUAL_FEATURE_FLAG,
 	RECORDING_FEATURE_FLAG,
 	SETTINGS_FEATURE_FLAG,
+	SKILL_MAP_FEATURE_FLAG,
 	USER_EDIT_FEATURE_FLAG,
 	WORK_LIST_FEATURE_FLAG,
 	WORK_SHARING_FEATURE_FLAG,
@@ -73,6 +74,7 @@ export function App({
 	}, [manualEnabled, recordingEnabled, workSharingEnabled]);
 	const enabledFeatureFlags = loadedFeatureFlags ?? [];
 	const brandEnabled = enabledFeatureFlags.includes(BRAND_FEATURE_FLAG);
+	const skillMapEnabled = enabledFeatureFlags.includes(SKILL_MAP_FEATURE_FLAG);
 	useBrandTheme(brandEnabled);
 	const settingsEnabled = enabledFeatureFlags.includes(SETTINGS_FEATURE_FLAG);
 	useEffect(() => {
@@ -152,20 +154,26 @@ export function App({
 				<PositionsPageContainer currentUser={user} />
 			) : null}
 			{activeRoute === "roles" ? (
-				<RolesPageContainer currentUser={user} />
+				<RolesPageContainer
+					currentUser={user}
+					skillMapEnabled={skillMapEnabled}
+				/>
 			) : null}
 			{settingsScreenShown ? (
 				<SettingsPageContainer onUserUpdated={setUser} />
 			) : null}
 			{showsWorkSharingInbox ? (
 				<WorkSharingRequestInboxPage
+					skillMapEnabled={skillMapEnabled}
 					selectedWorkSharingRequestId={activeDetailId}
 					onSelectWorkSharingRequest={(workSharingRequestId) =>
 						navigateTo("requests", workSharingRequestId)
 					}
 				/>
 			) : null}
-			{showsWorkList ? <WorkListPageContainer /> : null}
+			{showsWorkList ? (
+				<WorkListPageContainer skillMapEnabled={skillMapEnabled} />
+			) : null}
 			{recordingScreenShown && activeDetailId === null ? (
 				<RecordingListPageContainer
 					onSelectRecording={(recordingId) =>
@@ -182,6 +190,7 @@ export function App({
 			) : null}
 			{showsManualPage ? (
 				<ManualPage
+					skillMapEnabled={skillMapEnabled}
 					selectedManualId={activeDetailId}
 					onSelectManual={(manualId) => navigateTo("manuals", manualId)}
 				/>

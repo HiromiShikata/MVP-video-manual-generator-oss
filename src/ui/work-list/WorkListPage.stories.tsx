@@ -46,3 +46,18 @@ export const Screen05BeforeAnalysis: WorkListPageStory = {
 		data: { status: "pending", recordedDayCount: 2, requiredDayCount: 3 },
 	},
 };
+
+export const Screen04WithSkillMap: WorkListPageStory = {
+	args: {
+		loading: false,
+		error: null,
+		data: analyzedData,
+		skillMap: {
+			selectedWorkIds: [],
+			onToggleWork: () => undefined,
+			skills: [{ skillId: "skill-1", skillName: "請求書の登録" }],
+			errorMessage: null,
+			onSubmit: () => undefined,
+		},
+	},
+};

@@ -4,8 +4,10 @@ import type { TenantOption } from "../users/UsersPage";
 import { type RoleRow, RolesPage } from "./RolesPage";
 export function RolesPageContainer({
 	currentUser,
+	skillMapEnabled = false,
 }: {
 	currentUser: CurrentUser;
+	skillMapEnabled?: boolean;
 }) {
 	const [roles, setRoles] = useState<RoleRow[]>([]);
 	const [tenants, setTenants] = useState<TenantOption[] | undefined>();
@@ -27,6 +29,7 @@ export function RolesPageContainer({
 	return (
 		<RolesPage
 			roles={roles}
+			skillMapEnabled={skillMapEnabled}
 			onCreateRole={async (input) => {
 				const response = await fetch("/api/roles", {
 					method: "POST",

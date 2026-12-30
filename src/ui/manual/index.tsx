@@ -21,7 +21,9 @@ import {
 	readRecordingDurationSeconds,
 	renderManualEditedVideo,
 } from "./renderManualEditedVideo";
+import { useManualQuestions } from "./useManualQuestions";
 import { useManualDetail, useManualSummaries } from "./useManualRepository";
+import { useManualReadingStatus } from "./useManualSkillReading";
 import type { VideoEditDraft } from "./VideoEditPanel";
 
 const initialVideoEditDraft: VideoEditDraft = {
@@ -42,9 +44,11 @@ const messageOf = (error: unknown): string => {
 export function ManualPage({
 	selectedManualId = null,
 	onSelectManual = () => {},
+	skillMapEnabled = false,
 }: {
 	selectedManualId?: string | null;
 	onSelectManual?: (manualId: string) => void;
+	skillMapEnabled?: boolean;
 }) {
 	const { summaries } = useManualSummaries();
 	const [localSelectedManualId, setLocalSelectedManualId] =
@@ -112,6 +116,15 @@ export function ManualPage({
 								: latest,
 						null,
 					);
+	const readingState = useManualReadingStatus(
+		skillMapEnabled,
+		localSelectedManualId,
+		latestVersion?.manualVersionNumber ?? null,
+	);
+	const manualQuestions = useManualQuestions(
+		skillMapEnabled,
+		localSelectedManualId,
+	);
 	const selectedSummary = summaries?.find(
 		(summary) => summary.manualId === localSelectedManualId,
 	);
@@ -192,6 +205,39 @@ export function ManualPage({
 			setActionErrorMessage(messageOf(error));
 		}
 	};
+	const onMarkRead = async () => {
+		if (latestVersion === null) return;
+		try {
+			await readingState.markRead(latestVersion.manualVersionNumber);
+			setActionErrorMessage(null);
+		} catch (error) {
+			setActionErrorMessage(messageOf(error));
+		}
+	};
+	const onAskQuestion = async (stepNumber: number, questionText: string) => {
+		if (latestVersion === null) return;
+		try {
+			await manualQuestions.ask({
+				manualVersionNumber: latestVersion.manualVersionNumber,
+				stepNumber,
+				questionText,
+			});
+			setActionErrorMessage(null);
+		} catch (error) {
+			setActionErrorMessage(messageOf(error));
+		}
+	};
+	const onAnswerQuestion = async (
+		manualQuestionId: string,
+		answerText: string,
+	) => {
+		try {
+			await manualQuestions.answer(manualQuestionId, answerText);
+			setActionErrorMessage(null);
+		} catch (error) {
+			setActionErrorMessage(messageOf(error));
+		}
+	};
 	const onVoiceReuseChange = async (voiceReuseAllowed: boolean) => {
 		if (detail === null) return;
 		try {
@@ -263,6 +309,29 @@ export function ManualPage({
 							</output>
 						) : null}
 						<ManualDocumentScreen
+							reading={
+								skillMapEnabled
+									? {
+											readAt: readingState.status?.viewerReadAt ?? null,
+											onMarkRead: () => {
+												void onMarkRead();
+											},
+										}
+									: undefined
+							}
+							stepQuestions={
+								skillMapEnabled
+									? {
+											questions: manualQuestions.questions,
+											onAskQuestion: (stepNumber, questionText) => {
+												void onAskQuestion(stepNumber, questionText);
+											},
+											onAnswerQuestion: (manualQuestionId, answerText) => {
+												void onAnswerQuestion(manualQuestionId, answerText);
+											},
+										}
+									: undefined
+							}
 							feedbackHistory={detail.versions.flatMap((version) =>
 								version.feedbacks.map((feedback) => ({
 									manualVersionNumber: version.manualVersionNumber,

@@ -8,6 +8,11 @@ import {
 	ManualFeedbackHistory,
 	type ManualFeedbackHistoryItem,
 } from "./ManualFeedbackHistory";
+import { ManualReadingControl } from "./ManualReadingControl";
+import {
+	type ManualStepQuestionItem,
+	ManualStepQuestions,
+} from "./ManualStepQuestions";
 import { type VideoEditDraft, VideoEditPanel } from "./VideoEditPanel";
 
 export type ManualDocumentScreenStep = Pick<
@@ -34,6 +39,15 @@ export type ManualDocumentScreenProperties = {
 	canChangeVoiceReuse: boolean;
 	onVoiceReuseChange: (voiceReuseAllowed: boolean) => void;
 	feedbackHistory?: ManualFeedbackHistoryItem[];
+	reading?: {
+		readAt: string | null;
+		onMarkRead: () => void;
+	};
+	stepQuestions?: {
+		questions: ManualStepQuestionItem[];
+		onAskQuestion: (stepNumber: number, questionText: string) => void;
+		onAnswerQuestion: (manualQuestionId: string, answerText: string) => void;
+	};
 };
 
 export function ManualDocumentHeading({
@@ -73,6 +87,8 @@ export function ManualDocumentScreen({
 	canChangeVoiceReuse,
 	onVoiceReuseChange,
 	feedbackHistory = [],
+	reading,
+	stepQuestions,
 }: ManualDocumentScreenProperties) {
 	const [activeView, setActiveView] = useState<"video" | "document">("video");
 
@@ -81,13 +97,21 @@ export function ManualDocumentScreen({
 			<ManualDocumentHeading
 				workName={workName}
 				versionSelect={
-					<select
-						aria-label="版"
-						defaultValue={versionNumber}
-						className="rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-sm"
-					>
-						<option value={versionNumber}>版 {versionNumber}</option>
-					</select>
+					<div className="flex flex-wrap items-center gap-4">
+						{reading !== undefined ? (
+							<ManualReadingControl
+								readAt={reading.readAt}
+								onMarkRead={reading.onMarkRead}
+							/>
+						) : null}
+						<select
+							aria-label="版"
+							defaultValue={versionNumber}
+							className="rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-sm"
+						>
+							<option value={versionNumber}>版 {versionNumber}</option>
+						</select>
+					</div>
 				}
 			/>
 			<div className="flex flex-wrap items-center gap-2 border-b border-neutral-200 pb-3">
@@ -164,6 +188,20 @@ export function ManualDocumentScreen({
 											</span>
 										</figcaption>
 									</figure>
+									{stepQuestions !== undefined ? (
+										<ManualStepQuestions
+											questions={stepQuestions.questions.filter(
+												(question) => question.stepNumber === step.stepNumber,
+											)}
+											onAskQuestion={(questionText) =>
+												stepQuestions.onAskQuestion(
+													step.stepNumber,
+													questionText,
+												)
+											}
+											onAnswerQuestion={stepQuestions.onAnswerQuestion}
+										/>
+									) : null}
 								</div>
 							</li>
 						))}
