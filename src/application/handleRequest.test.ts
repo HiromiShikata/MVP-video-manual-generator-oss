@@ -698,6 +698,37 @@ describe("authorization and management", () => {
 		expect(dependencies.updatedUsers).toHaveLength(0);
 	});
 
+	it("refuses a registerUser caller that assigns its own organization position", async () => {
+		const registrarRole: Role = {
+			roleId: "registrar",
+			roleKind: "tenantDefined",
+			tenantId: tenantOne,
+			roleName: "Registrar",
+			permissionCodes: ["registerUser"],
+		};
+		const dependencies = authenticated(registrarRole);
+		dependencies.roles = [registrarRole];
+		dependencies.organizations = [
+			{
+				organizationId: "organization-1",
+				tenantId: tenantOne,
+				organizationName: "One",
+			},
+		];
+		dependencies.positions = [
+			{ positionId: "position-1", tenantId: tenantOne, positionRank: 1 },
+		];
+		const response = await patchUser(dependencies, `/api/users/${userId}`, {
+			roleIds: ["registrar"],
+			userOrganizationPositions: [
+				{ organizationId: "organization-1", positionId: "position-1" },
+			],
+			userOrganizations: [],
+		});
+		expect(response.status).toBe(403);
+		expect(dependencies.updatedUsers).toHaveLength(0);
+	});
+
 	it.each([
 		{
 			name: "an unknown user",
