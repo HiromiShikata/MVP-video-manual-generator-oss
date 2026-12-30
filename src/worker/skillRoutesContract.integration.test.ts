@@ -4,10 +4,16 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getPlatformProxy, type PlatformProxy } from "wrangler";
 import type { D1SkillDatabase } from "../adapter/d1/D1SkillDatabase";
+import {
+	type R2Like,
+	R2ManualDocumentStore,
+} from "../adapter/r2/R2ManualDocumentStore";
+import type { ManualDocument } from "../domain/manual/createManualDocument";
+import type { RecordingId } from "../domain/shared/ids";
 import type { User } from "../domain/user/User";
 import worker from "./index";
 
-type Proxy = PlatformProxy<{ DB: D1SkillDatabase }>;
+type Proxy = PlatformProxy<{ DB: D1SkillDatabase; RECORDINGS: R2Like }>;
 type JsonRecord = Record<string, unknown>;
 
 const persistDirectory = mkdtempSync(join(tmpdir(), "skill-contract-"));
@@ -16,6 +22,7 @@ let proxy: Proxy;
 let createdQuestionId: string;
 let createdQuestionAskedAt: string;
 let createdQuestionAnsweredAt: string;
+let manualDocumentReads = 0;
 
 const viewer = {
 	userId: "person-viewer",
@@ -32,12 +39,18 @@ const viewer = {
 	],
 	userOrganizations: [
 		{ userId: "person-viewer", organizationId: "organization-a" },
-		{ userId: "person-viewer", organizationId: "organization-b" },
 	],
 	accountStatus: "active",
 } as User;
 
 const database = () => proxy.env.DB;
+const countedRecordings: R2Like = {
+	put: (key, value) => proxy.env.RECORDINGS.put(key, value),
+	get: async (key) => {
+		if (key.startsWith("manuals/")) manualDocumentReads += 1;
+		return proxy.env.RECORDINGS.get(key);
+	},
+};
 const sql = async (statement: string, ...values: unknown[]) =>
 	database()
 		.prepare(statement)
@@ -59,6 +72,7 @@ const fetchRoute = async (
 ) =>
 	worker.fetch(request(path, method, body), {
 		DB: databaseBinding,
+		RECORDINGS: countedRecordings,
 		FEATURE_FLAGS: "skill-map",
 		viewerResolver: async () => fixtureViewer,
 	});
@@ -70,7 +84,10 @@ const sorted = <T extends JsonRecord>(values: T[], key: keyof T) =>
 	);
 
 beforeAll(async () => {
-	proxy = await getPlatformProxy<{ DB: D1SkillDatabase }>({
+	proxy = await getPlatformProxy<{
+		DB: D1SkillDatabase;
+		RECORDINGS: R2Like;
+	}>({
 		environment: "staging",
 		persist: { path: persistDirectory },
 	});
@@ -404,10 +421,23 @@ beforeAll(async () => {
 		"[]",
 	);
 	await sql(
+		"INSERT INTO manuals (manual_id, work_id, voice_reuse_allowed) VALUES (?, ?, ?)",
+		"manual-old-work",
+		"work-one-old",
+		0,
+	);
+	await sql(
+		"INSERT INTO manual_versions (manual_id, manual_version_number, created_at, artifact_kinds) VALUES (?, ?, ?, ?)",
+		"manual-old-work",
+		1,
+		"2026-12-30T00:00:00.000Z",
+		"[]",
+	);
+	await sql(
 		"INSERT INTO manual_versions (manual_id, manual_version_number, created_at, artifact_kinds) VALUES (?, ?, ?, ?)",
 		"manual-invoice",
 		2,
-		"2026-12-29T00:00:00.000Z",
+		"2026-12-31T00:00:00.000Z",
 		"[]",
 	);
 	await sql(
@@ -426,6 +456,38 @@ beforeAll(async () => {
 		"person-dual",
 		"2026-12-29T11:00:00.000Z",
 	);
+	await sql(
+		"INSERT INTO manual_readings (tenant_id, manual_id, manual_version_number, reader_user_id, completed_at) VALUES (?, ?, ?, ?, ?)",
+		"tenant-a",
+		"manual-old-work",
+		1,
+		"person-dual",
+		"2026-12-29T12:30:00.000Z",
+	);
+	await new R2ManualDocumentStore(proxy.env.RECORDINGS).saveManualDocument({
+		manualId: "manual-invoice" as never,
+		manualVersionNumber: 2,
+		document: {
+			manualId: "manual-invoice" as never,
+			manualVersionNumber: 2,
+			prerequisites: [],
+			completionCriteria: "Complete the invoice",
+			steps: [
+				{
+					stepNumber: 1,
+					instruction: "Open the invoice form",
+					sceneRecordingId: "recording-viewer" as RecordingId,
+					sceneRecordingOffsetSeconds: 0,
+				},
+				{
+					stepNumber: 2,
+					instruction: "Submit the invoice",
+					sceneRecordingId: "recording-viewer" as RecordingId,
+					sceneRecordingOffsetSeconds: 10,
+				},
+			],
+		} satisfies ManualDocument,
+	});
 	await sql(
 		"INSERT INTO manual_questions (manual_question_id, tenant_id, manual_id, manual_version_number, step_number, asked_by_user_id, question_text, asked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
 		"question-open",
@@ -525,10 +587,11 @@ afterAll(async () => {
 describe("read routes", () => {
 	it("returns the complete filtered skill list", async () => {
 		const response = await fetchRoute(
-			"/api/skills?organizationId=organization-b",
+			"/api/skills?organizationId=organization-a",
 		);
 		expect(response.status).toBe(200);
 		const body = await bodyOf(response);
+		body.people = sorted(body.people as JsonRecord[], "userId");
 		expect(body).toEqual({
 			skills: [
 				{
@@ -548,8 +611,8 @@ describe("read routes", () => {
 				{
 					userId: "person-dual",
 					userName: "Person Dual",
-					organizationId: "organization-b",
-					organizationName: "Organization B",
+					organizationId: "organization-a",
+					organizationName: "Organization A",
 					levels: [
 						{
 							skillId: "skill-expense",
@@ -567,20 +630,160 @@ describe("read routes", () => {
 						},
 					],
 				},
+				{
+					userId: "person-viewer",
+					userName: "Person Viewer",
+					organizationId: "organization-a",
+					organizationName: "Organization A",
+					levels: [
+						{
+							skillId: "skill-expense",
+							confirmedLevel: null,
+							candidateLevel: null,
+							occurrenceCount: 0,
+							medianDurationSeconds: null,
+						},
+						{
+							skillId: "skill-invoice",
+							confirmedLevel: null,
+							candidateLevel: 2,
+							occurrenceCount: 1,
+							medianDurationSeconds: 40,
+						},
+					],
+				},
 			],
 			organizations: [
 				{
 					organizationId: "organization-a",
 					organizationName: "Organization A",
 				},
+			],
+			canManageProficiency: true,
+			canExportProficiency: true,
+		});
+	});
+
+	it("keeps organizations independent of an unfiltered view and rejects an unviewable filter", async () => {
+		const unfiltered = await fetchRoute("/api/skills");
+		expect(unfiltered.status).toBe(200);
+		const unfilteredBody = await bodyOf(unfiltered);
+		unfilteredBody.people = sorted(
+			unfilteredBody.people as JsonRecord[],
+			"userId",
+		);
+		expect.soft(unfilteredBody).toEqual({
+			skills: [
 				{
-					organizationId: "organization-b",
-					organizationName: "Organization B",
+					skillId: "skill-expense",
+					skillName: "Expense Review",
+					independentPersonCount: 0,
+					manual: null,
+				},
+				{
+					skillId: "skill-invoice",
+					skillName: "Invoice Entry",
+					independentPersonCount: 1,
+					manual: { manualId: "manual-invoice", manualVersionNumber: 2 },
+				},
+			],
+			people: [
+				{
+					userId: "person-dual",
+					userName: "Person Dual",
+					organizationId: "organization-a",
+					organizationName: "Organization A",
+					levels: [
+						{
+							skillId: "skill-expense",
+							confirmedLevel: null,
+							candidateLevel: null,
+							occurrenceCount: 0,
+							medianDurationSeconds: null,
+						},
+						{
+							skillId: "skill-invoice",
+							confirmedLevel: 3,
+							candidateLevel: 4,
+							occurrenceCount: 3,
+							medianDurationSeconds: 50,
+						},
+					],
+				},
+				{
+					userId: "person-viewer",
+					userName: "Person Viewer",
+					organizationId: "organization-a",
+					organizationName: "Organization A",
+					levels: [
+						{
+							skillId: "skill-expense",
+							confirmedLevel: null,
+							candidateLevel: null,
+							occurrenceCount: 0,
+							medianDurationSeconds: null,
+						},
+						{
+							skillId: "skill-invoice",
+							confirmedLevel: null,
+							candidateLevel: 2,
+							occurrenceCount: 1,
+							medianDurationSeconds: 40,
+						},
+					],
+				},
+			],
+			organizations: [
+				{
+					organizationId: "organization-a",
+					organizationName: "Organization A",
 				},
 			],
 			canManageProficiency: true,
 			canExportProficiency: true,
 		});
+
+		const hidden = await fetchRoute(
+			"/api/skills?organizationId=organization-b",
+		);
+		expect(hidden.status).toBe(200);
+		expect(await bodyOf(hidden)).toEqual({
+			skills: [
+				{
+					skillId: "skill-expense",
+					skillName: "Expense Review",
+					independentPersonCount: 0,
+					manual: null,
+				},
+				{
+					skillId: "skill-invoice",
+					skillName: "Invoice Entry",
+					independentPersonCount: 0,
+					manual: { manualId: "manual-invoice", manualVersionNumber: 2 },
+				},
+			],
+			people: [],
+			organizations: [
+				{
+					organizationId: "organization-a",
+					organizationName: "Organization A",
+				},
+			],
+			canManageProficiency: true,
+			canExportProficiency: true,
+		});
+	});
+
+	it("returns only the header when the CSV organization filter is not viewable", async () => {
+		const response = await fetchRoute(
+			"/api/skill-assessments/export?organizationId=organization-b",
+		);
+		expect(response.status).toBe(200);
+		const bytes = new Uint8Array(await response.arrayBuffer());
+		expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+		expect(new TextDecoder().decode(bytes.slice(3))).toBe(
+			"社員名,組織,スキル,段階,段階の名前,確認者,確認日\n",
+		);
 	});
 
 	it("returns the complete skill detail and person skill bodies", async () => {
@@ -637,7 +840,7 @@ describe("read routes", () => {
 					lastPerformedAt: "2026-12-29T04:00:00.000Z",
 					manualReadAt: "2026-12-29T11:00:00.000Z",
 					nextRequirement: { kind: "none" },
-					questionCount: 2,
+					questionCount: 1,
 				},
 				{
 					userId: "person-viewer",
@@ -655,7 +858,7 @@ describe("read routes", () => {
 						kind: "recordOccurrences",
 						remainingOccurrenceCount: 2,
 					},
-					questionCount: 2,
+					questionCount: 1,
 				},
 			],
 			assessmentHistory: [
@@ -747,7 +950,7 @@ describe("read routes", () => {
 					lastPerformedAt: "2026-12-29T04:00:00.000Z",
 					manualReadAt: "2026-12-29T11:00:00.000Z",
 					nextRequirement: { kind: "none" },
-					questionCount: 2,
+					questionCount: 1,
 				},
 			],
 			assessmentHistory: [
@@ -839,7 +1042,7 @@ describe("read routes", () => {
 					lastPerformedAt: "2026-12-29T04:00:00.000Z",
 					manualReadAt: "2026-12-29T11:00:00.000Z",
 					nextRequirement: { kind: "none" },
-					questionCount: 2,
+					questionCount: 1,
 				},
 			],
 			assessmentHistory: [
@@ -955,15 +1158,22 @@ describe("skill map contract routes", () => {
 		expect(await bodyOf(readingStatuses)).toEqual({
 			readingStatuses: [
 				{
+					manualId: "manual-old-work",
+					currentVersionNumber: 1,
+					viewerReadAt: null,
+				},
+				{
 					manualId: "manual-invoice",
 					currentVersionNumber: 2,
 					viewerReadAt: reading.readAt,
 				},
 			],
 		});
+		manualDocumentReads = 0;
 		const questions = await bodyOf(
 			await fetchRoute("/api/manuals/manual-invoice/questions"),
 		);
+		expect.soft(manualDocumentReads).toBe(1);
 		questions.questions = sorted(
 			questions.questions as JsonRecord[],
 			"manualQuestionId",
@@ -976,7 +1186,7 @@ describe("skill map contract routes", () => {
 					manualName: "Invoice Entry",
 					manualVersionNumber: 2,
 					stepNumber: 2,
-					stepTitle: null,
+					stepTitle: "Submit the invoice",
 					questionText: "What is the limit?",
 					askedByUserId: "person-viewer",
 					askedByUserName: "Person Viewer",
@@ -994,7 +1204,7 @@ describe("skill map contract routes", () => {
 					manualName: "Invoice Entry",
 					manualVersionNumber: 2,
 					stepNumber: 1,
-					stepTitle: null,
+					stepTitle: "Open the invoice form",
 					questionText: "Where is the form?",
 					askedByUserId: "person-dual",
 					askedByUserName: "Person Dual",
@@ -1051,7 +1261,7 @@ describe("skill map contract routes", () => {
 					manualName: "Invoice Entry",
 					manualVersionNumber: 2,
 					stepNumber: 1,
-					stepTitle: null,
+					stepTitle: "Open the invoice form",
 					questionText: "Where is the form?",
 					askedByUserId: "person-dual",
 					askedByUserName: "Person Dual",
@@ -1062,13 +1272,21 @@ describe("skill map contract routes", () => {
 			],
 		});
 		const csv = await fetchRoute(
-			"/api/skill-assessments/export?organizationId=organization-b",
+			"/api/skill-assessments/export?organizationId=organization-a",
 		);
 		const csvBytes = new Uint8Array(await csv.arrayBuffer());
 		expect([...csvBytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
 		const csvText = new TextDecoder().decode(csvBytes.slice(3));
 		expect(csvText).toBe(
-			`社員名,組織,スキル,段階,段階の名前,確認者,確認日\nPerson Dual,Organization B,Invoice Entry,3,一人で実施,Person Viewer,${assessmentRow?.assessed_at}\n`,
+			`社員名,組織,スキル,段階,段階の名前,確認者,確認日\nPerson Dual,Organization A,Invoice Entry,3,一人で実施,Person Viewer,${assessmentRow?.assessed_at}\n`,
+		);
+		const hiddenCsv = await fetchRoute(
+			"/api/skill-assessments/export?organizationId=organization-b",
+		);
+		const hiddenCsvBytes = new Uint8Array(await hiddenCsv.arrayBuffer());
+		expect([...hiddenCsvBytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+		expect(new TextDecoder().decode(hiddenCsvBytes.slice(3))).toBe(
+			"社員名,組織,スキル,段階,段階の名前,確認者,確認日\n",
 		);
 		expect((await fetchRoute("/api/skills/skill-other")).status).toBe(404);
 		expect(
@@ -1115,7 +1333,7 @@ describe("skill map contract routes", () => {
 					manualName: "Invoice Entry",
 					manualVersionNumber: 2,
 					stepNumber: 1,
-					stepTitle: null,
+					stepTitle: "Open the invoice form",
 					questionText: "How?",
 					askedByUserId: "person-viewer",
 					askedByUserName: "Person Viewer",
@@ -1133,7 +1351,7 @@ describe("skill map contract routes", () => {
 					manualName: "Invoice Entry",
 					manualVersionNumber: 2,
 					stepNumber: 2,
-					stepTitle: null,
+					stepTitle: "Submit the invoice",
 					questionText: "What is the limit?",
 					askedByUserId: "person-viewer",
 					askedByUserName: "Person Viewer",
@@ -1151,7 +1369,7 @@ describe("skill map contract routes", () => {
 					manualName: "Invoice Entry",
 					manualVersionNumber: 2,
 					stepNumber: 1,
-					stepTitle: null,
+					stepTitle: "Open the invoice form",
 					questionText: "Where is the form?",
 					askedByUserId: "person-dual",
 					askedByUserName: "Person Dual",
@@ -1178,7 +1396,7 @@ describe("skill map contract routes", () => {
 					manualName: "Invoice Entry",
 					manualVersionNumber: 2,
 					stepNumber: 1,
-					stepTitle: null,
+					stepTitle: "Open the invoice form",
 					questionText: "Where is the form?",
 					askedByUserId: "person-dual",
 					askedByUserName: "Person Dual",
@@ -1215,7 +1433,7 @@ describe("skill map contract routes", () => {
 			manualName: "Invoice Entry",
 			manualVersionNumber: 2,
 			stepNumber: 1,
-			stepTitle: null,
+			stepTitle: "Open the invoice form",
 			questionText: "Where is the form?",
 			askedByUserId: "person-dual",
 			askedByUserName: "Person Dual",
@@ -1255,6 +1473,7 @@ describe("skill map contract routes", () => {
 		expect(await bodyOf(conflictResponse as Response)).toEqual({
 			error: "conflict",
 		});
+
 		const requests = await database()
 			.prepare(
 				"SELECT work_sharing_request_id FROM work_sharing_requests WHERE recipient_user_id = ? AND work_id = ? AND work_sharing_request_id != ?",
@@ -1263,6 +1482,23 @@ describe("skill map contract routes", () => {
 			.all();
 		expect(requests.results).toHaveLength(1);
 	}, 120000);
+
+	it("does not replace a missing referenced user name with an id", async () => {
+		await sql(
+			"INSERT INTO manual_questions (manual_question_id, tenant_id, manual_id, manual_version_number, step_number, asked_by_user_id, question_text, asked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+			"question-missing-user",
+			"tenant-a",
+			"manual-invoice",
+			2,
+			1,
+			"person-other-tenant",
+			"Question from an unknown user",
+			"2026-12-30T00:00:00.000Z",
+		);
+		await expect(
+			fetchRoute("/api/manuals/manual-invoice/questions"),
+		).rejects.toThrow();
+	});
 
 	it("keeps list and CSV query counts bounded for a larger tenant", async () => {
 		for (let personNumber = 1; personNumber <= 28; personNumber += 1)
