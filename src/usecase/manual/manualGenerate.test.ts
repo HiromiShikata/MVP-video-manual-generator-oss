@@ -7,9 +7,9 @@ import type {
 	CountOperationResult,
 	UsageCount,
 } from "../../domain/usage/UsageCount";
-import type { RecordingFrame } from "../workAnalysis/workAnalysisPorts";
 import type {
 	RecordingAudioSource,
+	RecordingFrame,
 	RecordingSegmentAudio,
 	RecordingSegmentTranscriber,
 } from "../workAnalysis/workAnalysisPorts";
@@ -425,6 +425,7 @@ describe("manualGenerate", () => {
 					existingManual,
 					existingVersions: [existingVersion],
 					drafts: [createDraft(rejectedStep), createDraft(defaultStep)],
+					stepScenesEnabled: true,
 				});
 
 			const result = await manualGenerate(dependencies)(request);
@@ -449,6 +450,7 @@ describe("manualGenerate", () => {
 			};
 			const { dependencies, writes, stepWriterCalls } = createFakes({
 				drafts: [createDraft(rejectedStep), createDraft(rejectedStep)],
+				stepScenesEnabled: true,
 			});
 
 			await expect(manualGenerate(dependencies)(request)).resolves.toEqual({
@@ -468,6 +470,7 @@ describe("manualGenerate", () => {
 					...defaultStep,
 					sceneRecordingId: OTHER_RECORDING_ID,
 				}),
+				stepScenesEnabled: true,
 			});
 
 			const result = await manualGenerate(dependencies)(request);
@@ -487,6 +490,7 @@ describe("manualGenerate", () => {
 						...defaultStep,
 						sceneRecordingOffsetSeconds: offset,
 					}),
+					stepScenesEnabled: true,
 				});
 
 				const result = await manualGenerate(dependencies)(request);

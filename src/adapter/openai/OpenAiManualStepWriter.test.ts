@@ -114,6 +114,7 @@ describe("OpenAiManualStepWriter request", () => {
 					rejectedSteps: typeof rejectedSteps;
 				},
 				openAiManualStepModel,
+				true,
 			),
 		) as { instructions: string; input: RequestInputItem[] };
 		const input = requestPayload(body.input);
@@ -132,7 +133,7 @@ describe("OpenAiManualStepWriter request", () => {
 
 	it("sends an empty rejectedSteps array when none were provided", () => {
 		const body = JSON.parse(
-			buildOpenAiManualStepRequestBody(source, openAiManualStepModel),
+			buildOpenAiManualStepRequestBody(source, openAiManualStepModel, true),
 		) as { input: RequestInputItem[] };
 		expect(requestPayload(body.input).rejectedSteps).toEqual([]);
 	});
@@ -315,15 +316,13 @@ const requestParts = (input: RequestInputItem[]): RequestInputPart[] =>
 
 const parseRequestBody = (frames: ManualFrame[]) =>
 	JSON.parse(
-		(buildOpenAiManualStepRequestBody as unknown as (
-			source: ManualSource,
-			model: string,
-			stepScenesEnabled?: boolean,
-		) => string)(
-			sceneSource(frames),
-			openAiManualStepModel,
-			true,
-		),
+		(
+			buildOpenAiManualStepRequestBody as unknown as (
+				source: ManualSource,
+				model: string,
+				stepScenesEnabled?: boolean,
+			) => string
+		)(sceneSource(frames), openAiManualStepModel, true),
 	) as {
 		input: RequestInputItem[];
 		text: {
@@ -424,7 +423,7 @@ describe("OpenAiManualStepWriter scene request", () => {
 
 describe("parseManualStepDraft headings", () => {
 	it("returns each step with its heading string", () => {
-		const draft = parseManualStepDraft(JSON.stringify(validDraft));
+		const draft = parseManualStepDraft(JSON.stringify(validDraft), true);
 
 		expect(draft.steps.map((step) => step.heading)).toEqual(["Save the file"]);
 	});
@@ -458,7 +457,10 @@ describe("parseManualStepDraft headings", () => {
 		},
 	])("throws the invalid-shape error when $title", ({ step }) => {
 		expect(() =>
-			parseManualStepDraft(JSON.stringify({ ...validDraft, steps: [step] })),
+			parseManualStepDraft(
+				JSON.stringify({ ...validDraft, steps: [step] }),
+				true,
+			),
 		).toThrow("OpenAI manual step has an invalid shape");
 	});
 });
