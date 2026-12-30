@@ -33,7 +33,21 @@ export const useManualReadingStatuses = (enabled: boolean) => {
 			active = false;
 		};
 	}, [enabled]);
-	return { statuses, errorMessage };
+	const recordRead = useCallback(
+		(manualId: string, currentVersionNumber: number, viewerReadAt: string) => {
+			setStatuses((current) =>
+				current === null
+					? current
+					: current.map((item) =>
+							item.manualId === manualId
+								? { ...item, currentVersionNumber, viewerReadAt }
+								: item,
+						),
+			);
+		},
+		[],
+	);
+	return { statuses, errorMessage, recordRead };
 };
 
 export const useManualReadingStatus = (
@@ -71,6 +85,7 @@ export const useManualReadingStatus = (
 				currentVersionNumber: manualVersionNumber,
 				viewerReadAt: readAt,
 			});
+			return readAt;
 		},
 		[manualId],
 	);

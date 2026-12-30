@@ -48,21 +48,27 @@ export function ManualListPanel({
 		>
 			{items.map((item) => {
 				const selected = item.manualId === selectedManualId;
+				if (!showReadingStatus)
+					return (
+						<button
+							aria-pressed={selected}
+							className={`rounded px-3 py-2 text-left text-sm ${plainItemClass(selected)}`}
+							key={item.manualId}
+							onClick={() => onSelect(item.manualId)}
+							type="button"
+						>
+							{item.workName}
+						</button>
+					);
 				return (
 					<button
 						aria-pressed={selected}
-						className={`flex flex-col rounded px-3 py-2 text-left text-sm ${
-							showReadingStatus
-								? readingItemClass(selected)
-								: plainItemClass(selected)
-						}`}
+						className={`flex flex-col rounded px-3 py-2 text-left text-sm ${readingItemClass(selected)}`}
 						key={item.manualId}
 						onClick={() => onSelect(item.manualId)}
 						type="button"
 					>
-						<span className={showReadingStatus ? "font-bold" : undefined}>
-							{item.workName}
-						</span>
+						<span className="font-bold">{item.workName}</span>
 						{item.readingStatus ? (
 							<span
 								className={`text-xs ${selected ? "opacity-80" : "text-[#596579]"}`}

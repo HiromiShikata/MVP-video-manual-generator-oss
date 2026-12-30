@@ -124,9 +124,11 @@ function QuestionRows({
 					{formatSkillDate(question.askedAt)}
 				</td>
 				<td className="px-4 py-2 md:table-cell md:px-4 md:py-3">
-					<Button onClick={onToggleAnswering} type="button">
-						答える
-					</Button>
+					{question.canAnswer ? (
+						<Button onClick={onToggleAnswering} type="button">
+							答える
+						</Button>
+					) : null}
 				</td>
 			</tr>
 			{answering ? (

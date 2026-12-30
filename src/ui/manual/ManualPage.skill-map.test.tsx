@@ -101,8 +101,11 @@ describe("ManualPage with the skill-map flag on", () => {
 
 		fireEvent.click(screen.getByRole("button", { name: "読み終えた" }));
 		await waitFor(() =>
-			expect(screen.getByText(/読了 2026\/12\/30/)).toBeInTheDocument(),
+			expect(
+				screen.getByRole("button", { name: /請求書の登録/ }),
+			).toHaveTextContent("版 3・読了 2026/12/30"),
 		);
+		expect(screen.getAllByText(/読了 2026\/12\/30/)).toHaveLength(2);
 		expect(
 			requests.some(
 				(request) =>

@@ -91,27 +91,32 @@ export function ManualDocumentScreen({
 	stepQuestions,
 }: ManualDocumentScreenProperties) {
 	const [activeView, setActiveView] = useState<"video" | "document">("video");
+	const versionOption = (
+		<select
+			aria-label="版"
+			defaultValue={versionNumber}
+			className="rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-sm"
+		>
+			<option value={versionNumber}>版 {versionNumber}</option>
+		</select>
+	);
 
 	return (
 		<div className="flex flex-col gap-6 p-6">
 			<ManualDocumentHeading
 				workName={workName}
 				versionSelect={
-					<div className="flex flex-wrap items-center gap-4">
-						{reading !== undefined ? (
+					reading !== undefined ? (
+						<div className="flex flex-wrap items-center gap-4">
 							<ManualReadingControl
 								readAt={reading.readAt}
 								onMarkRead={reading.onMarkRead}
 							/>
-						) : null}
-						<select
-							aria-label="版"
-							defaultValue={versionNumber}
-							className="rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-sm"
-						>
-							<option value={versionNumber}>版 {versionNumber}</option>
-						</select>
-					</div>
+							{versionOption}
+						</div>
+					) : (
+						versionOption
+					)
 				}
 			/>
 			<div className="flex flex-wrap items-center gap-2 border-b border-neutral-200 pb-3">

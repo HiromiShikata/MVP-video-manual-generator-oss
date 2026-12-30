@@ -28,11 +28,11 @@ describe("ManualListPanel", () => {
 		expect(
 			screen.getByRole("navigation", { name: "マニュアル一覧" }),
 		).toBeInTheDocument();
-		expect(screen.getByRole("button", { name: /支払処理/ })).toHaveAttribute(
+		expect(screen.getByRole("button", { name: "支払処理" })).toHaveAttribute(
 			"aria-pressed",
 			"true",
 		);
-		fireEvent.click(screen.getByRole("button", { name: /請求処理/ }));
+		fireEvent.click(screen.getByRole("button", { name: "請求処理" }));
 		expect(onSelect).toHaveBeenCalledWith("manual-b");
 	});
 
@@ -56,6 +56,7 @@ describe("ManualListPanel", () => {
 				items={[{ manualId: "manual-a", workName: "支払処理", readingStatus }]}
 				selectedManualId={null}
 				onSelect={() => undefined}
+				showReadingStatus
 			/>,
 		);
 		expect(screen.getByRole("button", { name: /支払処理/ })).toHaveTextContent(

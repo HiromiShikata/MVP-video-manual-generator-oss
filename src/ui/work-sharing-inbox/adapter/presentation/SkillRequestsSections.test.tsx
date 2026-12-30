@@ -66,4 +66,14 @@ describe("SkillRequestsSections", () => {
 			"申請先は経理部",
 		);
 	});
+
+	it("does not offer 答える for a question the viewer cannot answer", () => {
+		render(
+			<SkillRequestsSections
+				onAnswerQuestion={() => undefined}
+				questions={[{ ...question, canAnswer: false }]}
+			/>,
+		);
+		expect(screen.queryByRole("button", { name: "答える" })).toBeNull();
+	});
 });

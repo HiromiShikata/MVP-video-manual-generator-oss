@@ -212,7 +212,15 @@ export function ManualPage({
 	const onMarkRead = async () => {
 		if (latestVersion === null) return;
 		try {
-			await readingState.markRead(latestVersion.manualVersionNumber);
+			const readAt = await readingState.markRead(
+				latestVersion.manualVersionNumber,
+			);
+			if (readAt !== undefined && localSelectedManualId !== null)
+				readingStatuses.recordRead(
+					localSelectedManualId,
+					latestVersion.manualVersionNumber,
+					readAt,
+				);
 			setActionErrorMessage(null);
 		} catch (error) {
 			setActionErrorMessage(messageOf(error));
