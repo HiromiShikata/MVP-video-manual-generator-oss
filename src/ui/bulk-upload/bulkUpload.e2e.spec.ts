@@ -1,15 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
-import {
-	e2eDisplayName,
-	e2eLoginEmail,
-	e2eLoginPassword,
-} from "../../e2e/loginFixture";
+import { e2eDisplayName } from "../../e2e/loginFixture";
 
 const logIn = async (page: Page) => {
 	await page.goto("/");
-	await page.getByLabel("メールアドレス").fill(e2eLoginEmail);
-	await page.getByLabel("パスワード").fill(e2eLoginPassword);
-	await page.getByRole("button", { name: "ログイン" }).click();
 	await expect(page.getByRole("banner")).toContainText(e2eDisplayName);
 };
 
@@ -33,15 +26,25 @@ const openBulkUploadDialog = async (page: Page) => {
 const uniqueName = (prefix: string) =>
 	`${prefix}-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
 
-test("@flag-off the import endpoints return 404 without a sign-in", async ({
-	request,
+test("@flag-off the CSV upload panel is not shown and the import endpoints return 404", async ({
+	page,
 }) => {
+	await logIn(page);
+	await openOrganizations(page);
+
+	await expect(page.getByRole("button", { name: "CSVで一括登録" })).toHaveCount(
+		0,
+	);
+	await expect(
+		page.getByRole("link", { name: "テンプレートをダウンロード" }),
+	).toHaveCount(0);
+
 	for (const path of [
 		"/api/users/import",
 		"/api/organizations/import",
 		"/api/positions/import",
 	]) {
-		const response = await request.post(path, {
+		const response = await page.request.post(path, {
 			data: { csvText: "organizationName\nSales", commit: false },
 		});
 		expect(response.status()).toBe(404);
