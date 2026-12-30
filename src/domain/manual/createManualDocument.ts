@@ -6,6 +6,7 @@ export type ManualDocumentInput = {
 	manualVersionNumber: number;
 	prerequisites: string[];
 	completionCriteria: string;
+	stepScenesEnabled?: boolean;
 	steps: {
 		heading?: string;
 		instruction: string;
@@ -55,8 +56,10 @@ export const createManualDocument = (
 
 	const steps = input.steps.map((step) => ({
 		...step,
-		instruction: stripLeadingListNumber(step.instruction),
-		...(step.heading !== undefined
+		instruction: input.stepScenesEnabled
+			? stripLeadingListNumber(step.instruction)
+			: step.instruction,
+		...(input.stepScenesEnabled && step.heading !== undefined
 			? { heading: toStepHeading(step.heading) }
 			: {}),
 	}));
@@ -93,7 +96,9 @@ export const createManualDocument = (
 			completionCriteria: input.completionCriteria,
 			steps: steps.map((step, index) => ({
 				stepNumber: index + 1,
-				...(step.heading !== undefined ? { heading: step.heading } : {}),
+				...(input.stepScenesEnabled && step.heading !== undefined
+					? { heading: step.heading }
+					: {}),
 				instruction: step.instruction,
 				sceneRecordingId: step.sceneRecordingId,
 				sceneRecordingOffsetSeconds: step.sceneRecordingOffsetSeconds,

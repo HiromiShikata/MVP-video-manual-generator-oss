@@ -18,12 +18,12 @@ import { createD1RecordingRepository } from "../adapter/repository/D1RecordingRe
 import { createR2ManualVideoStorage } from "../adapter/storage/R2ManualVideoStorage";
 import { createR2RecordingAudioSource } from "../adapter/storage/R2RecordingAudioSource";
 import { createR2RecordingFrameReader } from "../adapter/storage/R2RecordingFrameReader";
-import type { UtcIso8601 } from "../domain/shared/UtcIso8601";
 import type { ManualId } from "../domain/shared/ids";
+import type { UtcIso8601 } from "../domain/shared/UtcIso8601";
 import { consumeDailyOperation } from "../domain/usage/consumeDailyOperation";
 import type { User } from "../domain/user/User";
-import { manualGenerate } from "../usecase/manual/manualGenerate";
 import type { ManualGenerateResult } from "../usecase/manual/manualGenerate";
+import { manualGenerate } from "../usecase/manual/manualGenerate";
 import {
 	type ManualGenerationRunInput,
 	manualGenerationRun,
@@ -38,6 +38,7 @@ export const createManualGenerationRunner = (input: {
 	recordingsBucket: unknown;
 	openAiApiKey: string | undefined;
 	now: () => UtcIso8601;
+	stepScenesEnabled?: boolean;
 }): ManualGenerationRunner => {
 	const usageCountRepository = new D1UsageCountRepository(input.database);
 	const manualRepository = new D1ManualRepository(input.database);
@@ -50,6 +51,7 @@ export const createManualGenerationRunner = (input: {
 			apiKey: input.openAiApiKey ?? "",
 			model: openAiManualStepModel,
 			fetch: (url, init) => fetch(url, init),
+			stepScenesEnabled: input.stepScenesEnabled,
 		}),
 		manualRepository,
 		documentStore: manualDocumentStore,
@@ -62,6 +64,7 @@ export const createManualGenerationRunner = (input: {
 			fetchFunction: (url, init) => fetch(url, init),
 		}),
 		logError: (message) => console.error(message),
+		stepScenesEnabled: input.stepScenesEnabled,
 		consumeDailyOperation: (operationInput) =>
 			consumeDailyOperation({ usageCountRepository, ...operationInput }),
 		manualIdGenerator: {
@@ -91,6 +94,7 @@ export const createManualEndpointDependencies = (input: {
 	now: () => UtcIso8601;
 	runInBackground: (task: Promise<unknown>) => void;
 	featureFlags: ReadonlySet<string>;
+	stepScenesEnabled?: boolean;
 }): ManualEndpointDependencies => {
 	const usageCountRepository = new D1UsageCountRepository(input.database);
 	const manualRepository = new D1ManualRepository(input.database);

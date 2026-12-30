@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
 	BRAND_FEATURE_FLAG,
 	MANUAL_FEATURE_FLAG,
+	MANUAL_STEP_SCENES_FEATURE_FLAG,
 	RECORDING_FEATURE_FLAG,
 	USER_EDIT_FEATURE_FLAG,
 	WORK_LIST_FEATURE_FLAG,
@@ -156,6 +157,9 @@ export function App({
 				<ManualPage
 					selectedManualId={activeDetailId}
 					onSelectManual={(manualId) => navigateTo("manuals", manualId)}
+					stepScenesEnabled={enabledFeatureFlags.includes(
+						MANUAL_STEP_SCENES_FEATURE_FLAG,
+					)}
 				/>
 			) : null}
 			{showsPlaceholder ? (

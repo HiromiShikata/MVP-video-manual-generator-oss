@@ -26,6 +26,7 @@ import type { UtcIso8601 } from "../domain/shared/UtcIso8601";
 import { consumeDailyOperation } from "../domain/usage/consumeDailyOperation";
 import {
 	MANUAL_FEATURE_FLAG,
+	MANUAL_STEP_SCENES_FEATURE_FLAG,
 	RECORDING_FEATURE_FLAG,
 	SKILL_MAP_FEATURE_FLAG,
 	WORK_LIST_FEATURE_FLAG,
@@ -51,6 +52,10 @@ const worker = {
 	): Promise<Response> {
 		const requestUrl = new URL(request.url);
 		const featureFlags = parseFeatureFlags(environment.FEATURE_FLAGS);
+		const stepScenesEnabled = isFeatureFlagEnabled(
+			featureFlags,
+			MANUAL_STEP_SCENES_FEATURE_FLAG,
+		);
 
 		if (request.method === "GET" && requestUrl.pathname === "/api/health")
 			return Response.json({ status: "ok" });
@@ -185,6 +190,7 @@ const worker = {
 						else void task;
 					},
 					featureFlags,
+					stepScenesEnabled,
 				}),
 			);
 			if (manualResponse !== null) return manualResponse;

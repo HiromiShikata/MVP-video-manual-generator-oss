@@ -7,7 +7,7 @@
 		"lint": "biome check src .storybook vite.config.ts playwright.config.ts scripts/e2e postcss.config.cjs package.json tsconfig.json",
 		"test": "vitest run",
 		"build": "vite build",
-		"e2e": "pnpm run build && playwright test --grep-invert \"@flag-on|@brand-on\" && E2E_FEATURE_FLAGS=e2e-base,recording,manual,work-sharing,work-list,user-edit playwright test --grep-invert \"@flag-off|@brand\" && E2E_FEATURE_FLAGS=e2e-base,recording,manual,work-sharing,work-list,brand playwright test --grep @brand-on",
+		"e2e": "pnpm run build && playwright test --grep-invert \"@flag-on|@brand-on\" && E2E_FEATURE_FLAGS=e2e-base,recording,manual,work-sharing,work-list,user-edit,manual-step-scenes playwright test --grep-invert \"@flag-off|@brand\" && E2E_FEATURE_FLAGS=e2e-base,recording,manual,work-sharing,work-list,brand playwright test --grep @brand-on",
 		"build-storybook": "storybook build",
 		"storybook": "storybook dev -p 6006",
 		"contract": "node scripts/contract-health.mjs",

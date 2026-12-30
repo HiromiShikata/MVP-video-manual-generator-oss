@@ -42,9 +42,11 @@ const messageOf = (error: unknown): string => {
 export function ManualPage({
 	selectedManualId = null,
 	onSelectManual = () => {},
+	stepScenesEnabled = false,
 }: {
 	selectedManualId?: string | null;
 	onSelectManual?: (manualId: string) => void;
+	stepScenesEnabled?: boolean;
 }) {
 	const { summaries } = useManualSummaries();
 	const [localSelectedManualId, setLocalSelectedManualId] =
@@ -285,7 +287,7 @@ export function ManualPage({
 							prerequisites={detail.document?.prerequisites ?? []}
 							steps={(detail.document?.steps ?? []).map((step) => ({
 								stepNumber: step.stepNumber,
-								heading: step.heading ?? null,
+								heading: stepScenesEnabled ? (step.heading ?? null) : null,
 								instruction: step.instruction,
 								sceneRecordingOffsetSeconds: step.sceneRecordingOffsetSeconds,
 								sceneImageUrl: step.sceneImageUrl ?? null,

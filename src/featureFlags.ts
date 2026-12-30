@@ -5,3 +5,4 @@ export const RECORDING_FEATURE_FLAG = "recording";
 export const BRAND_FEATURE_FLAG = "brand";
 export const USER_EDIT_FEATURE_FLAG = "user-edit";
 export const SKILL_MAP_FEATURE_FLAG = "skill-map";
+export const MANUAL_STEP_SCENES_FEATURE_FLAG = "manual-step-scenes";

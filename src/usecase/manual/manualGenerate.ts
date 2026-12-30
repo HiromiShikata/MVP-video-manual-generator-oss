@@ -1,22 +1,20 @@
+import {
+	createManualDocument,
+	type ManualDocumentErrorReason,
+} from "../../domain/manual/createManualDocument";
 import type { Manual } from "../../domain/manual/Manual";
 import {
-	type ManualVersion,
 	appendManualVersion,
+	type ManualVersion,
 } from "../../domain/manual/ManualVersion";
-import {
-	type ManualDocumentErrorReason,
-	createManualDocument,
-} from "../../domain/manual/createManualDocument";
 import type { ManualId, RecordingId, UserId } from "../../domain/shared/ids";
 import type { RecordingFrame } from "../workAnalysis/workAnalysisPorts";
 import type {
 	ConsumeDailyOperation,
-	ManualRecordingFrameSource,
-} from "./manualPorts";
-import type {
 	ManualClock,
 	ManualDocumentStore,
 	ManualIdGenerator,
+	ManualRecordingFrameSource,
 	ManualRecordingSegmentSource,
 	ManualRepository,
 	ManualSource,
@@ -66,6 +64,7 @@ export type ManualGenerateDependencies = {
 	recordingAudioSource: RecordingAudioSource;
 	recordingSegmentTranscriber: RecordingSegmentTranscriber;
 	logError: (message: string) => void;
+	stepScenesEnabled?: boolean;
 	consumeDailyOperation: ConsumeDailyOperation;
 	manualIdGenerator: ManualIdGenerator;
 	clock: ManualClock;
@@ -213,6 +212,7 @@ const readSuppliedTranscripts = async (
 export const manualGenerate =
 	(dependencies: ManualGenerateDependencies) =>
 	async (input: ManualGenerateInput): Promise<ManualGenerateResult> => {
+		const stepScenesEnabled = dependencies.stepScenesEnabled !== false;
 		const source = await dependencies.sourceReader.readManualSource({
 			workId: input.workId,
 		});
@@ -223,17 +223,6 @@ export const manualGenerate =
 			return { status: "error", reason: "noOccurrences" };
 		}
 
-		const frames = await readSuppliedFrames(dependencies.frameSource, source);
-		const recordingIdsWithFrames = new Set(
-			frames.map((frame) => frame.recordingId),
-		);
-		if (
-			source.occurrences.some(
-				(occurrence) => !recordingIdsWithFrames.has(occurrence.recordingId),
-			)
-		) {
-			return { status: "error", reason: "noRecordingFrames" };
-		}
 		const occurredAt = dependencies.clock.now();
 		const existingManual =
 			await dependencies.manualRepository.findManualByWorkId({
@@ -252,12 +241,28 @@ export const manualGenerate =
 				return { status: "error", reason: "dailyLimitReached" };
 			}
 		}
-		const transcripts = await readSuppliedTranscripts(dependencies, source);
-		const sceneSource: ManualSource = {
-			...source,
-			frames,
-			transcripts,
-		};
+
+		const frames = stepScenesEnabled
+			? await readSuppliedFrames(dependencies.frameSource, source)
+			: undefined;
+		if (stepScenesEnabled && frames !== undefined) {
+			const recordingIdsWithFrames = new Set(
+				frames.map((frame) => frame.recordingId),
+			);
+			if (
+				source.occurrences.some(
+					(occurrence) => !recordingIdsWithFrames.has(occurrence.recordingId),
+				)
+			) {
+				return { status: "error", reason: "noRecordingFrames" };
+			}
+		}
+		const transcripts = stepScenesEnabled
+			? await readSuppliedTranscripts(dependencies, source)
+			: undefined;
+		const sceneSource: ManualSource = stepScenesEnabled
+			? { ...source, frames, transcripts }
+			: source;
 
 		const manual: Manual = existingManual ?? {
 			manualId: dependencies.manualIdGenerator.generateManualId(),
@@ -295,7 +300,11 @@ export const manualGenerate =
 			...sceneSource,
 			feedbackTexts,
 		});
-		if (draft.steps.some((step) => !isStepOnSuppliedFrame(step, frames))) {
+		if (
+			stepScenesEnabled &&
+			frames !== undefined &&
+			draft.steps.some((step) => !isStepOnSuppliedFrame(step, frames))
+		) {
 			const rejectedSteps = draft.steps.filter(
 				(step) => !isStepOnSuppliedFrame(step, frames),
 			);
@@ -316,6 +325,7 @@ export const manualGenerate =
 				occurredAt,
 			).manualVersionNumber,
 			...draft,
+			stepScenesEnabled,
 		});
 		if (initialDocument.status === "error") {
 			return {
@@ -358,6 +368,7 @@ export const manualGenerate =
 				manualId,
 				manualVersionNumber: nextVersion.manualVersionNumber,
 				...draft,
+				stepScenesEnabled,
 			});
 			if (nextDocument.status === "error") {
 				return {
