@@ -170,9 +170,9 @@ export function BulkUploadPanel({
 							<span className="mr-4">登録できる {validCount} 件</span>
 							<span>直す {errorCount} 件</span>
 						</p>
-						<div className="overflow-x-auto">
-							<table className="w-full min-w-[520px] text-left text-sm">
-								<thead>
+						<div>
+							<table className="w-full text-left text-sm max-sm:block">
+								<thead className="max-sm:hidden">
 									<tr className="border-b border-neutral-300">
 										<th className="px-2 py-1">行</th>
 										{displayColumns.map((displayColumn) => (
@@ -183,22 +183,31 @@ export function BulkUploadPanel({
 										<th className="px-2 py-1">結果</th>
 									</tr>
 								</thead>
-								<tbody>
+								<tbody className="max-sm:block">
 									{rows.map((row) => (
 										<tr
 											key={row.rowNumber}
-											className="border-b border-neutral-200 align-top"
+											className="border-b border-neutral-200 align-top max-sm:block max-sm:py-2"
 										>
-											<td className="px-2 py-1">{row.rowNumber}</td>
+											<td
+												data-label="行"
+												className="px-2 py-1 max-sm:block max-sm:px-0 max-sm:py-0.5 max-sm:before:mr-2 max-sm:before:text-neutral-500 max-sm:before:content-[attr(data-label)]"
+											>
+												{row.rowNumber}
+											</td>
 											{displayColumns.map((displayColumn) => (
 												<td
 													key={displayColumn.column}
-													className="break-all px-2 py-1"
+													data-label={displayColumn.label}
+													className="break-all px-2 py-1 max-sm:block max-sm:px-0 max-sm:py-0.5 max-sm:before:mr-2 max-sm:before:text-neutral-500 max-sm:before:content-[attr(data-label)]"
 												>
 													{row.displayValues[displayColumn.column] ?? ""}
 												</td>
 											))}
-											<td className="px-2 py-1">
+											<td
+												data-label="結果"
+												className="px-2 py-1 max-sm:block max-sm:px-0 max-sm:py-0.5 max-sm:before:mr-2 max-sm:before:text-neutral-500 max-sm:before:content-[attr(data-label)]"
+											>
 												{row.status === "valid" ? (
 													"登録できる"
 												) : (
