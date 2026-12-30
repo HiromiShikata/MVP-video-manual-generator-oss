@@ -26,6 +26,7 @@ export const Default = {
 		items,
 		selectedManualId: "manual-demo-1",
 		onSelect: () => undefined,
+		showReadingStatus: true,
 	},
 };
 

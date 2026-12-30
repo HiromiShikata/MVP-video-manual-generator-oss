@@ -316,6 +316,7 @@ export function ManualPage({
 						setActionErrorMessage(null);
 					}}
 					selectedManualId={localSelectedManualId}
+					showReadingStatus={skillMapEnabled}
 				/>
 				{detail !== null && latestVersion !== null ? (
 					<div className="relative flex flex-col gap-4">
