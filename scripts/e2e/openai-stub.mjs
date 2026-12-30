@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 
-const port = 8797;
+const port = Number(process.env.E2E_STUB_PORT ?? 8797);
 
 const server = createServer((request, response) => {
 	console.log(`${request.method ?? "UNKNOWN"} ${request.url ?? ""}`);

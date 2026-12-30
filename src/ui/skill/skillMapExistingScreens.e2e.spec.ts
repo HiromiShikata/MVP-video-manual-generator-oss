@@ -1,0 +1,196 @@
+import { expect, type Page, test } from "@playwright/test";
+import { expectNoVisibleOverflow } from "../../../scripts/e2e/assert-no-visible-overflow";
+import {
+	e2eDisplayName,
+	e2eMemberDisplayName,
+	e2eMemberLoginEmail,
+	e2eMemberLoginPassword,
+	e2eWorkName,
+} from "../../e2e/loginFixture";
+
+const flagNames = (process.env.E2E_FEATURE_FLAGS ?? "")
+	.split(",")
+	.map((name) => name.trim());
+const skillMapFlagOn = flagNames.includes("skill-map");
+
+const viewportWidths = [1280, 390];
+const twoDigits = (value: number): string => String(value).padStart(2, "0");
+const todayLabel = (): string => {
+	const now = new Date();
+	return `${now.getFullYear()}/${twoDigits(now.getMonth() + 1)}/${twoDigits(now.getDate())}`;
+};
+
+const assertNoOverflowAtBothWidths = async (page: Page) => {
+	for (const width of viewportWidths) {
+		await page.setViewportSize({ width, height: 800 });
+		await expectNoVisibleOverflow(page);
+	}
+};
+
+const openWorkSection = async (page: Page) => {
+	await page
+		.getByRole("navigation", { name: "メインメニュー" })
+		.getByRole("link", { name: "業務" })
+		.click();
+};
+
+const openManualSection = async (page: Page) => {
+	await page
+		.getByRole("navigation", { name: "メインメニュー" })
+		.getByRole("link", { name: "マニュアル" })
+		.click();
+};
+
+const openRequestSection = async (page: Page) => {
+	await page
+		.getByRole("navigation", { name: "メインメニュー" })
+		.getByRole("link", { name: "依頼" })
+		.click();
+};
+
+const signIn = async (
+	page: Page,
+	email: string,
+	password: string,
+	displayName: string,
+) => {
+	await page.goto("/");
+	await page.getByLabel("メールアドレス").fill(email);
+	await page.getByLabel("パスワード").fill(password);
+	await page.getByRole("button", { name: "ログイン" }).click();
+	await expect(page.getByRole("banner")).toContainText(displayName);
+};
+
+test.describe("existing screens with the skill-map feature flag on", () => {
+	test.skip(
+		!skillMapFlagOn,
+		"runs only when E2E_FEATURE_FLAGS lists skill-map",
+	);
+
+	test("@skill-map-on a supervisor adds a work to a skill, a person reads the manual, asks a question and sees the answer under the step", async ({
+		page,
+		browser,
+	}) => {
+		const skillName = "E2E 月次締めのスキル";
+		const questionText = "E2E 締め日はいつですか";
+		const answerText = "E2E 毎月末日です";
+
+		await page.goto("/");
+		await openWorkSection(page);
+		await page.getByRole("checkbox", { name: `${e2eWorkName}を選ぶ` }).check();
+		await page.getByRole("button", { name: "スキルマップに追加" }).click();
+		await page
+			.getByRole("combobox", { name: "スキル", exact: true })
+			.selectOption("new");
+		await page.getByLabel("スキル名", { exact: true }).fill(skillName);
+		await page.getByRole("button", { name: "追加", exact: true }).click();
+		const workCheckbox = page.getByRole("checkbox", {
+			name: `${e2eWorkName}を選ぶ`,
+		});
+		await expect(workCheckbox).not.toBeChecked();
+		await assertNoOverflowAtBothWidths(page);
+
+		const memberContext = await browser.newContext({
+			baseURL: test.info().project.use.baseURL,
+			storageState: { cookies: [], origins: [] },
+		});
+		try {
+			const member = await memberContext.newPage();
+			await signIn(
+				member,
+				e2eMemberLoginEmail,
+				e2eMemberLoginPassword,
+				e2eMemberDisplayName,
+			);
+
+			await openManualSection(member);
+			await member
+				.getByRole("navigation", { name: "マニュアル一覧" })
+				.getByRole("button")
+				.first()
+				.click();
+			await expect(
+				member.getByRole("heading", { name: "E2E 業務" }),
+			).toBeVisible();
+			await member.getByRole("button", { name: "読み終えた" }).click();
+			await expect(
+				member.getByText(`読了 ${todayLabel()}`, { exact: true }),
+			).toBeVisible();
+
+			await member
+				.getByRole("textbox", { name: "質問", exact: true })
+				.first()
+				.fill(questionText);
+			await member.getByRole("button", { name: "質問する" }).first().click();
+			await expect(
+				member.getByText(questionText, { exact: true }),
+			).toBeVisible();
+
+			await openRequestSection(page);
+			const questionRow = page.getByRole("row", {
+				name: new RegExp(questionText),
+			});
+			await expect(questionRow).toHaveCount(1);
+			await questionRow.getByRole("button", { name: "答える" }).click();
+			await page
+				.getByRole("textbox", { name: "回答", exact: true })
+				.fill(answerText);
+			await page.getByRole("button", { name: "送信", exact: true }).click();
+			await expect(questionRow).toHaveCount(0);
+			await assertNoOverflowAtBothWidths(page);
+
+			await member.reload();
+			await expect(member.getByText(answerText, { exact: true })).toBeVisible();
+			await assertNoOverflowAtBothWidths(member);
+
+			await page
+				.getByRole("navigation", { name: "管理メニュー" })
+				.getByRole("link", { name: "ロール" })
+				.click();
+			await assertNoOverflowAtBothWidths(page);
+		} finally {
+			await memberContext.close();
+		}
+	});
+});
+
+const existingScreenFlagsOn = ["manual", "work-list", "work-sharing"].every(
+	(name) => flagNames.includes(name),
+);
+
+test.describe("existing screens with the skill-map feature flag off", () => {
+	test.skip(
+		skillMapFlagOn || !existingScreenFlagsOn,
+		"runs only when E2E_FEATURE_FLAGS lists manual, work-list and work-sharing but not skill-map",
+	);
+
+	test("@skill-map-off the work, manual and request screens keep today's controls and stay within 1280 and 390 wide", async ({
+		page,
+	}) => {
+		await page.goto("/");
+		await expect(page.getByRole("banner")).toContainText(e2eDisplayName);
+
+		await openWorkSection(page);
+		await expect(
+			page.getByRole("button", { name: "スキルマップに追加" }),
+		).toHaveCount(0);
+		await assertNoOverflowAtBothWidths(page);
+
+		await openManualSection(page);
+		await page
+			.getByRole("navigation", { name: "マニュアル一覧" })
+			.getByRole("button")
+			.first()
+			.click();
+		await expect(page.getByRole("heading", { name: "E2E 業務" })).toBeVisible();
+		await expect(page.getByRole("button", { name: "読み終えた" })).toHaveCount(
+			0,
+		);
+		await expect(page.getByRole("button", { name: "質問する" })).toHaveCount(0);
+		await assertNoOverflowAtBothWidths(page);
+
+		await openRequestSection(page);
+		await expect(page.getByText("未回答の質問")).toHaveCount(0);
+		await assertNoOverflowAtBothWidths(page);
+	});
+});

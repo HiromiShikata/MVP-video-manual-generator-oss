@@ -13,6 +13,10 @@ import {
 	e2eDisplayName,
 	e2eLoginEmail,
 	e2eLoginPassword,
+	e2eMemberDisplayName,
+	e2eMemberLoginEmail,
+	e2eMemberLoginPassword,
+	e2eMemberRoleName,
 	e2eOrganizationName,
 	e2ePositionName,
 	e2eTenantName,
@@ -24,7 +28,7 @@ import {
 
 const tenantId = "tenant-e2e" as TenantId;
 const role = createTenantAdministratorRole(tenantId);
-const statements = buildInitialAccountStatements({
+const ownerStatements = buildInitialAccountStatements({
 	tenantId,
 	tenantName: e2eTenantName,
 	organizationId: "organization-e2e" as OrganizationId,
@@ -42,6 +46,26 @@ const statements = buildInitialAccountStatements({
 	passwordHash: await hashPassword(e2eLoginPassword),
 	createdAt: new Date().toISOString() as UtcIso8601,
 });
+// A person who has no permission code: reads manuals, asks questions, and is not the supervisor.
+const memberStatements = buildInitialAccountStatements({
+	tenantId,
+	tenantName: e2eTenantName,
+	organizationId: "organization-e2e" as OrganizationId,
+	organizationName: e2eOrganizationName,
+	positionId: "position-e2e" as PositionId,
+	positionRank: 1,
+	positionName: e2ePositionName,
+	roleId: "role-e2e-member" as RoleId,
+	roleKind: "tenantDefined",
+	roleName: e2eMemberRoleName,
+	permissionCodes: [],
+	userId: "user-e2e-member" as UserId,
+	displayName: e2eMemberDisplayName,
+	loginEmail: e2eMemberLoginEmail,
+	passwordHash: await hashPassword(e2eMemberLoginPassword),
+	createdAt: new Date().toISOString() as UtcIso8601,
+});
+const statements = [...ownerStatements, ...memberStatements];
 
 const sqlLiteral = (value: unknown): string => {
 	if (value === null) return "NULL";
