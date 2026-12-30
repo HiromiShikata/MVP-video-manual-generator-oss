@@ -734,6 +734,52 @@ describe("manualGenerate", () => {
 			);
 		});
 
+		it("builds the manual from the recordings that have frames when another recording has none", async () => {
+			const otherRecordingId = "recording-2" as RecordingId;
+			const { dependencies, stepWriterCalls } = createFakes({
+				stepScenesEnabled: true,
+				source: {
+					...validSource,
+					occurrences: [
+						{
+							recordingId: RECORDING_ID,
+							startOffsetSeconds: 0,
+							endOffsetSeconds: 40,
+						},
+						{
+							recordingId: otherRecordingId,
+							startOffsetSeconds: 0,
+							endOffsetSeconds: 40,
+						},
+					],
+				},
+				recordingFrames: [frameAt(RECORDING_ID, 10)],
+			});
+
+			const result = await manualGenerate(dependencies)(request);
+
+			expect(result).not.toEqual({
+				status: "error",
+				reason: "noRecordingFrames",
+			});
+			expect(stepWriterCalls).not.toHaveLength(0);
+		});
+
+		it("does not consume the daily count when no recording has a frame", async () => {
+			const { dependencies, consumeDailyOperation } = createFakes({
+				stepScenesEnabled: true,
+				existingManual,
+				existingVersions: [existingVersion],
+				recordingFrames: [],
+			});
+
+			await expect(manualGenerate(dependencies)(request)).resolves.toEqual({
+				status: "error",
+				reason: "noRecordingFrames",
+			});
+			expect(consumeDailyOperation).not.toHaveBeenCalled();
+		});
+
 		it("does not transcribe when a recording has no usable frame", async () => {
 			const { dependencies, transcribeRecordingSegment } = createFakes({
 				stepScenesEnabled: true,

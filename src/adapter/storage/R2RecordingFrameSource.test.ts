@@ -41,10 +41,30 @@ describe("R2RecordingFrameSource", () => {
 		]);
 	});
 
+	it("reads only the first frame of each 60-second bucket for analysis", async () => {
+		const offsets = [0, 5, 10, 55, 60, 65, 120];
+		const bucket = {
+			list: async ({ prefix }: { prefix: string }) => ({
+				objects: offsets.map((offset) => ({
+					key: `${prefix}${String(offset).padStart(6, "0")}.jpg`,
+				})),
+				truncated: false,
+			}),
+			get: async () => ({
+				arrayBuffer: async () => Uint8Array.from([1]).buffer as ArrayBuffer,
+			}),
+		};
+
+		const result =
+			await createR2RecordingFrameSource(bucket).readRecordingFrames("r");
+
+		expect(result.map((frame) => frame.offsetSeconds)).toEqual([0, 60, 120]);
+	});
+
 	it("follows pagination beyond the first thousand frames", async () => {
 		const calls: Array<{ prefix: string; cursor?: string }> = [];
 		const firstPage = Array.from({ length: 1000 }, (_, index) => ({
-			key: `recordings/r/frames/${String(index + 1).padStart(6, "0")}.jpg`,
+			key: `recordings/r/frames/${String((index + 1) * 60).padStart(6, "0")}.jpg`,
 		}));
 		const bucket = {
 			list: async (input: { prefix: string; cursor?: string }) => {
