@@ -85,7 +85,6 @@ type EndpointFakes = {
 		findManualById: ReturnType<typeof vi.fn>;
 		findWorkTenantId: ReturnType<typeof vi.fn>;
 		findManualTenantId: ReturnType<typeof vi.fn>;
-		listManualSourceRecorderUserIds: ReturnType<typeof vi.fn>;
 	};
 	manualDocumentStore: ManualDocumentStore & {
 		findManualDocument: ReturnType<typeof vi.fn>;
@@ -111,12 +110,10 @@ const makeDependencies = (
 		findManualById: vi.fn().mockResolvedValue(manual),
 		findManualTenantId: vi.fn().mockResolvedValue(tenantId),
 		findWorkTenantId: vi.fn().mockResolvedValue(tenantId),
-		listManualSourceRecorderUserIds: vi.fn().mockResolvedValue([]),
 	} as ManualLookup & {
 		findManualById: ReturnType<typeof vi.fn>;
 		findWorkTenantId: ReturnType<typeof vi.fn>;
 		findManualTenantId: ReturnType<typeof vi.fn>;
-		listManualSourceRecorderUserIds: ReturnType<typeof vi.fn>;
 	};
 	const manualRepository: ManualRepository &
 		Required<
@@ -1225,24 +1222,8 @@ describe("manual visibility with the user-edit flag", () => {
 		userDirectory: directory,
 	};
 
-	it("refuses a manual built from a recording its viewer cannot see", async () => {
+	it("serves a manual to a same-tenant viewer who cannot see its source recording's organization", async () => {
 		const fakes = makeDependencies(viewerInOrganizationOne, flagOnOverrides);
-		fakes.manualLookup.listManualSourceRecorderUserIds.mockResolvedValue([
-			"recorder-hidden",
-		]);
-		const response = await handleManualRequest(
-			request(`/api/manuals/${manualId}`),
-			fakes.dependencies,
-		);
-		expect(response?.status).toBe(403);
-		expect(await response?.json()).toEqual({ error: "notAllowed" });
-	});
-
-	it("serves a manual whose every source recorder the viewer can see", async () => {
-		const fakes = makeDependencies(viewerInOrganizationOne, flagOnOverrides);
-		fakes.manualLookup.listManualSourceRecorderUserIds.mockResolvedValue([
-			"recorder-visible",
-		]);
 		const response = await handleManualRequest(
 			request(`/api/manuals/${manualId}`),
 			fakes.dependencies,
@@ -1250,27 +1231,20 @@ describe("manual visibility with the user-edit flag", () => {
 		expect(response?.status).toBe(200);
 	});
 
-	it("lists only the manuals the viewer can see", async () => {
+	it("lists every tenant manual with the flag on, regardless of recorder organizations", async () => {
 		const fakes = makeDependencies(viewerInOrganizationOne, flagOnOverrides);
+		const summaries = [
+			{ manualId: "manual-visible", workId: "work-1", workName: "Visible" },
+			{ manualId: "manual-hidden", workId: "work-2", workName: "Hidden" },
+		];
 		fakes.manualSummaryRepository.listManualSummariesByTenantId.mockResolvedValue(
-			[
-				{ manualId: "manual-visible", workId: "work-1", workName: "Visible" },
-				{ manualId: "manual-hidden", workId: "work-2", workName: "Hidden" },
-			],
-		);
-		fakes.manualLookup.listManualSourceRecorderUserIds.mockImplementation(
-			async ({ manualId: listedManualId }: { manualId: ManualId }) =>
-				listedManualId === "manual-hidden"
-					? ["recorder-hidden"]
-					: ["recorder-visible"],
+			summaries,
 		);
 		const response = await handleManualRequest(
 			request("/api/manuals"),
 			fakes.dependencies,
 		);
-		expect(await response?.json()).toEqual([
-			{ manualId: "manual-visible", workId: "work-1", workName: "Visible" },
-		]);
+		expect(await response?.json()).toEqual(summaries);
 	});
 
 	it("lists every tenant manual without recorder checks when the flag is off", async () => {
@@ -1289,8 +1263,5 @@ describe("manual visibility with the user-edit flag", () => {
 			fakes.dependencies,
 		);
 		expect(await response?.json()).toEqual(summaries);
-		expect(
-			fakes.manualLookup.listManualSourceRecorderUserIds,
-		).not.toHaveBeenCalled();
 	});
 });

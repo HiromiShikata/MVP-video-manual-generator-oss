@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { ManualVersion } from "../../domain/manual/ManualVersion";
 import type { ManualId, TenantId, UserId } from "../../domain/shared/ids";
 import type { CountOperationResult } from "../../domain/usage/UsageCount";
-import type { UserDirectory } from "../../domain/usecase/ports";
 import type { User } from "../../domain/user/User";
 import type {
 	ConsumeDailyOperation,
@@ -10,14 +9,6 @@ import type {
 	ManualRepository,
 } from "./manualPorts";
 import { videoEditInstructionCreate } from "./videoEditInstructionCreate";
-
-const emptyUserDirectory: UserDirectory = {
-	findUserById: async () => null,
-	listUsersByTenantId: async () => [],
-	listPositionsByTenantId: async () => [],
-	listRolesByTenantId: async () => [],
-	listSuperUserRoles: async () => [],
-};
 
 const manualId = "manual-1" as ManualId;
 const tenantId = "tenant-1" as TenantId;
@@ -59,7 +50,6 @@ const setup = (
 				? null
 				: { manualId, workId: "work-1", voiceReuseAllowed: false },
 		),
-		listManualSourceRecorderUserIds: async () => [],
 		findManualTenantId: vi.fn(async () =>
 			options.manualTenantId === undefined ? tenantId : options.manualTenantId,
 		),
@@ -133,8 +123,6 @@ describe("videoEditInstructionCreate", () => {
 			const result = await videoEditInstructionCreate(
 				{
 					manualLookup: lookup,
-					userDirectory: emptyUserDirectory,
-					featureFlags: new Set<string>(),
 					manualRepository: repository,
 					consumeDailyOperation,
 				},
@@ -177,8 +165,6 @@ describe("videoEditInstructionCreate", () => {
 			const result = await videoEditInstructionCreate(
 				{
 					manualLookup: lookup,
-					userDirectory: emptyUserDirectory,
-					featureFlags: new Set<string>(),
 					manualRepository: repository,
 					consumeDailyOperation,
 				},
@@ -204,8 +190,6 @@ describe("videoEditInstructionCreate", () => {
 		const result = await videoEditInstructionCreate(
 			{
 				manualLookup: lookup,
-				userDirectory: emptyUserDirectory,
-				featureFlags: new Set<string>(),
 				manualRepository: repository,
 				consumeDailyOperation,
 			},
@@ -227,8 +211,6 @@ describe("videoEditInstructionCreate", () => {
 		const result = await videoEditInstructionCreate(
 			{
 				manualLookup: lookup,
-				userDirectory: emptyUserDirectory,
-				featureFlags: new Set<string>(),
 				manualRepository: repository,
 				consumeDailyOperation,
 			},
@@ -252,8 +234,6 @@ describe("videoEditInstructionCreate", () => {
 			videoEditInstructionCreate(
 				{
 					manualLookup: setupResult.lookup,
-					userDirectory: emptyUserDirectory,
-					featureFlags: new Set<string>(),
 					manualRepository: setupResult.repository,
 					consumeDailyOperation: setupResult.consumeDailyOperation,
 				},

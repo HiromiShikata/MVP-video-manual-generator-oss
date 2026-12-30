@@ -18,7 +18,6 @@ import { createR2RecordingFrameReader } from "../adapter/storage/R2RecordingFram
 import type { ManualId } from "../domain/shared/ids";
 import type { UtcIso8601 } from "../domain/shared/UtcIso8601";
 import { consumeDailyOperation } from "../domain/usage/consumeDailyOperation";
-import type { UserDirectory } from "../domain/usecase/ports";
 import type { User } from "../domain/user/User";
 import type { ManualGenerateResult } from "../usecase/manual/manualGenerate";
 import { manualGenerate } from "../usecase/manual/manualGenerate";
@@ -79,7 +78,6 @@ export const createManualEndpointDependencies = (input: {
 	viewerResolver: (request: Request) => Promise<User | null>;
 	now: () => UtcIso8601;
 	runInBackground: (task: Promise<unknown>) => void;
-	userDirectory: UserDirectory;
 	featureFlags: ReadonlySet<string>;
 }): ManualEndpointDependencies => {
 	const usageCountRepository = new D1UsageCountRepository(input.database);
@@ -94,7 +92,6 @@ export const createManualEndpointDependencies = (input: {
 		viewerResolver: input.viewerResolver,
 		manualRepository,
 		manualLookup: new D1ManualLookup(input.database),
-		userDirectory: input.userDirectory,
 		featureFlags: input.featureFlags,
 		manualDocumentStore,
 		manualVideoStore: manualVideoStorage,

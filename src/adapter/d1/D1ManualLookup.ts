@@ -1,5 +1,5 @@
 import type { Manual } from "../../domain/manual/Manual";
-import type { ManualId, TenantId, UserId } from "../../domain/shared/ids";
+import type { ManualId, TenantId } from "../../domain/shared/ids";
 import type { ManualLookup } from "../../usecase/manual/manualPorts";
 import type { D1Like } from "./D1Like";
 
@@ -7,10 +7,6 @@ type ManualRow = {
 	manual_id: string;
 	work_id: string;
 	voice_reuse_allowed: number;
-};
-
-type RecorderRow = {
-	recorder_user_id: string;
 };
 
 type TenantRow = {
@@ -46,18 +42,6 @@ export class D1ManualLookup implements ManualLookup {
 			.bind(input.manualId)
 			.first<TenantRow>();
 		return row === null ? null : (row.tenant_id as TenantId);
-	}
-
-	async listManualSourceRecorderUserIds(input: {
-		manualId: ManualId;
-	}): Promise<UserId[]> {
-		const result = await this.db
-			.prepare(
-				"SELECT DISTINCT recordings.recorder_user_id FROM manuals INNER JOIN work_occurrences ON work_occurrences.work_id = manuals.work_id INNER JOIN recordings ON recordings.recording_id = work_occurrences.recording_id WHERE manuals.manual_id = ?",
-			)
-			.bind(input.manualId)
-			.all<RecorderRow>();
-		return result.results.map((row) => row.recorder_user_id as UserId);
 	}
 
 	async findWorkTenantId(input: { workId: string }): Promise<TenantId | null> {

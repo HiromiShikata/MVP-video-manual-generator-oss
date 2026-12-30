@@ -1,18 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ManualVersion } from "../../domain/manual/ManualVersion";
 import type { ManualId, TenantId, UserId } from "../../domain/shared/ids";
-import type { UserDirectory } from "../../domain/usecase/ports";
 import type { User } from "../../domain/user/User";
 import { manualFeedbackCreate } from "./manualFeedbackCreate";
 import type { ManualLookup, ManualRepository } from "./manualPorts";
-
-const emptyUserDirectory: UserDirectory = {
-	findUserById: async () => null,
-	listUsersByTenantId: async () => [],
-	listPositionsByTenantId: async () => [],
-	listRolesByTenantId: async () => [],
-	listSuperUserRoles: async () => [],
-};
 
 const manualId = "manual-1" as ManualId;
 const tenantId = "tenant-1" as TenantId;
@@ -54,7 +45,6 @@ const setup = (
 				? null
 				: { manualId, workId: "work-1", voiceReuseAllowed: false },
 		),
-		listManualSourceRecorderUserIds: async () => [],
 		findManualTenantId: vi.fn(async () =>
 			overrides.manualTenantId === undefined
 				? tenantId
@@ -89,8 +79,6 @@ describe("manualFeedbackCreate", () => {
 		const result = await manualFeedbackCreate(
 			{
 				manualLookup: lookup,
-				userDirectory: emptyUserDirectory,
-				featureFlags: new Set<string>(),
 				manualRepository: repository,
 			},
 			input("説明を補足してください"),
@@ -112,8 +100,6 @@ describe("manualFeedbackCreate", () => {
 			const result = await manualFeedbackCreate(
 				{
 					manualLookup: lookup,
-					userDirectory: emptyUserDirectory,
-					featureFlags: new Set<string>(),
 					manualRepository: repository,
 				},
 				input(feedbackText),
@@ -128,8 +114,6 @@ describe("manualFeedbackCreate", () => {
 		const result = await manualFeedbackCreate(
 			{
 				manualLookup: lookup,
-				userDirectory: emptyUserDirectory,
-				featureFlags: new Set<string>(),
 				manualRepository: repository,
 			},
 			{ ...input("feedback"), viewer: viewer("active", otherTenantId) },
@@ -143,8 +127,6 @@ describe("manualFeedbackCreate", () => {
 		const result = await manualFeedbackCreate(
 			{
 				manualLookup: lookup,
-				userDirectory: emptyUserDirectory,
-				featureFlags: new Set<string>(),
 				manualRepository: repository,
 			},
 			input("feedback"),
@@ -158,8 +140,6 @@ describe("manualFeedbackCreate", () => {
 		const result = await manualFeedbackCreate(
 			{
 				manualLookup: lookup,
-				userDirectory: emptyUserDirectory,
-				featureFlags: new Set<string>(),
 				manualRepository: repository,
 			},
 			input("feedback"),

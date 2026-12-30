@@ -182,8 +182,6 @@ const worker = {
 						if (ctx !== undefined) ctx.waitUntil(task);
 						else void task;
 					},
-					userDirectory:
-						environment.userDirectory ?? new D1UserDirectory(environment.DB),
 					featureFlags,
 				}),
 			);

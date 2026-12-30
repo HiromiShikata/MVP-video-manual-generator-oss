@@ -39,7 +39,6 @@ const createFakes = (consumeStatus: "counted" | "limitReached") => {
 					workId: "work-1",
 					voiceReuseAllowed: false,
 				}),
-				listManualSourceRecorderUserIds: async () => [],
 				findManualTenantId: async () => "tenant-1" as never,
 			},
 			manualRepository: {

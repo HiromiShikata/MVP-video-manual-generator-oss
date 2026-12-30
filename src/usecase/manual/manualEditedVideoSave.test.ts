@@ -128,7 +128,6 @@ const setup = (
 					? null
 					: { manualId, workId: "work-1", voiceReuseAllowed: false },
 			),
-			listManualSourceRecorderUserIds: async () => [],
 			findManualTenantId: vi.fn(async () => options.manualTenantId ?? tenantId),
 		},
 		manualRepository,

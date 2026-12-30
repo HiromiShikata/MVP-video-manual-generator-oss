@@ -1,6 +1,5 @@
 import type { ManualVersion } from "../../domain/manual/ManualVersion";
 import type { ManualId } from "../../domain/shared/ids";
-import type { UserDirectory } from "../../domain/usecase/ports";
 import type { User } from "../../domain/user/User";
 import { checkManualAccess } from "./manualAccess";
 import type {
@@ -12,8 +11,6 @@ import type {
 
 export type ManualEditedVideoSaveDependencies = {
 	manualLookup: ManualLookup;
-	userDirectory: UserDirectory;
-	featureFlags: ReadonlySet<string>;
 	manualRepository: Pick<
 		ManualRepository,
 		"listManualVersionsByManualId" | "saveManualVersion" | "deleteManualVersion"
@@ -71,10 +68,9 @@ export const manualEditedVideoSave = async (
 	input: ManualEditedVideoSaveInput,
 ): Promise<ManualEditedVideoSaveResult> => {
 	const access = await checkManualAccess(
-		deps,
+		deps.manualLookup,
 		input.viewer,
 		input.manualId,
-		deps.featureFlags,
 	);
 	if (access !== "ok") return { status: access };
 	const versions = await deps.manualRepository.listManualVersionsByManualId({
