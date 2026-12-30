@@ -255,8 +255,8 @@ const createFakes = (options: FakeOptions = {}) => {
 				return segmentSequenceNumbers === undefined
 					? recordingAudioSegments
 					: recordingAudioSegments.filter((segment) =>
-						segmentSequenceNumbers.includes(segment.segmentSequenceNumber),
-					);
+							segmentSequenceNumbers.includes(segment.segmentSequenceNumber),
+						);
 			},
 		} satisfies RecordingAudioSource,
 		recordingSegmentTranscriber: { transcribeRecordingSegment },
@@ -658,20 +658,21 @@ describe("manualGenerate", () => {
 		it.each([1, 2, 3])(
 			"rejects with the recording id and failed sequence when segment %s transcription throws",
 			async (failedSequenceNumber) => {
-				const { dependencies, writes, transcribeRecordingSegment } = createFakes({
-					stepScenesEnabled: true,
-					transcriptionErrors: [failedSequenceNumber],
-					source: {
-						...validSource,
-						occurrences: [
-							{
-								recordingId: RECORDING_ID,
-								startOffsetSeconds: 5,
-								endOffsetSeconds: 25,
-							},
-						],
-					},
-				});
+				const { dependencies, writes, transcribeRecordingSegment } =
+					createFakes({
+						stepScenesEnabled: true,
+						transcriptionErrors: [failedSequenceNumber],
+						source: {
+							...validSource,
+							occurrences: [
+								{
+									recordingId: RECORDING_ID,
+									startOffsetSeconds: 5,
+									endOffsetSeconds: 25,
+								},
+							],
+						},
+					});
 
 				const error = await manualGenerate(dependencies)(request).catch(
 					(error: unknown) => error,

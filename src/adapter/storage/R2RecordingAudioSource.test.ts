@@ -87,16 +87,17 @@ describe("R2RecordingAudioSource", () => {
 			},
 		};
 
-		const result = await createR2RecordingAudioSource(bucket).readRecordingSegments(
-			"r",
-			[1, 3],
-		);
+		const result = await createR2RecordingAudioSource(
+			bucket,
+		).readRecordingSegments("r", [1, 3]);
 
 		expect(getCalls).toEqual([
 			"recordings/r/audio/000001.webm",
 			"recordings/r/audio/000003.webm",
 		]);
-		expect(result.map((segment) => segment.segmentSequenceNumber)).toEqual([1, 3]);
+		expect(result.map((segment) => segment.segmentSequenceNumber)).toEqual([
+			1, 3,
+		]);
 	});
 
 	it.each([
