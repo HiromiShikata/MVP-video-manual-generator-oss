@@ -4,6 +4,7 @@ import {
 	MANUAL_FEATURE_FLAG,
 	MANUAL_STEP_SCENES_FEATURE_FLAG,
 	RECORDING_FEATURE_FLAG,
+	SETTINGS_FEATURE_FLAG,
 	USER_EDIT_FEATURE_FLAG,
 	WORK_LIST_FEATURE_FLAG,
 	WORK_SHARING_FEATURE_FLAG,
@@ -23,6 +24,7 @@ import { RecordingControlContainer } from "./recording/RecordingControlContainer
 import { RecordingDetailPageContainer } from "./recording/RecordingDetailPageContainer";
 import { RecordingListPageContainer } from "./recording/RecordingListPageContainer";
 import { RolesPageContainer } from "./roles/RolesPageContainer";
+import { SettingsPageContainer } from "./settings";
 import { UsersPageContainer } from "./users/UsersPageContainer";
 import { WorkListPageContainer } from "./work-list/WorkListPageContainer";
 import { WorkSharingRequestInboxPage } from "./work-sharing-inbox";
@@ -73,6 +75,25 @@ export function App({
 	const enabledFeatureFlags = loadedFeatureFlags ?? [];
 	const brandEnabled = enabledFeatureFlags.includes(BRAND_FEATURE_FLAG);
 	useBrandTheme(brandEnabled);
+	const settingsEnabled = enabledFeatureFlags.includes(SETTINGS_FEATURE_FLAG);
+	useEffect(() => {
+		if (
+			!loaded ||
+			user === null ||
+			loadedFeatureFlags === null ||
+			activeRoute !== "settings" ||
+			settingsEnabled
+		)
+			return;
+		navigateTo("requests");
+	}, [
+		activeRoute,
+		loaded,
+		loadedFeatureFlags,
+		navigateTo,
+		settingsEnabled,
+		user,
+	]);
 	if (!loaded) return null;
 	if (user === null)
 		return (
@@ -95,12 +116,15 @@ export function App({
 		recordingEnabled ?? enabledFeatureFlags.includes(RECORDING_FEATURE_FLAG);
 	const recordingScreenShown =
 		recordingFeatureEnabled && activeRoute === "recordings";
+	const settingsScreenShown = settingsEnabled && activeRoute === "settings";
 	const showsPlaceholder =
 		!adminRouteCodes.includes(activeRoute) &&
+		activeRoute !== "settings" &&
 		!showsWorkSharingInbox &&
 		!showsWorkList &&
 		!showsManualPage &&
 		!recordingScreenShown;
+	const showsAnyPage = settingsScreenShown;
 	return (
 		<AppShell
 			currentUser={user}
@@ -119,6 +143,7 @@ export function App({
 					/>
 				) : null
 			}
+			settingsEnabled={settingsEnabled}
 		>
 			{activeRoute === "users" ? (
 				<UsersPageContainer
@@ -134,6 +159,9 @@ export function App({
 			) : null}
 			{activeRoute === "roles" ? (
 				<RolesPageContainer currentUser={user} />
+			) : null}
+			{settingsScreenShown ? (
+				<SettingsPageContainer onUserUpdated={setUser} />
 			) : null}
 			{showsWorkSharingInbox ? (
 				<WorkSharingRequestInboxPage
@@ -167,7 +195,7 @@ export function App({
 					)}
 				/>
 			) : null}
-			{showsPlaceholder ? (
+			{showsPlaceholder && !showsAnyPage ? (
 				<h1 className="text-2xl font-semibold">{routeLabels[activeRoute]}</h1>
 			) : null}
 		</AppShell>

@@ -14,6 +14,7 @@ export function AppShell({
 	onNavigate,
 	recordingControlSlot,
 	productName = CURRENT_PRODUCT_NAME,
+	settingsEnabled = false,
 	children,
 }: {
 	currentUser: CurrentUser;
@@ -21,6 +22,7 @@ export function AppShell({
 	onNavigate?: (code: RouteCode) => void;
 	recordingControlSlot: ReactNode;
 	productName?: string;
+	settingsEnabled?: boolean;
 	children: ReactNode;
 }) {
 	const showAdmin =
@@ -59,6 +61,26 @@ export function AppShell({
 				</div>
 				<div className="flex min-w-0 max-w-full flex-wrap items-center gap-3 text-sm md:gap-5">
 					{recordingControlSlot}
+					{settingsEnabled ? (
+						<a
+							href={routePathOf("settings")}
+							onClick={(event) => {
+								if (
+									event.button !== 0 ||
+									event.metaKey ||
+									event.ctrlKey ||
+									event.shiftKey ||
+									event.altKey
+								)
+									return;
+								event.preventDefault();
+								onNavigate?.("settings");
+							}}
+							className="rounded-md px-2 py-1 hover:bg-neutral-100"
+						>
+							設定
+						</a>
+					) : null}
 					<span>{currentUser.tenantName}</span>
 					<span className="flex items-center gap-2">
 						<span className="flex h-8 w-8 items-center justify-center rounded-full bg-neutral-800 text-white">

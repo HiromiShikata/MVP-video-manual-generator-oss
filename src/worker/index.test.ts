@@ -33,6 +33,30 @@ const createAssetsEnvironment = (assets: AssetsBinding) =>
 	({ ASSETS: assets }) as Parameters<typeof worker.fetch>[1];
 
 describe("worker health and not-found routes", () => {
+	it("returns the same disabled settings response as an unknown API route", async () => {
+		const environment = {
+			FEATURE_FLAGS: "e2e-base",
+		};
+		const settingsResponse = await worker.fetch(
+			new Request("https://example.test/api/settings"),
+			environment,
+		);
+		const unknownResponse = await worker.fetch(
+			new Request("https://example.test/api/unknown"),
+			environment,
+		);
+
+		expect({
+			status: settingsResponse.status,
+			contentType: settingsResponse.headers.get("content-type"),
+			body: await settingsResponse.text(),
+		}).toEqual({
+			status: unknownResponse.status,
+			contentType: unknownResponse.headers.get("content-type"),
+			body: await unknownResponse.text(),
+		});
+	});
+
 	it("rejects a scheduled invocation when required bindings are missing", async () => {
 		const scheduled = (
 			worker as typeof worker & {

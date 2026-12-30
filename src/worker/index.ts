@@ -14,6 +14,7 @@ import { D1WorkSharingRequestRepository } from "../adapter/d1/D1WorkSharingReque
 import { D1WorkSharingSessionRepository } from "../adapter/d1/D1WorkSharingSessionRepository";
 import { handleManualRequest } from "../adapter/endpoint/manual/manualEndpoint";
 import { handleRecordingRequest } from "../adapter/endpoint/recording/recordingEndpoint";
+import { handleSettingsRequest } from "../adapter/endpoint/settings/settingsEndpoint";
 import { handleWorkListRequest } from "../adapter/endpoint/workList/workListEndpoint";
 import { OpenAiGptLiveGateway } from "../adapter/openai/OpenAiGptLiveGateway";
 import { OpenAiSharingTextReplyWriter } from "../adapter/openai/OpenAiSharingTextReplyWriter";
@@ -28,6 +29,7 @@ import {
 	MANUAL_FEATURE_FLAG,
 	MANUAL_STEP_SCENES_FEATURE_FLAG,
 	RECORDING_FEATURE_FLAG,
+	SETTINGS_FEATURE_FLAG,
 	SKILL_MAP_FEATURE_FLAG,
 	WORK_LIST_FEATURE_FLAG,
 	WORK_SHARING_FEATURE_FLAG,
@@ -76,6 +78,20 @@ const worker = {
 		)
 			return Response.json({ error: "notFound" }, { status: 404 });
 		if (environment.DB !== undefined) {
+			if (isFeatureFlagEnabled(featureFlags, SETTINGS_FEATURE_FLAG)) {
+				const settingsResponse = await handleSettingsRequest(request, {
+					viewerResolver:
+						environment.viewerResolver ??
+						createD1ViewerResolver(environment.DB),
+					userRepository: new D1UserRepository(environment.DB),
+					tenantRepository: new D1TenantRepository(environment.DB),
+					roleRepository: new D1RoleRepository(environment.DB),
+					userDirectory:
+						environment.userDirectory ?? new D1UserDirectory(environment.DB),
+					sessionRepository: new D1SessionRepository(environment.DB),
+				});
+				if (settingsResponse !== null) return settingsResponse;
+			}
 			const recordingRepository = createD1RecordingRepository(environment.DB);
 			const viewerResolver =
 				environment.viewerResolver ?? createD1ViewerResolver(environment.DB);
