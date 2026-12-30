@@ -1,3 +1,6 @@
+import { userCsvColumns } from "../../application/bulkImport/userCsv";
+import { BulkUploadPanel } from "../bulk-upload/BulkUploadPanel";
+import { bulkDisplayColumns } from "../bulk-upload/bulkDisplayColumns";
 import { UsersPage } from "./UsersPage";
 
 export default { title: "Pages/UsersPage", component: UsersPage };
@@ -48,5 +51,23 @@ export const Default = {
 		userEditEnabled: true,
 		canEditUsers: true,
 		onUpdateUser: async () => undefined,
+	},
+};
+
+const unusedBulkReply = async () => ({ status: 200, body: {} });
+
+export const WithCsvButton = {
+	args: {
+		...Default.args,
+		headerActions: (
+			<BulkUploadPanel
+				resource="users"
+				columns={userCsvColumns}
+				displayColumns={bulkDisplayColumns.users}
+				onValidate={unusedBulkReply}
+				onRegister={unusedBulkReply}
+				onRegistered={() => undefined}
+			/>
+		),
 	},
 };
