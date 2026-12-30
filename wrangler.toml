@@ -17,6 +17,7 @@ crons = ["0 20 * * *"]
 name = "mvp-video-manual-generator-staging"
 
 [env.staging.vars]
+# Flags enabled on staging. Production has its own value below, and user-edit is not in it.
 FEATURE_FLAGS = "manual,recording,work-list,work-sharing,brand,user-edit"
 
 [env.staging.triggers]
