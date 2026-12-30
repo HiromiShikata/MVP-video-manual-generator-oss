@@ -349,17 +349,64 @@ describe("D1UserRepository.saveUsers", () => {
 		expect(database.directRuns).toEqual([]);
 	});
 
-	it("writes only the role and organization position rows of the entries, inside the batch", async () => {
+	it("writes the role, organization position and organization rows of the entries, inside the batch", async () => {
 		const database = new FakeD1Database();
 		const repository = new D1UserRepository(database as unknown as D1Database);
-		await repository.saveUsers([{ user, passwordHash: "hash-1" }]);
+		await repository.saveUsers([
+			{
+				user: {
+					...user,
+					userOrganizations: [
+						{ userId: user.userId, organizationId: "org-viewable" },
+					],
+				},
+				passwordHash: "hash-1",
+			},
+		]);
 		expect(database.batches[0].map((statement) => statement.query)).toEqual([
 			"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
 			"INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)",
 			"INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)",
 			"INSERT INTO user_organization_positions (user_id, organization_id, position_id) VALUES (?, ?, ?)",
+			"INSERT INTO user_organizations (user_id, organization_id) VALUES (?, ?)",
 		]);
 		expect(database.directRuns).toEqual([]);
+	});
+
+	it("persists each imported user's organization memberships as user_organizations rows", async () => {
+		const database = new FakeD1Database();
+		const repository = new D1UserRepository(database as unknown as D1Database);
+		await repository.saveUsers([
+			{
+				user: {
+					...user,
+					userOrganizations: [
+						{ userId: user.userId, organizationId: "org-viewable" },
+					],
+				},
+				passwordHash: "hash-1",
+			},
+			{
+				user: {
+					...secondUser,
+					userOrganizations: [
+						{ userId: secondUser.userId, organizationId: "org-a" },
+						{ userId: secondUser.userId, organizationId: "org-b" },
+					],
+				},
+				passwordHash: "hash-2",
+			},
+		]);
+		const membershipInserts = database.batches[0]
+			.filter((statement) =>
+				statement.query.startsWith("INSERT INTO user_organizations "),
+			)
+			.map((statement) => statement.values);
+		expect(membershipInserts).toEqual([
+			["user-1", "org-viewable"],
+			["user-2", "org-a"],
+			["user-2", "org-b"],
+		]);
 	});
 
 	it("writes no rows for an empty array", async () => {
