@@ -5,3 +5,13 @@ export type RoleId = string;
 export type OrganizationId = string;
 export type PositionId = string;
 export type ManualId = string & { readonly __brand: "ManualId" };
+export type SkillId = string & { readonly __brand: "SkillId" };
+export type SkillAssessmentId = string & {
+	readonly __brand: "SkillAssessmentId";
+};
+export type SkillSharingRequestId = string & {
+	readonly __brand: "SkillSharingRequestId";
+};
+export type ManualQuestionId = string & {
+	readonly __brand: "ManualQuestionId";
+};
