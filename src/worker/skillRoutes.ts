@@ -100,7 +100,11 @@ export const handleSkillRequest = async (
 	if (!isSkillMapPath(new URL(request.url).pathname)) return null;
 	const viewer = await input.viewerResolver(request);
 	if (viewer === null) return json({ error: "unauthorized" }, 401);
-	const body = request.method === "POST" ? await readJson(request) : {};
+	const isReadingRoute =
+		request.method === "POST" &&
+		pathMatchesReadingRoute(new URL(request.url).pathname);
+	const body =
+		request.method === "POST" && !isReadingRoute ? await readJson(request) : {};
 	if (request.method === "POST" && body === null)
 		return json({ error: "badRequest" }, 400);
 	const deps = {
@@ -320,3 +324,8 @@ export const handleSkillRequest = async (
 		);
 	return json({ error: "badRequest" }, 400);
 };
+
+const pathMatchesReadingRoute = (path: string): boolean =>
+	path.startsWith("/api/manuals/") &&
+	path.includes("/versions/") &&
+	path.endsWith("/readings");

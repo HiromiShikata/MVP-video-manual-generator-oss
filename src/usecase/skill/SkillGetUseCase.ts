@@ -1,5 +1,8 @@
 import type { Manual } from "../../domain/manual/Manual";
-import { canRegisterSkill } from "../../domain/permission/skillProficiencyPermission";
+import {
+	canRegisterSkill,
+	canViewSkillProficiencyOf,
+} from "../../domain/permission/skillProficiencyPermission";
 import { parseManualId, parseSkillId } from "../../domain/shared/ids";
 import { findLatestConfirmedSkillAssessment } from "../../domain/skill/SkillAssessment";
 import {
@@ -107,11 +110,19 @@ export const createSkillGetUseCase =
 		const sharerUserIds = sharingRequests.map(
 			(request) => request.recipientUserId,
 		);
+		const visiblePeople = users.filter((user) =>
+			canViewSkillProficiencyOf({
+				viewer: input.viewer,
+				target: user,
+				positions,
+				roles,
+			}),
+		);
 		const referenceDurationSeconds = calculateSkillReferenceDurationSeconds({
 			countedOccurrences,
 			sharerUserIds,
 		});
-		const people = users
+		const people = visiblePeople
 			.filter((user) => user.accountStatus === "active")
 			.map((person) => {
 				const evidence = calculateSkillLevelEvidence({
@@ -151,7 +162,7 @@ export const createSkillGetUseCase =
 				? {
 						manualId: manualEntries[0].manual.manualId,
 						manualVersionNumber: manualEntries[0].currentVersionNumber,
-						readPersonCount: users.filter((person) =>
+						readPersonCount: visiblePeople.filter((person) =>
 							manualReadings
 								.get(manualEntries[0].manual.manualId)
 								?.has(person.userId),
@@ -160,11 +171,17 @@ export const createSkillGetUseCase =
 				: null,
 			works,
 			people,
-			assessmentHistory: assessments.map((assessment) => ({
-				...assessment,
-				commentText:
-					assessment.commentText === "" ? null : assessment.commentText,
-			})),
+			assessmentHistory: assessments
+				.filter((assessment) =>
+					visiblePeople.some(
+						(person) => person.userId === assessment.assessedUserId,
+					),
+				)
+				.map((assessment) => ({
+					...assessment,
+					commentText:
+						assessment.commentText === "" ? null : assessment.commentText,
+				})),
 			canManageProficiency: canRegisterSkill({ viewer: input.viewer, roles }),
 			positions,
 		};

@@ -6,6 +6,7 @@ import {
 import type { WorkSharingRequest } from "../../domain/sharing/WorkSharingRequest";
 import { createSkillSharingRequest } from "../../domain/skill/SkillSharingRequest";
 import type { User } from "../../domain/user/User";
+import { planDailyWorkSharingRequests } from "../../domain/workAnalysis/planDailyWorkSharingRequests";
 import type { WorkSharingRequestDeliverer } from "./skillPorts";
 import {
 	active,
@@ -103,11 +104,46 @@ export const createSkillSharingRequestCreateUseCase =
 		});
 		if (works.length === 0 || deps.workSharingRequestDeliverer === undefined)
 			return { status: "badRequest" as const, reason: "noLinkedWork" };
+		const selectedWork = works[works.length - 1];
+		const workSummary = workDates.find(
+			(work) => work.workId === selectedWork.workId,
+		);
+		const storedStatistics =
+			deps.workLookup?.listWorkUserStatisticsByTenantId === undefined
+				? []
+				: await deps.workLookup.listWorkUserStatisticsByTenantId({
+						tenantId: input.viewer.tenantId,
+					});
+		const selectedStatistics = storedStatistics.filter(
+			(statistic) =>
+				statistic.workId === selectedWork.workId &&
+				statistic.workerUserId === recipient.userId,
+		);
+		const estimate = planDailyWorkSharingRequests({
+			recorderUserIds: [recipient.userId],
+			statistics:
+				selectedStatistics.length > 0
+					? selectedStatistics
+					: [
+							{
+								workId: selectedWork.workId,
+								workName: workSummary?.workName ?? selectedWork.workId,
+								workerUserId: recipient.userId,
+								dailyOccurrenceCount: 1,
+								dailyTimeSpentSeconds: workSummary?.dailyTimeSpentSeconds ?? 60,
+								workingTimeSharePercent: 100,
+							},
+						],
+			deliveredAt: deps.now(),
+		})[0];
+		if (estimate === undefined)
+			return { status: "badRequest" as const, reason: "noLinkedWork" };
 		const delivered = await deps.workSharingRequestDeliverer.deliver({
 			tenantId: input.viewer.tenantId,
 			requesterUserId: input.viewer.userId,
 			recipientUserId: recipient.userId,
-			workId: works[works.length - 1].workId,
+			workId: selectedWork.workId,
+			estimatedRequiredMinutes: estimate.estimatedRequiredMinutes,
 		});
 		const stored =
 			await deps.skillSharingRequestRepository?.storeSkillSharingRequestWithWorkSharingRequest(
@@ -117,9 +153,9 @@ export const createSkillSharingRequestCreateUseCase =
 					workSharingRequest: {
 						workSharingRequestId: delivered.workSharingRequestId,
 						recipientUserId: recipient.userId,
-						workId: works[works.length - 1].workId,
+						workId: selectedWork.workId,
 						deliveredAt: deps.now(),
-						estimatedRequiredMinutes: 1,
+						estimatedRequiredMinutes: estimate.estimatedRequiredMinutes,
 						requestStatus: "unanswered",
 					} satisfies WorkSharingRequest,
 				},

@@ -19,7 +19,7 @@ const cell = (value: string | number): string => {
 	const guarded = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
 	if (!/[",\n]/.test(guarded)) return guarded;
 	const escaped = guarded.replaceAll('"', '""');
-	return `"${escaped}${text.includes('"') && text.includes("\n") ? '""' : ""}"`;
+	return `"${escaped}"`;
 };
 
 export const buildSkillAssessmentCsv = (

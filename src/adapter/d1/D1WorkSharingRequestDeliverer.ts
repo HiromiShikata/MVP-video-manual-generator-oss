@@ -23,6 +23,7 @@ export class D1WorkSharingRequestDeliverer
 		requesterUserId: UserId;
 		recipientUserId: UserId;
 		workId: string;
+		estimatedRequiredMinutes: number;
 	}): Promise<{ workSharingRequestId: string }> {
 		void input.tenantId;
 		void input.requesterUserId;
@@ -32,7 +33,7 @@ export class D1WorkSharingRequestDeliverer
 			recipientUserId: input.recipientUserId,
 			workId: input.workId,
 			deliveredAt,
-			estimatedRequiredMinutes: 1,
+			estimatedRequiredMinutes: input.estimatedRequiredMinutes,
 			recipientRecordedOnPreviousDayUserIds: [input.recipientUserId],
 		});
 		if (created.status === "error") throw new Error(created.reason);
