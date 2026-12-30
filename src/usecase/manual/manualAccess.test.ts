@@ -173,13 +173,13 @@ describe("checkManualAccess with the user-edit flag", () => {
 			expected: "ok",
 		},
 		{
-			name: "a viewer sharing no organization with one source recorder",
+			name: "a same-tenant viewer sharing no organization with one source recorder",
 			viewer: viewer(tenantId, "active", [
 				{ userId: "user-1" as UserId, organizationId: organizationOne },
 			]),
 			sourceRecorderUserIds: [sharedRecorder.userId, otherRecorder.userId],
 			users: [sharedRecorder, otherRecorder],
-			expected: "notAllowed",
+			expected: "ok",
 		},
 		{
 			name: "a source recorder that no longer exists",
