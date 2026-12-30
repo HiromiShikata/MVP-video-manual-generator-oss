@@ -47,9 +47,9 @@ export type ManualRecordingSegment = {
 };
 
 export interface ManualRecordingFrameSource {
-	listRecordingFrameOffsets(input: { recordingId: RecordingId }): Promise<
-		number[]
-	>;
+	listRecordingFrameOffsets(input: {
+		recordingId: RecordingId;
+	}): Promise<number[]>;
 	readRecordingFrame(input: {
 		recordingId: RecordingId;
 		offsetSeconds: number;

@@ -37,9 +37,7 @@ test("manual route follows the manual feature flag", async ({ page }) => {
 		).toBeVisible();
 	} else {
 		await expect(page.getByText("電源を入れる")).toHaveCount(0);
-		await expect(
-			page.getByRole("heading", { name: "操作手順" }),
-		).toBeVisible();
+		await expect(page.getByRole("heading", { name: "操作手順" })).toBeVisible();
 	}
 	const stepImage = page.getByRole("img", { name: "操作手順" });
 	await expect(stepImage).toBeVisible();

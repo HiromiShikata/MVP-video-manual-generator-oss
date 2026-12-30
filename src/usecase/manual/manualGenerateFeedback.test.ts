@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ManualFeedback } from "../../domain/manual/ManualFeedback";
 import type { ManualVersion } from "../../domain/manual/ManualVersion";
-import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
 import type { ManualId } from "../../domain/shared/ids";
+import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
 import type { RecordingFrame } from "../workAnalysis/workAnalysisPorts";
 import { manualGenerate } from "./manualGenerate";
 import type {
@@ -100,7 +100,9 @@ const createFakes = (
 					defaultRecordingFrames.map((frame) => frame.offsetSeconds),
 				readRecordingFrame: async ({
 					offsetSeconds,
-				}: { offsetSeconds: number }) =>
+				}: {
+					offsetSeconds: number;
+				}) =>
 					defaultRecordingFrames.find(
 						(frame) => frame.offsetSeconds === offsetSeconds,
 					)?.imageBytes ?? null,
