@@ -6,4 +6,8 @@ export interface SessionRepository {
 		sessionTokenHash: string;
 	}): Promise<UserId | null>;
 	deleteSession(sessionTokenHash: string): Promise<void>;
+	deleteOtherSessionsOfUser?(input: {
+		userId: UserId;
+		keepSessionTokenHash: string;
+	}): Promise<void>;
 }

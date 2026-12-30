@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
+
 import {
+	adminRouteCodes,
+	primaryRouteCodes,
 	type RouteCode,
 	routeCodeOfPathname,
+	routeCodes,
 	routeLabels,
 	routeOfPathname,
 	routePathOf,
@@ -91,5 +95,13 @@ describe("route codes", () => {
 			code,
 			detailId: detailId ?? null,
 		});
+	});
+});
+
+describe("settings route", () => {
+	it("is registered outside the primary and admin route groups", () => {
+		expect(routeCodes).toContain("settings");
+		expect(primaryRouteCodes).not.toContain("settings");
+		expect(adminRouteCodes).not.toContain("settings");
 	});
 });

@@ -30,4 +30,10 @@ export class D1TenantRepository implements TenantRepository {
 			tenantName: row.tenant_name as string,
 		}));
 	}
+	async updateTenantName(input: { tenantId: TenantId; tenantName: string }) {
+		await this.database
+			.prepare("UPDATE tenants SET tenant_name = ? WHERE tenant_id = ?")
+			.bind(input.tenantName, input.tenantId)
+			.run();
+	}
 }

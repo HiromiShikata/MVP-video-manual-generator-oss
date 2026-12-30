@@ -9,4 +9,12 @@ export interface UserRepository {
 	listUsers(filter: { tenantId: TenantId | null }): Promise<User[]>;
 	saveUser(input: { user: User; passwordHash: string }): Promise<void>;
 	updateUserAssignments(input: { user: User }): Promise<void>;
+	updateDisplayName?(input: {
+		userId: UserId;
+		displayName: string;
+	}): Promise<void>;
+	updatePasswordHash?(input: {
+		userId: UserId;
+		passwordHash: string;
+	}): Promise<void>;
 }

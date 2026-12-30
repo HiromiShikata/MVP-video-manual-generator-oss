@@ -165,4 +165,16 @@ export class D1UserRepository implements UserRepository {
 			await this.database.batch(statements);
 		else for (const statement of statements) await statement.run();
 	}
+	async updateDisplayName(input: { userId: UserId; displayName: string }) {
+		await this.database
+			.prepare("UPDATE users SET display_name = ? WHERE user_id = ?")
+			.bind(input.displayName, input.userId)
+			.run();
+	}
+	async updatePasswordHash(input: { userId: UserId; passwordHash: string }) {
+		await this.database
+			.prepare("UPDATE users SET password_hash = ? WHERE user_id = ?")
+			.bind(input.passwordHash, input.userId)
+			.run();
+	}
 }

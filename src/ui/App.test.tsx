@@ -11,6 +11,7 @@ import type { CurrentUser } from "./currentUser";
 
 afterEach(() => {
 	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
 });
 
 vi.mock("./manual", () => ({
@@ -294,6 +295,70 @@ describe("URL-addressed screens", () => {
 		expect(
 			screen.getByRole("heading", { level: 1, name: "マニュアル" }),
 		).toBeInTheDocument();
+	});
+
+	it("renders the unknown-route screen when settings is disabled", async () => {
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			if (String(input).endsWith("/api/feature-flags"))
+				return Response.json({ enabledFeatureFlags: [] });
+			return Response.json({ displayName: "Alice", tenantName: "Acme" });
+		});
+		window.history.pushState({}, "", "/settings");
+
+		render(<App initialUser={administrator} />);
+
+		await waitFor(() =>
+			expect(screen.getByRole("heading", { name: "依頼" })).toBeInTheDocument(),
+		);
+		expect(window.location.pathname).toBe("/requests");
+		expect(
+			screen.queryByRole("heading", { name: "設定" }),
+		).not.toBeInTheDocument();
+		expect(screen.queryByText("表示名")).not.toBeInTheDocument();
+		expect(screen.queryByText("パスワード")).not.toBeInTheDocument();
+		expect(screen.queryByText("会社名")).not.toBeInTheDocument();
+	});
+
+	it("hides the header settings link when settings is disabled", async () => {
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			if (String(input).endsWith("/api/feature-flags"))
+				return Response.json({ enabledFeatureFlags: [] });
+			return Response.json({ displayName: "Alice", tenantName: "Acme" });
+		});
+		window.history.pushState({}, "", "/requests");
+
+		render(<App initialUser={administrator} />);
+
+		await waitFor(() =>
+			expect(screen.getByRole("heading", { name: "依頼" })).toBeInTheDocument(),
+		);
+		expect(
+			screen.queryByRole("link", { name: "設定" }),
+		).not.toBeInTheDocument();
+	});
+
+	it("renders the settings page when the settings flag is enabled", async () => {
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			if (String(input).endsWith("/api/feature-flags"))
+				return Response.json({ enabledFeatureFlags: ["settings"] });
+			return Response.json({ displayName: "Alice", tenantName: "Acme" });
+		});
+		window.history.pushState({}, "", "/settings");
+
+		render(<App initialUser={administrator} />);
+
+		await waitFor(() =>
+			expect(screen.getByRole("heading", { name: "設定" })).toBeInTheDocument(),
+		);
+		expect(screen.getByRole("heading", { name: "表示名" })).toBeInTheDocument();
+		expect(
+			screen.getByRole("heading", { name: "パスワード" }),
+		).toBeInTheDocument();
+		await waitFor(() =>
+			expect(
+				screen.getByRole("heading", { name: "会社名" }),
+			).toBeInTheDocument(),
+		);
 	});
 });
 

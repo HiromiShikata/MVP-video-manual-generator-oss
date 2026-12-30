@@ -7,6 +7,7 @@ export const routeCodes = [
 	"organizations",
 	"positions",
 	"roles",
+	"settings",
 ] as const;
 
 export type RouteCode = (typeof routeCodes)[number];
@@ -38,6 +39,7 @@ export const routeLabels: Record<RouteCode, string> = {
 	organizations: "組織",
 	positions: "役職",
 	roles: "ロール",
+	settings: "設定",
 };
 
 export const routePathOf = (
