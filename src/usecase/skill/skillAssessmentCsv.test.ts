@@ -63,4 +63,34 @@ describe("skill assessment CSV", () => {
 		expect(csv).toContain('"A,""B\nC"""');
 		expect(csv).not.toContain("Outside");
 	});
+
+	it.each([
+		{
+			value: `a"b\nc`,
+			expected: '"a""b\nc"',
+		},
+		{
+			value: "=formula",
+			expected: "'=formula",
+		},
+		{
+			value: "=formula,tail",
+			expected: '"\'=formula,tail"',
+		},
+	])(
+		"escapes a formula or multiline quote cell: $value",
+		({ value, expected }) => {
+			const csv = buildSkillAssessmentCsv([
+				{
+					personName: value,
+					organizationName: "Org",
+					skillName: "Skill",
+					confirmedLevel: 1,
+					confirmedBy: "Boss",
+					confirmedAt: "2026-12-30T00:00:00.000Z",
+				},
+			]);
+			expect(csv).toContain(`${expected},Org,Skill`);
+		},
+	);
 });

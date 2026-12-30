@@ -140,6 +140,16 @@ beforeAll(async () => {
 		proxy.env.DB.prepare(
 			"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
 		).bind(
+			"user-4",
+			"tenant-1",
+			"Visible User",
+			"user-4@example.test",
+			"unused",
+			"active",
+		),
+		proxy.env.DB.prepare(
+			"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
+		).bind(
 			"other-user",
 			"tenant-2",
 			"Other User",
@@ -156,6 +166,9 @@ beforeAll(async () => {
 		proxy.env.DB.prepare(
 			"INSERT INTO user_organization_positions (user_id, organization_id, position_id) VALUES (?, ?, ?)",
 		).bind("user-2", "organization-1", "senior"),
+		proxy.env.DB.prepare(
+			"INSERT INTO user_organization_positions (user_id, organization_id, position_id) VALUES (?, ?, ?)",
+		).bind("user-4", "organization-1", "junior"),
 		proxy.env.DB.prepare(
 			"INSERT INTO work_analyses (work_analysis_id, tenant_id, analyzed_at, analyzed_recording_day_count) VALUES (?, ?, ?, ?)",
 		).bind("analysis-1", "tenant-1", "2026-12-29T00:00:00.000Z", 3),
@@ -201,6 +214,44 @@ beforeAll(async () => {
 		proxy.env.DB.prepare(
 			"INSERT INTO skill_works (skill_id, tenant_id, work_id, link_status) VALUES (?, ?, ?, ?)",
 		).bind("skill-1", "tenant-1", "work-new", "linked"),
+		proxy.env.DB.prepare(
+			"INSERT INTO manuals (manual_id, work_id, voice_reuse_allowed) VALUES (?, ?, ?)",
+		).bind("manual-1", "work-new", 0),
+		proxy.env.DB.prepare(
+			"INSERT INTO manual_versions (manual_id, manual_version_number, created_at, artifact_kinds) VALUES (?, ?, ?, ?)",
+		).bind("manual-1", 1, "2026-12-29T00:00:00.000Z", "[]"),
+		proxy.env.DB.prepare(
+			"INSERT INTO manual_readings (tenant_id, manual_id, manual_version_number, reader_user_id, completed_at) VALUES (?, ?, ?, ?, ?)",
+		).bind("tenant-1", "manual-1", 1, "user-4", "2026-12-30T00:00:00.000Z"),
+		proxy.env.DB.prepare(
+			"INSERT INTO manual_readings (tenant_id, manual_id, manual_version_number, reader_user_id, completed_at) VALUES (?, ?, ?, ?, ?)",
+		).bind("tenant-1", "manual-1", 1, "user-3", "2026-12-30T00:00:00.000Z"),
+		proxy.env.DB.prepare(
+			"INSERT INTO skill_assessments (skill_assessment_id, tenant_id, skill_id, assessed_user_id, assessor_user_id, assessment_kind, skill_level, comment_text, assessed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		).bind(
+			"assessment-user-4",
+			"tenant-1",
+			"skill-1",
+			"user-4",
+			"user-1",
+			"supervisorConfirmation",
+			2,
+			"",
+			"2026-12-30T00:00:00.000Z",
+		),
+		proxy.env.DB.prepare(
+			"INSERT INTO skill_assessments (skill_assessment_id, tenant_id, skill_id, assessed_user_id, assessor_user_id, assessment_kind, skill_level, comment_text, assessed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		).bind(
+			"assessment-user-2",
+			"tenant-1",
+			"skill-1",
+			"user-3",
+			"user-1",
+			"supervisorConfirmation",
+			3,
+			"",
+			"2026-12-30T00:00:00.000Z",
+		),
 	]);
 }, 120000);
 
@@ -280,6 +331,78 @@ const sharingRequest = (skillId: string, recipientUserId: string) =>
 	});
 
 describe("skill sharing request route", () => {
+	it("creates a reading without a request body when the flag is on", async () => {
+		const response = await worker.fetch(
+			new Request(
+				"https://example.test/api/manuals/manual-1/versions/1/readings",
+				{ method: "POST" },
+			),
+			{
+				DB: proxy.env.DB,
+				FEATURE_FLAGS: "skill-map",
+				viewerResolver: async () => viewer,
+			},
+		);
+		expect(response.status).toBe(201);
+		expect(await response.json()).toEqual({
+			readAt: "2026-12-30T00:00:00.000Z",
+		});
+	});
+
+	it("returns 404 for a reading without a request body when the flag is off", async () => {
+		const response = await worker.fetch(
+			new Request(
+				"https://example.test/api/manuals/manual-1/versions/1/readings",
+				{ method: "POST" },
+			),
+			{
+				DB: proxy.env.DB,
+				FEATURE_FLAGS: "manual",
+				viewerResolver: async () => viewer,
+			},
+		);
+		expect(response.status).toBe(404);
+	});
+
+	it("scopes skill detail and list responses to visible people", async () => {
+		const detailResponse = await worker.fetch(
+			new Request("https://example.test/api/skills/skill-1"),
+			{
+				DB: proxy.env.DB,
+				FEATURE_FLAGS: "skill-map",
+				viewerResolver: async () => viewer,
+			},
+		);
+		const detail = (await detailResponse.json()) as {
+			people: Array<{ userId: string }>;
+			manual: { readPersonCount: number };
+			assessmentHistory: Array<{ assessedUserId: string }>;
+		};
+		expect(detailResponse.status).toBe(200);
+		expect(detail.people.map((person) => person.userId)).toContain("user-4");
+		expect(detail.people.map((person) => person.userId)).not.toContain(
+			"user-3",
+		);
+		expect(detail.manual.readPersonCount).toBe(1);
+		expect(
+			detail.assessmentHistory.map((assessment) => assessment.assessedUserId),
+		).not.toContain("user-3");
+
+		const listResponse = await worker.fetch(
+			new Request("https://example.test/api/skills"),
+			{
+				DB: proxy.env.DB,
+				FEATURE_FLAGS: "skill-map",
+				viewerResolver: async () => viewer,
+			},
+		);
+		const list = (await listResponse.json()) as {
+			people: Array<{ userId: string }>;
+		};
+		expect(list.people.map((person) => person.userId)).toContain("user-4");
+		expect(list.people.map((person) => person.userId)).not.toContain("user-3");
+	});
+
 	it("creates a request for the newest linked work and rejects an unanswered duplicate", async () => {
 		const environment = {
 			DB: proxy.env.DB,

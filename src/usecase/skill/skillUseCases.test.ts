@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Position } from "../../domain/position/Position";
 import type { Role } from "../../domain/role/Role";
 import type { Skill, SkillWork } from "../../domain/skill/Skill";
+import type { SkillAssessment } from "../../domain/skill/SkillAssessment";
 import type { SkillWorkOccurrence } from "../../domain/skill/skillOccurrences";
 import type { User } from "../../domain/user/User";
 import { createManualQuestionAnswerUseCase } from "./ManualQuestionAnswerUseCase";
@@ -38,6 +39,7 @@ const viewer = {
 	loginEmail: "viewer@example.test",
 	roleIds: [],
 	userOrganizationPositions: [],
+	userOrganizations: [],
 	accountStatus: "active",
 } as unknown as User;
 const dependencies = {
@@ -60,6 +62,7 @@ const makeUser = (
 		userOrganizationPositions: [
 			{ userId, organizationId: "organization", positionId },
 		],
+		userOrganizations: [],
 		accountStatus: "active",
 	}) as unknown as User;
 
@@ -84,11 +87,11 @@ const positions: Position[] = [
 	},
 ];
 
-const makeSkill = (tenantId = "tenant"): Skill =>
+const makeSkill = (tenantId = "tenant", skillName = "Invoice"): Skill =>
 	({
 		skillId: "skill-1",
 		tenantId,
-		skillName: "Invoice",
+		skillName,
 		createdByUserId: "viewer",
 		createdAt: fixedNow(),
 	}) as unknown as Skill;
@@ -181,43 +184,55 @@ describe("skill map use cases", () => {
 
 	it.each([
 		{
-			name: "already has a linked work",
-			existing: [
-				{ workId: "work-1", linkStatus: "linked" as const },
-			] satisfies Array<Pick<SkillWork, "workId" | "linkStatus">>,
+			name: "same normalized name as an already linked work",
+			skillName: "Invoice",
+			linkStatus: "linked" as const,
+			newWorkName: "　Ｉｎｖｏｉｃｅ　",
 			expected: ["work-2"],
 		},
 		{
-			name: "previously excluded the normalized name",
-			existing: [
-				{ workId: "work-1", linkStatus: "excluded" as const },
-			] satisfies Array<Pick<SkillWork, "workId" | "linkStatus">>,
+			name: "same normalized name as the excluded work",
+			skillName: "Packing",
+			linkStatus: "excluded" as const,
+			newWorkName: "　Ｉｎｖｏｉｃｅ　",
 			expected: [],
 		},
+		{
+			name: "different name from the excluded work",
+			skillName: "Packing",
+			linkStatus: "excluded" as const,
+			newWorkName: "Packing",
+			expected: ["work-2"],
+		},
 	])(
-		"auto-links a later normalized name unless it was excluded: $name",
-		async ({ existing, expected }) => {
+		"does not relink an excluded name and links a different name: $name",
+		async ({ skillName, linkStatus, newWorkName, expected }) => {
 			const skillRepository = new InMemorySkillRepository();
-			skillRepository.skills.push(makeSkill());
-			skillRepository.skillWorks.push(
-				...existing.map(
-					(skillWork) =>
-						({
-							skillId: "skill-1" as never,
-							workId: skillWork.workId,
-							linkStatus: skillWork.linkStatus,
-						}) satisfies SkillWork,
-				),
-			);
+			skillRepository.skills.push(makeSkill("tenant", skillName));
+			skillRepository.skillWorks.push({
+				skillId: "skill-1" as never,
+				workId: "work-1",
+				linkStatus,
+			} satisfies SkillWork);
 			const useCase = createSkillWorkAutoLinkUseCase({
 				skillRepository,
+				workLookup: {
+					findWorkTenantId: async () => "tenant" as never,
+					listWorksByTenantId: async () => [
+						{
+							workId: "work-1",
+							workName: "Invoice",
+							analyzedAt: fixedNow(),
+						},
+					],
+				},
 				now: fixedNow,
 				newId: fixedId,
 			});
 			await expect(
 				useCase({
 					tenantId: "tenant" as never,
-					newWorks: [{ workId: "work-2", workName: "　Ｉｎｖｏｉｃｅ　" }],
+					newWorks: [{ workId: "work-2", workName: newWorkName }],
 				}),
 			).resolves.toMatchObject({ status: "ok", linkedWorkIds: expected });
 		},
@@ -423,6 +438,7 @@ describe("skill map use cases", () => {
 		const staff = makeUser("staff");
 		const managerViewer = {
 			...viewer,
+			userOrganizations: [],
 			roleIds: ["manager-role"],
 			userOrganizationPositions: [
 				{
@@ -464,6 +480,106 @@ describe("skill map use cases", () => {
 				? detail.people.find((candidate) => candidate.userId === "staff")
 				: undefined;
 		expect(person).toMatchObject({ confirmedLevel: 3 });
+	});
+
+	it("scopes skill detail and list data to visible people", async () => {
+		const managerViewer = {
+			...viewer,
+			userOrganizations: [],
+			roleIds: ["manager-role"],
+			userOrganizationPositions: [
+				{
+					userId: "viewer",
+					organizationId: "organization",
+					positionId: "senior",
+				},
+			],
+		} as User;
+		const visiblePerson = makeUser("visible", "tenant", "junior");
+		const outsidePerson = makeUser("outside", "tenant", "senior");
+		const manualRepository = new InMemoryManualRepository(
+			[{ manualId: "manual-1", workId: "work-1", voiceReuseAllowed: false }],
+			[
+				{
+					manualId: "manual-1" as never,
+					manualVersionNumber: 1,
+					createdAt: fixedNow(),
+					artifactKinds: [],
+				},
+			],
+		);
+		const manualReadingRepository = new InMemoryManualReadingRepository([
+			{
+				manualId: "manual-1" as never,
+				manualVersionNumber: 1,
+				readerUserId: visiblePerson.userId,
+				completedAt: fixedNow(),
+			},
+			{
+				manualId: "manual-1" as never,
+				manualVersionNumber: 1,
+				readerUserId: outsidePerson.userId,
+				completedAt: fixedNow(),
+			},
+		]);
+		const fixture = detailDependencies({
+			viewer: managerViewer,
+			users: [managerViewer, visiblePerson, outsidePerson],
+			roles: [managerRole],
+			fixturePositions: positions,
+			manualRepository,
+			manualReadingRepository,
+		});
+		fixture.assessmentRepository.assessments.push(
+			{
+				skillAssessmentId: "assessment-visible" as never,
+				skillId: "skill-1" as never,
+				assessedUserId: visiblePerson.userId,
+				assessorUserId: managerViewer.userId,
+				assessmentKind: "supervisorConfirmation",
+				skillLevel: 2,
+				commentText: "",
+				assessedAt: fixedNow(),
+			} satisfies SkillAssessment,
+			{
+				skillAssessmentId: "assessment-outside" as never,
+				skillId: "skill-1" as never,
+				assessedUserId: outsidePerson.userId,
+				assessorUserId: managerViewer.userId,
+				assessmentKind: "supervisorConfirmation",
+				skillLevel: 3,
+				commentText: "",
+				assessedAt: fixedNow(),
+			} satisfies SkillAssessment,
+		);
+		const detail = await createSkillGetUseCase(fixture.deps)({
+			viewer: managerViewer,
+			skillId: "skill-1",
+		});
+		const list = await createSkillListUseCase(fixture.deps)({
+			viewer: managerViewer,
+			organizationId: null,
+		});
+		expect(detail).toMatchObject({
+			status: "ok",
+			manual: { readPersonCount: 1 },
+			people: expect.arrayContaining([
+				expect.objectContaining({ userId: "visible" }),
+			]),
+		});
+		if (detail.status === "ok") {
+			expect(detail.people.map((person) => person.userId)).not.toContain(
+				"outside",
+			);
+			expect(
+				detail.assessmentHistory.map((assessment) => assessment.assessedUserId),
+			).not.toContain("outside");
+		}
+		expect(list).toMatchObject({ status: "ok" });
+		if (list.status === "ok")
+			expect(list.people.map((person) => person.userId)).not.toContain(
+				"outside",
+			);
 	});
 
 	it.each([

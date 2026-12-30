@@ -121,6 +121,7 @@ export class InMemorySkillAssessmentRepository
 export class InMemorySkillSharingRequestRepository
 	implements SkillSharingRequestRepository
 {
+	readonly workSharingRequests: WorkSharingRequest[] = [];
 	constructor(readonly requests: SkillSharingRequest[] = []) {}
 
 	async storeSkillSharingRequestWithWorkSharingRequest(input: {
@@ -138,6 +139,7 @@ export class InMemorySkillSharingRequestRepository
 		)
 			return { status: "duplicateUnansweredRequest" as const };
 		this.requests.push(input.request);
+		this.workSharingRequests.push(input.workSharingRequest);
 		return { status: "created" as const };
 	}
 	async findSkillSharingRequestById(input: {
