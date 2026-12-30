@@ -155,4 +155,34 @@ describe("selectManualStepFrames", () => {
 		expect(selected[0]?.offsetSeconds).toBe(0);
 		expect(selected[6]?.offsetSeconds).toBe(24);
 	});
+
+	it("selects at least one frame from every recording with frames in an occurrence", () => {
+		const recordingIds = ["rec-a", "rec-b", "rec-c"] as RecordingId[];
+		const frames = [
+			...Array.from({ length: 500 }, (_, offsetSeconds) =>
+				frame(recordingIds[0], offsetSeconds),
+			),
+			...Array.from({ length: 5 }, (_, offsetSeconds) =>
+				frame(recordingIds[1], offsetSeconds),
+			),
+			...Array.from({ length: 500 }, (_, offsetSeconds) =>
+				frame(recordingIds[2], offsetSeconds),
+			),
+		];
+		const occurrences = recordingIds.map((recordingId) =>
+			occurrence(recordingId, 0, 499),
+		);
+
+		const selected = selectManualStepFrames({
+			frames,
+			occurrences,
+			maxFrames: 60,
+		});
+
+		expect(new Set(selected.map(({ recordingId }) => recordingId))).toEqual(
+			new Set(recordingIds),
+		);
+		expect(selected).toHaveLength(60);
+		expect(selected.length).toBeLessThanOrEqual(60);
+	});
 });

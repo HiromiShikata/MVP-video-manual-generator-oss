@@ -415,54 +415,60 @@ describe("manualGenerate", () => {
 	});
 
 	describe("step occurrence check", () => {
-		it("re-asks once with the rejected steps and accepts a corrected draft", async () => {
-			const rejectedStep = {
-				...defaultStep,
-				sceneRecordingOffsetSeconds: 21,
-			};
-			const { dependencies, writes, stepWriterCalls, consumeDailyOperation } =
-				createFakes({
-					existingManual,
-					existingVersions: [existingVersion],
-					drafts: [createDraft(rejectedStep), createDraft(defaultStep)],
-					stepScenesEnabled: true,
+		it.each([true, false])(
+			"re-asks once with the rejected steps and accepts a corrected draft with step scenes %s",
+			async (stepScenesEnabled) => {
+				const rejectedStep = {
+					...defaultStep,
+					sceneRecordingOffsetSeconds: 21,
+				};
+				const { dependencies, writes, stepWriterCalls, consumeDailyOperation } =
+					createFakes({
+						existingManual,
+						existingVersions: [existingVersion],
+						drafts: [createDraft(rejectedStep), createDraft(defaultStep)],
+						stepScenesEnabled,
+					});
+
+				const result = await manualGenerate(dependencies)(request);
+
+				expect(result).toMatchObject({ status: "ok", manualVersionNumber: 2 });
+				expect(stepWriterCalls).toHaveLength(2);
+				expect(stepWriterCalls[0]).not.toHaveProperty("rejectedSteps");
+				expect(stepWriterCalls[1]).toMatchObject({
+					messages: validSource.messages,
+					occurrences: validSource.occurrences,
+					feedbackTexts: [],
+					rejectedSteps: [rejectedStep],
+				});
+				expect(writes).toEqual(["saveManualVersion", "saveManualDocument"]);
+				expect(consumeDailyOperation).toHaveBeenCalledTimes(1);
+			},
+		);
+
+		it.each([true, false])(
+			"returns stepOutsideOccurrence without writing after the one re-ask also fails with step scenes %s",
+			async (stepScenesEnabled) => {
+				const rejectedStep = {
+					...defaultStep,
+					sceneRecordingOffsetSeconds: 21,
+				};
+				const { dependencies, writes, stepWriterCalls } = createFakes({
+					drafts: [createDraft(rejectedStep), createDraft(rejectedStep)],
+					stepScenesEnabled,
 				});
 
-			const result = await manualGenerate(dependencies)(request);
-
-			expect(result).toMatchObject({ status: "ok", manualVersionNumber: 2 });
-			expect(stepWriterCalls).toHaveLength(2);
-			expect(stepWriterCalls[0]).not.toHaveProperty("rejectedSteps");
-			expect(stepWriterCalls[1]).toMatchObject({
-				messages: validSource.messages,
-				occurrences: validSource.occurrences,
-				feedbackTexts: [],
-				rejectedSteps: [rejectedStep],
-			});
-			expect(writes).toEqual(["saveManualVersion", "saveManualDocument"]);
-			expect(consumeDailyOperation).toHaveBeenCalledTimes(1);
-		});
-
-		it("returns stepOutsideOccurrence without writing after the one re-ask also fails", async () => {
-			const rejectedStep = {
-				...defaultStep,
-				sceneRecordingOffsetSeconds: 21,
-			};
-			const { dependencies, writes, stepWriterCalls } = createFakes({
-				drafts: [createDraft(rejectedStep), createDraft(rejectedStep)],
-				stepScenesEnabled: true,
-			});
-
-			await expect(manualGenerate(dependencies)(request)).resolves.toEqual({
-				status: "error",
-				reason: "stepOutsideOccurrence",
-			});
-			expect(stepWriterCalls).toHaveLength(2);
-			expect(stepWriterCalls[1]).toMatchObject({
-				rejectedSteps: [rejectedStep],
-			});
-			expect(writes).toEqual([]);
-		});
+				await expect(manualGenerate(dependencies)(request)).resolves.toEqual({
+					status: "error",
+					reason: "stepOutsideOccurrence",
+				});
+				expect(stepWriterCalls).toHaveLength(2);
+				expect(stepWriterCalls[1]).toMatchObject({
+					rejectedSteps: [rejectedStep],
+				});
+				expect(writes).toEqual([]);
+			},
+		);
 
 		it("returns stepOutsideOccurrence and writes nothing when the step recording is not an occurrence", async () => {
 			const { dependencies, writes } = createFakes({
@@ -936,8 +942,11 @@ describe("manualGenerate with manual-step-scenes disabled", () => {
 			countRegeneration: false,
 		});
 
-		expect(result).toMatchObject({ status: "ok" });
-		expect(stepWriterCalls).toHaveLength(1);
+		expect(result).toMatchObject({
+			status: "error",
+			reason: "stepOutsideOccurrence",
+		});
+		expect(stepWriterCalls).toHaveLength(2);
 		expect(stepWriterCalls[0]).not.toHaveProperty("frames");
 		expect(stepWriterCalls[0]).not.toHaveProperty("transcripts");
 		expect(frameReads).toEqual([]);
