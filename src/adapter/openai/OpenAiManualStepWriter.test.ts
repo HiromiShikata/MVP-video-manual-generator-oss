@@ -126,7 +126,9 @@ describe("OpenAiManualStepWriter request", () => {
 		expect(body.instructions).toContain(
 			"rejectedSteps MUST be corrected: each was out of range, had no supplied frame, or shared its frame with another step.",
 		);
-		expect(body.instructions).toContain("Two steps MUST NOT use the same frame.");
+		expect(body.instructions).toContain(
+			"Two steps MUST NOT use the same frame.",
+		);
 		expect(body.instructions).toContain(
 			"For each step, choose the frame in which that step's operation is being performed or has just been completed.",
 		);
