@@ -68,7 +68,7 @@ const originInstructions = [
 	"Write one numbered step per single operation, in the order performed.",
 	"Each step names the recording and the offset in seconds, within a work occurrence, where the operation is visible.",
 	"sceneRecordingOffsetSeconds MUST lie between startOffsetSeconds and endOffsetSeconds of an occurrence with the same recordingId.",
-	"rejectedSteps were out of range and must be corrected.",
+	"rejectedSteps MUST be corrected: each was out of range, had no supplied frame, or shared its frame with another step.",
 	"prerequisites MUST be an empty array when the messages state none.",
 	"Use only the recording ids given in the occurrences. Do not invent operations that the messages do not describe.",
 	"When feedbackTexts is not empty, they are the reader's feedback on the previous version of this manual: reflect each of them in the new steps.",
@@ -79,6 +79,8 @@ const originInstructions = [
 const instructions = [
 	originInstructions,
 	"Each step's sceneRecordingId and sceneRecordingOffsetSeconds MUST be exactly the recordingId and offsetSeconds of one supplied frame, and the image shown for the step is that frame.",
+	"Two steps MUST NOT use the same frame.",
+	"For each step, choose the frame in which that step's operation is being performed or has just been completed.",
 	"heading is a short imperative phrase naming the operation.",
 	"instruction holds the explanation of the operation and MUST NOT start with a number.",
 	"The reader-facing text in heading, instruction, prerequisites, and completionCriteria must contain only the work procedure; omit recording references, offsets, seconds, placeholders, and any detail not determinable from the messages.",

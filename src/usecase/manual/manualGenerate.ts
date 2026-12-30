@@ -147,6 +147,17 @@ const isStepInsideOccurrences = (
 			step.sceneRecordingOffsetSeconds <= occurrence.endOffsetSeconds,
 	);
 
+const isStepSharingFrame = (
+	step: ManualStepDraft["steps"][number],
+	earlierSteps: ManualStepDraft["steps"],
+): boolean =>
+	earlierSteps.some(
+		(earlierStep) =>
+			earlierStep.sceneRecordingId === step.sceneRecordingId &&
+			earlierStep.sceneRecordingOffsetSeconds ===
+				step.sceneRecordingOffsetSeconds,
+	);
+
 const readSuppliedTranscripts = async (
 	dependencies: Pick<
 		ManualGenerateDependencies,
@@ -310,13 +321,24 @@ export const manualGenerate =
 			stepScenesEnabled &&
 			frames !== undefined &&
 			draft.steps.some((step) => !isStepOnSuppliedFrame(step, frames));
-		if (hasStepOutsideOccurrence || hasStepWithoutSuppliedFrame) {
+		const hasStepSharingFrame =
+			stepScenesEnabled &&
+			draft.steps.some((step, index) =>
+				isStepSharingFrame(step, draft.steps.slice(0, index)),
+			);
+		if (
+			hasStepOutsideOccurrence ||
+			hasStepWithoutSuppliedFrame ||
+			hasStepSharingFrame
+		) {
 			const rejectedSteps = draft.steps.filter(
-				(step) =>
+				(step, index) =>
 					!isStepInsideOccurrences(step, source) ||
 					(stepScenesEnabled &&
 						frames !== undefined &&
-						!isStepOnSuppliedFrame(step, frames)),
+						!isStepOnSuppliedFrame(step, frames)) ||
+					(stepScenesEnabled &&
+						isStepSharingFrame(step, draft.steps.slice(0, index))),
 			);
 			draft = await dependencies.stepWriter.writeManualStepDraft({
 				...sceneSource,
