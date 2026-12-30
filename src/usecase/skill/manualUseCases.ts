@@ -156,7 +156,6 @@ const questionPayload = (question: ManualQuestion, canAnswer: boolean) => ({
 });
 
 const manualQuestionPayload = async (
-	deps: SkillUseCaseDependencies,
 	question: ManualQuestion,
 	canAnswer: boolean,
 	users: User[],
@@ -246,7 +245,6 @@ export const createManualQuestionListUseCase =
 			questions: await Promise.all(
 				questions.map(async (question) =>
 					manualQuestionPayload(
-						deps,
 						question,
 						canAnswerManualQuestion({
 							viewer: input.viewer,
@@ -386,7 +384,7 @@ export const createManualQuestionUnansweredListUseCase =
 			const manualName =
 				manualNames.get(question.manualId) ?? question.manualId;
 			answerable.push(
-				await manualQuestionPayload(deps, question, true, users, manualName),
+				await manualQuestionPayload(question, true, users, manualName),
 			);
 		}
 		return { status: "ok" as const, questions: answerable };

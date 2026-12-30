@@ -10,7 +10,6 @@ import { D1SkillSharingRequestRepository } from "../adapter/d1/D1SkillSharingReq
 import { D1SkillWorkOccurrenceRepository } from "../adapter/d1/D1SkillWorkOccurrenceRepository";
 import { D1UserDirectory } from "../adapter/d1/D1UserDirectory";
 import { D1WorkAnalysisWorkReader } from "../adapter/d1/D1WorkAnalysisWorkReader";
-import { D1WorkSharingRequestDeliverer } from "../adapter/d1/D1WorkSharingRequestDeliverer";
 import type { UtcIso8601 } from "../domain/shared/UtcIso8601";
 import type { User } from "../domain/user/User";
 import {
@@ -123,11 +122,6 @@ export const handleSkillRequest = async (
 		organizationRepository: new D1OrganizationRepository(input.database),
 		userDirectory: new D1UserDirectory(input.database),
 		workLookup: new D1WorkAnalysisWorkReader(input.database),
-		workSharingRequestDeliverer: new D1WorkSharingRequestDeliverer(
-			input.database,
-			input.now ?? (() => new Date().toISOString() as UtcIso8601),
-			() => crypto.randomUUID(),
-		),
 		now: input.now ?? (() => new Date().toISOString() as UtcIso8601),
 		newId: () => crypto.randomUUID(),
 	};
