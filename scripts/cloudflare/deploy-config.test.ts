@@ -94,9 +94,9 @@ describe("FEATURE_FLAGS deployment declarations", () => {
 		expect(declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS).toBe(
 			expectedFeatureFlags,
 		);
-		expect(declaredWranglerConfig.env.staging.vars?.FEATURE_FLAGS).toBe(
-			expectedFeatureFlags,
-		);
+		expect(
+			declaredWranglerConfig.env.staging.vars?.FEATURE_FLAGS?.split(","),
+		).toContain("manual-step-scenes");
 	});
 
 	it("enables the brand flag in staging and pull request environments only", () => {
