@@ -56,53 +56,53 @@ export function PositionsPageContainer({
 	const importTenantId =
 		currentUser.roleKind === "superUser" ? currentUser.tenantId : undefined;
 	return (
-		<>
-			{bulkUploadEnabled && canManageBulkUpload(currentUser) ? (
-				<BulkUploadPanel
-					resource="positions"
-					displayColumns={bulkDisplayColumns.positions}
-					columns={positionCsvColumns}
-					onValidate={(csvText) =>
-						sendBulkImport(
-							"/api/positions/import",
-							csvText,
-							false,
-							importTenantId,
-						)
-					}
-					onRegister={(csvText) =>
-						sendBulkImport(
-							"/api/positions/import",
-							csvText,
-							true,
-							importTenantId,
-						)
-					}
-					onRegistered={() => void load()}
-				/>
-			) : null}
-			<PositionsPage
-				positions={positions}
-				onCreatePosition={async (input) => {
-					const response = await fetch("/api/positions", {
-						method: "POST",
-						headers: { "content-type": "application/json" },
-						body: JSON.stringify(input),
-					});
-					if (!response.ok) {
-						const body = (await response.json()) as { message?: string };
-						setErrorMessage(
-							body.message ??
-								"作成できませんでした。入力内容を確認してください。",
-						);
-						return;
-					}
-					setErrorMessage(undefined);
-					await load();
-				}}
-				tenants={tenants}
-				errorMessage={errorMessage}
-			/>
-		</>
+		<PositionsPage
+			headerActions={
+				bulkUploadEnabled && canManageBulkUpload(currentUser) ? (
+					<BulkUploadPanel
+						resource="positions"
+						displayColumns={bulkDisplayColumns.positions}
+						columns={positionCsvColumns}
+						onValidate={(csvText) =>
+							sendBulkImport(
+								"/api/positions/import",
+								csvText,
+								false,
+								importTenantId,
+							)
+						}
+						onRegister={(csvText) =>
+							sendBulkImport(
+								"/api/positions/import",
+								csvText,
+								true,
+								importTenantId,
+							)
+						}
+						onRegistered={() => void load()}
+					/>
+				) : undefined
+			}
+			positions={positions}
+			onCreatePosition={async (input) => {
+				const response = await fetch("/api/positions", {
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify(input),
+				});
+				if (!response.ok) {
+					const body = (await response.json()) as { message?: string };
+					setErrorMessage(
+						body.message ??
+							"作成できませんでした。入力内容を確認してください。",
+					);
+					return;
+				}
+				setErrorMessage(undefined);
+				await load();
+			}}
+			tenants={tenants}
+			errorMessage={errorMessage}
+		/>
 	);
 }

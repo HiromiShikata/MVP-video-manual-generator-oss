@@ -206,33 +206,38 @@ export function UsersPageContainer({
 	const importTenantId =
 		currentUser.roleKind === "superUser" ? currentUser.tenantId : undefined;
 	return (
-		<>
-			{bulkUploadEnabled && canManageBulkUpload(currentUser) ? (
-				<BulkUploadPanel
-					resource="users"
-					displayColumns={bulkDisplayColumns.users}
-					columns={userCsvColumns}
-					onValidate={(csvText) =>
-						sendBulkImport("/api/users/import", csvText, false, importTenantId)
-					}
-					onRegister={(csvText) =>
-						sendBulkImport("/api/users/import", csvText, true, importTenantId)
-					}
-					onRegistered={() => void load()}
-				/>
-			) : null}
-			<UsersPage
-				users={users}
-				organizations={organizations}
-				positions={positions}
-				roles={roles}
-				onCreateUser={create}
-				tenants={tenants}
-				errorMessage={errorMessage}
-				userEditEnabled={userEditEnabled}
-				canEditUsers={canEditUsers}
-				onUpdateUser={update}
-			/>
-		</>
+		<UsersPage
+			headerActions={
+				bulkUploadEnabled && canManageBulkUpload(currentUser) ? (
+					<BulkUploadPanel
+						resource="users"
+						displayColumns={bulkDisplayColumns.users}
+						columns={userCsvColumns}
+						onValidate={(csvText) =>
+							sendBulkImport(
+								"/api/users/import",
+								csvText,
+								false,
+								importTenantId,
+							)
+						}
+						onRegister={(csvText) =>
+							sendBulkImport("/api/users/import", csvText, true, importTenantId)
+						}
+						onRegistered={() => void load()}
+					/>
+				) : undefined
+			}
+			users={users}
+			organizations={organizations}
+			positions={positions}
+			roles={roles}
+			onCreateUser={create}
+			tenants={tenants}
+			errorMessage={errorMessage}
+			userEditEnabled={userEditEnabled}
+			canEditUsers={canEditUsers}
+			onUpdateUser={update}
+		/>
 	);
 }

@@ -36,53 +36,53 @@ export function OrganizationsPageContainer({
 	const importTenantId =
 		currentUser.roleKind === "superUser" ? currentUser.tenantId : undefined;
 	return (
-		<>
-			{bulkUploadEnabled && canManageBulkUpload(currentUser) ? (
-				<BulkUploadPanel
-					resource="organizations"
-					displayColumns={bulkDisplayColumns.organizations}
-					columns={organizationCsvColumns}
-					onValidate={(csvText) =>
-						sendBulkImport(
-							"/api/organizations/import",
-							csvText,
-							false,
-							importTenantId,
-						)
-					}
-					onRegister={(csvText) =>
-						sendBulkImport(
-							"/api/organizations/import",
-							csvText,
-							true,
-							importTenantId,
-						)
-					}
-					onRegistered={() => void load()}
-				/>
-			) : null}
-			<OrganizationsPage
-				organizations={organizations}
-				onCreateOrganization={async (input) => {
-					const response = await fetch("/api/organizations", {
-						method: "POST",
-						headers: { "content-type": "application/json" },
-						body: JSON.stringify(input),
-					});
-					if (!response.ok) {
-						const body = (await response.json()) as { message?: string };
-						setErrorMessage(
-							body.message ??
-								"作成できませんでした。入力内容を確認してください。",
-						);
-						return;
-					}
-					setErrorMessage(undefined);
-					await load();
-				}}
-				tenants={tenants}
-				errorMessage={errorMessage}
-			/>
-		</>
+		<OrganizationsPage
+			headerActions={
+				bulkUploadEnabled && canManageBulkUpload(currentUser) ? (
+					<BulkUploadPanel
+						resource="organizations"
+						displayColumns={bulkDisplayColumns.organizations}
+						columns={organizationCsvColumns}
+						onValidate={(csvText) =>
+							sendBulkImport(
+								"/api/organizations/import",
+								csvText,
+								false,
+								importTenantId,
+							)
+						}
+						onRegister={(csvText) =>
+							sendBulkImport(
+								"/api/organizations/import",
+								csvText,
+								true,
+								importTenantId,
+							)
+						}
+						onRegistered={() => void load()}
+					/>
+				) : undefined
+			}
+			organizations={organizations}
+			onCreateOrganization={async (input) => {
+				const response = await fetch("/api/organizations", {
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify(input),
+				});
+				if (!response.ok) {
+					const body = (await response.json()) as { message?: string };
+					setErrorMessage(
+						body.message ??
+							"作成できませんでした。入力内容を確認してください。",
+					);
+					return;
+				}
+				setErrorMessage(undefined);
+				await load();
+			}}
+			tenants={tenants}
+			errorMessage={errorMessage}
+		/>
 	);
 }

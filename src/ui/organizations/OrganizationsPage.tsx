@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { TenantOption } from "../users/UsersPage";
 export type OrganizationRow = {
 	organizationId: string;
@@ -8,11 +8,13 @@ export function OrganizationsPage({
 	organizations,
 	tenants,
 	errorMessage,
+	headerActions,
 	onCreateOrganization,
 }: {
 	organizations: OrganizationRow[];
 	tenants?: TenantOption[];
 	errorMessage?: string;
+	headerActions?: ReactNode;
 	onCreateOrganization?: (input: {
 		organizationName: string;
 		tenantId?: string;
@@ -26,13 +28,16 @@ export function OrganizationsPage({
 			{errorMessage ? <div role="alert">{errorMessage}</div> : null}
 			<div className="mb-6 flex items-center justify-between">
 				<h1 className="text-2xl font-semibold">組織</h1>
-				<button
-					type="button"
-					onClick={() => setOpen(true)}
-					className="rounded-md bg-neutral-800 px-4 py-2 text-sm text-white"
-				>
-					組織を追加
-				</button>
+				<div className="flex items-center gap-3">
+					{headerActions}
+					<button
+						type="button"
+						onClick={() => setOpen(true)}
+						className="rounded-md bg-neutral-800 px-4 py-2 text-sm text-white"
+					>
+						組織を追加
+					</button>
+				</div>
 			</div>
 			{open ? (
 				<form

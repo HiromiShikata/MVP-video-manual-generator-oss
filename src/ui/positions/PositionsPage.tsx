@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { TenantOption } from "../users/UsersPage";
 export type PositionRow = {
 	positionId: string;
@@ -9,11 +9,13 @@ export function PositionsPage({
 	positions,
 	tenants,
 	errorMessage,
+	headerActions,
 	onCreatePosition,
 }: {
 	positions: PositionRow[];
 	tenants?: TenantOption[];
 	errorMessage?: string;
+	headerActions?: ReactNode;
 	onCreatePosition?: (input: {
 		positionName: string;
 		positionRank: number;
@@ -29,13 +31,16 @@ export function PositionsPage({
 			{errorMessage ? <div role="alert">{errorMessage}</div> : null}
 			<div className="mb-6 flex items-center justify-between">
 				<h1 className="text-2xl font-semibold">役職</h1>
-				<button
-					type="button"
-					onClick={() => setOpen(true)}
-					className="rounded-md bg-neutral-800 px-4 py-2 text-sm text-white"
-				>
-					役職を追加
-				</button>
+				<div className="flex items-center gap-3">
+					{headerActions}
+					<button
+						type="button"
+						onClick={() => setOpen(true)}
+						className="rounded-md bg-neutral-800 px-4 py-2 text-sm text-white"
+					>
+						役職を追加
+					</button>
+				</div>
 			</div>
 			{open ? (
 				<form

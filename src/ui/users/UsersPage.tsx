@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { UserEditDialog } from "./UserEditDialog";
 export type UserRow = {
 	userId?: string;
@@ -43,6 +43,7 @@ export function UsersPage({
 	tenants,
 	onCreateUser,
 	errorMessage,
+	headerActions,
 	userEditEnabled = false,
 	canEditUsers = false,
 	onUpdateUser,
@@ -54,6 +55,7 @@ export function UsersPage({
 	tenants?: TenantOption[];
 	onCreateUser?: (input: CreateUserInput) => void;
 	errorMessage?: string;
+	headerActions?: ReactNode;
 	userEditEnabled?: boolean;
 	canEditUsers?: boolean;
 	onUpdateUser?: (input: UpdateUserInput) => Promise<string | undefined>;
@@ -90,13 +92,16 @@ export function UsersPage({
 			{errorMessage ? <div role="alert">{errorMessage}</div> : null}
 			<div className="mb-6 flex items-center justify-between">
 				<h1 className="text-2xl font-semibold">ユーザー</h1>
-				<button
-					type="button"
-					className="rounded-md bg-neutral-800 px-4 py-2 text-sm text-white"
-					onClick={() => setFormOpen(true)}
-				>
-					<span aria-hidden="true">＋ </span>ユーザーを追加
-				</button>
+				<div className="flex items-center gap-3">
+					{headerActions}
+					<button
+						type="button"
+						className="rounded-md bg-neutral-800 px-4 py-2 text-sm text-white"
+						onClick={() => setFormOpen(true)}
+					>
+						<span aria-hidden="true">＋ </span>ユーザーを追加
+					</button>
+				</div>
 			</div>
 			{formOpen ? (
 				<form

@@ -76,4 +76,35 @@ describe("UsersPageContainer bulk upload entry", () => {
 		});
 		expect(button !== null).toBe(expectedVisible);
 	});
+
+	it("places the CSV button in the same header group as the add-user button", () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(
+				async () =>
+					new Response(
+						JSON.stringify({
+							users: [],
+							organizations: [],
+							positions: [],
+							roles: [],
+						}),
+						{
+							status: 200,
+							headers: { "Content-Type": "application/json" },
+						},
+					),
+			),
+		);
+
+		render(
+			<UsersPageContainer currentUser={administrator} bulkUploadEnabled />,
+		);
+
+		const csvButton = screen.getByRole("button", {
+			name: bulkUploadButtonName,
+		});
+		const addButton = screen.getByRole("button", { name: /ユーザーを追加/ });
+		expect(csvButton.parentElement).toBe(addButton.parentElement);
+	});
 });
