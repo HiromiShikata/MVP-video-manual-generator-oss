@@ -136,6 +136,17 @@ const isStepOnSuppliedFrame = (
 			frame.offsetSeconds === step.sceneRecordingOffsetSeconds,
 	);
 
+const isStepInsideOccurrences = (
+	step: ManualStepDraft["steps"][number],
+	source: ManualSource,
+): boolean =>
+	source.occurrences.some(
+		(occurrence) =>
+			occurrence.recordingId === step.sceneRecordingId &&
+			step.sceneRecordingOffsetSeconds >= occurrence.startOffsetSeconds &&
+			step.sceneRecordingOffsetSeconds <= occurrence.endOffsetSeconds,
+	);
+
 const readSuppliedTranscripts = async (
 	dependencies: Pick<
 		ManualGenerateDependencies,
@@ -300,20 +311,32 @@ export const manualGenerate =
 			...sceneSource,
 			feedbackTexts,
 		});
-		if (
+		const hasStepOutsideOccurrence = draft.steps.some(
+			(step) => !isStepInsideOccurrences(step, source),
+		);
+		const hasStepWithoutSuppliedFrame =
 			stepScenesEnabled &&
 			frames !== undefined &&
-			draft.steps.some((step) => !isStepOnSuppliedFrame(step, frames))
-		) {
+			draft.steps.some((step) => !isStepOnSuppliedFrame(step, frames));
+		if (hasStepOutsideOccurrence || hasStepWithoutSuppliedFrame) {
 			const rejectedSteps = draft.steps.filter(
-				(step) => !isStepOnSuppliedFrame(step, frames),
+				(step) =>
+					!isStepInsideOccurrences(step, source) ||
+					(stepScenesEnabled &&
+						frames !== undefined &&
+						!isStepOnSuppliedFrame(step, frames)),
 			);
 			draft = await dependencies.stepWriter.writeManualStepDraft({
 				...sceneSource,
 				feedbackTexts,
 				rejectedSteps,
 			});
-			if (draft.steps.some((step) => !isStepOnSuppliedFrame(step, frames)))
+			if (
+				draft.steps.some((step) => !isStepInsideOccurrences(step, source)) ||
+				(stepScenesEnabled &&
+					frames !== undefined &&
+					draft.steps.some((step) => !isStepOnSuppliedFrame(step, frames)))
+			)
 				return { status: "error", reason: "stepOutsideOccurrence" };
 		}
 

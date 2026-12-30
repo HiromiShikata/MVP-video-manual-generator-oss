@@ -56,7 +56,41 @@ export const selectManualStepFrames = <T extends FrameKey>(input: {
 			sorted[index - 1]?.recordingId !== frame.recordingId ||
 			sorted[index - 1]?.offsetSeconds !== frame.offsetSeconds,
 	);
-	return unique.length <= input.maxFrames
-		? unique
-		: thinEvenly(unique, input.maxFrames);
+	if (unique.length <= input.maxFrames) return unique;
+
+	const framesByRecording = unique.reduce((groups, frame) => {
+		const recordingFrames = groups.get(frame.recordingId) ?? [];
+		recordingFrames.push(frame);
+		groups.set(frame.recordingId, recordingFrames);
+		return groups;
+	}, new Map<string, T[]>());
+	const recordings = [...framesByRecording.keys()];
+	if (input.maxFrames < recordings.length)
+		return thinEvenly(unique, input.maxFrames);
+
+	const selectedCountByRecording = new Map(
+		recordings.map((recordingId) => [recordingId, 1]),
+	);
+	let remainingFrames = input.maxFrames - recordings.length;
+	while (remainingFrames > 0) {
+		let allocatedFrame = false;
+		for (const recordingId of recordings) {
+			const recordingFrames = framesByRecording.get(recordingId) ?? [];
+			const selectedCount = selectedCountByRecording.get(recordingId) ?? 0;
+			if (selectedCount >= recordingFrames.length) continue;
+			selectedCountByRecording.set(recordingId, selectedCount + 1);
+			remainingFrames -= 1;
+			allocatedFrame = true;
+			if (remainingFrames === 0) break;
+		}
+		if (!allocatedFrame) break;
+	}
+
+	return recordings.flatMap((recordingId) => {
+		const recordingFrames = framesByRecording.get(recordingId) ?? [];
+		return thinEvenly(
+			recordingFrames,
+			selectedCountByRecording.get(recordingId) ?? 0,
+		);
+	});
 };
