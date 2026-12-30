@@ -94,9 +94,15 @@ describe("FEATURE_FLAGS deployment declarations", () => {
 		expect(declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS).toBe(
 			expectedFeatureFlags,
 		);
-		expect(
-			declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS,
-		).not.toContain("user-edit");
+		expect(declaredWranglerConfig.env.staging.vars?.FEATURE_FLAGS).toBe(
+			expectedFeatureFlags,
+		);
+	});
+
+	it("enables the brand flag in staging and pull request environments only", () => {
+		expect(declaredWranglerConfig.env.staging.vars?.FEATURE_FLAGS).toBe(
+			"manual,recording,work-list,work-sharing,brand,manual-step-scenes",
+		);
 		expect(
 			declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS,
 		).not.toContain("brand");
