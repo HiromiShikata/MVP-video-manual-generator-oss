@@ -9,7 +9,7 @@ A Cloudflare Workers application that turns a PC screen recording or a hands-on 
 - Edit the start and end of a video for each step and render the edited video.
 - Share work through a guided session and a work list.
 
-Feature flags are listed in `FEATURE_FLAGS` in `wrangler.toml`. The `manual`, `recording`, `work-list`, and `work-sharing` flags are enabled in every environment. The `brand` flag is enabled in staging only. The `manual-step-scenes` flag is not listed in `FEATURE_FLAGS` in `wrangler.toml` in any environment, so it remains off in every environment until its work item is complete; the end-to-end run covers it with the flag on and off.
+Feature flags are listed in `FEATURE_FLAGS` in `wrangler.toml`. The `manual`, `recording`, `work-list`, and `work-sharing` flags are enabled in every environment. The `brand` flag is enabled in staging only. The `manual-step-scenes` flag is listed in `FEATURE_FLAGS` in `wrangler.toml` for every environment; its off state remains covered by the unit tests and by the end-to-end run without flags.
 
 ## Requirements
 

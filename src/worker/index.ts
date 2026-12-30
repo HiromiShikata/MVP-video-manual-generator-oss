@@ -162,7 +162,7 @@ const worker = {
 						featureFlags,
 						MANUAL_FEATURE_FLAG,
 					)
-						? createSharingEndManualGeneration(environment)
+						? createSharingEndManualGeneration(environment, stepScenesEnabled)
 						: undefined,
 				},
 				viewerResolver,

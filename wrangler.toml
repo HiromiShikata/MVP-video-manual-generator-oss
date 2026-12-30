@@ -3,7 +3,7 @@ main = "src/worker/index.ts"
 compatibility_date = "2025-02-01"
 
 [vars]
-FEATURE_FLAGS = "manual,recording,work-list,work-sharing"
+FEATURE_FLAGS = "manual,recording,work-list,work-sharing,manual-step-scenes"
 
 [assets]
 directory = "./dist"
@@ -18,7 +18,7 @@ name = "mvp-video-manual-generator-staging"
 
 [env.staging.vars]
 # Flags enabled on staging. Production has its own value below, and user-edit is not in it.
-FEATURE_FLAGS = "manual,recording,work-list,work-sharing,brand,user-edit,skill-map"
+FEATURE_FLAGS = "manual,recording,work-list,work-sharing,brand,user-edit,skill-map,manual-step-scenes"
 
 [env.staging.triggers]
 crons = ["0 20 * * *"]
@@ -63,7 +63,7 @@ period = 60
 name = "mvp-video-manual-generator"
 
 [env.production.vars]
-FEATURE_FLAGS = "manual,recording,work-list,work-sharing"
+FEATURE_FLAGS = "manual,recording,work-list,work-sharing,manual-step-scenes"
 
 [env.production.triggers]
 crons = ["0 20 * * *"]
