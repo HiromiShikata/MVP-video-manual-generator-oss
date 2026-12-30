@@ -162,6 +162,7 @@ describe("useRecordingSession", () => {
 		};
 		const { result } = renderHook(() =>
 			useRecordingSessionWithAnalysis({
+				frameIntervalMilliseconds: 60_000,
 				uploadAudioSegment: vi.fn().mockResolvedValue(undefined),
 				uploadFrame: vi.fn().mockResolvedValue(undefined),
 				uploadSegment: vi.fn().mockResolvedValue(undefined),
@@ -217,6 +218,7 @@ describe("useRecordingSession", () => {
 		stubCaptureDevices(mediaStream([]));
 		const { result } = renderHook(() =>
 			useRecordingSessionWithAnalysis({
+				frameIntervalMilliseconds: 60_000,
 				uploadAudioSegment: vi.fn().mockResolvedValue(undefined),
 				uploadFrame: vi.fn().mockResolvedValue(undefined),
 				uploadSegment: vi.fn().mockResolvedValue(undefined),
@@ -281,6 +283,7 @@ describe("useRecordingSession", () => {
 		vi.stubGlobal("MediaRecorder", OneChunkMediaRecorder);
 		const { result } = renderHook(() =>
 			useRecordingSessionWithAnalysis({
+				frameIntervalMilliseconds: 60_000,
 				uploadAudioSegment: vi.fn().mockResolvedValue(undefined),
 				uploadFrame: vi.fn().mockResolvedValue(undefined),
 				uploadSegment: uploadSegmentAndSaveChunk,
@@ -327,6 +330,7 @@ describe("useRecordingSession", () => {
 		vi.stubGlobal("MediaRecorder", FakeMediaRecorder);
 		const { result } = renderHook(() =>
 			useRecordingSessionWithAnalysis({
+				frameIntervalMilliseconds: 60_000,
 				uploadAudioSegment: vi.fn().mockResolvedValue(undefined),
 				uploadFrame: vi.fn().mockResolvedValue(undefined),
 				uploadSegment,
@@ -373,6 +377,7 @@ describe("useRecordingSession", () => {
 		vi.stubGlobal("MediaRecorder", FakeMediaRecorder);
 		const { result } = renderHook(() =>
 			useRecordingSessionWithAnalysis({
+				frameIntervalMilliseconds: 60_000,
 				uploadAudioSegment: vi.fn().mockResolvedValue(undefined),
 				uploadFrame: vi.fn().mockResolvedValue(undefined),
 				uploadSegment: vi.fn().mockResolvedValue(undefined),
@@ -399,6 +404,7 @@ describe("useRecordingSession", () => {
 		vi.stubGlobal("MediaRecorder", undefined);
 		const { result } = renderHook(() =>
 			useRecordingSessionWithAnalysis({
+				frameIntervalMilliseconds: 60_000,
 				uploadAudioSegment: vi.fn().mockResolvedValue(undefined),
 				uploadFrame: vi.fn().mockResolvedValue(undefined),
 				uploadSegment: vi.fn(),
@@ -415,6 +421,7 @@ describe("useRecordingSession", () => {
 		stubCaptureDevices(mediaStream([screenTrack]));
 		const { result } = renderHook(() =>
 			useRecordingSessionWithAnalysis({
+				frameIntervalMilliseconds: 60_000,
 				uploadAudioSegment: vi.fn().mockResolvedValue(undefined),
 				uploadFrame: vi.fn().mockResolvedValue(undefined),
 				uploadSegment: vi.fn().mockResolvedValue(undefined),
@@ -461,6 +468,7 @@ describe("useRecordingSession", () => {
 		vi.stubGlobal("MediaStream", AnalysisMediaStream);
 		const { result } = renderHook(() =>
 			useRecordingSessionWithAnalysis({
+				frameIntervalMilliseconds: 60_000,
 				uploadSegment: vi.fn().mockResolvedValue(undefined),
 				uploadAudioSegment: vi.fn().mockResolvedValue(undefined),
 				uploadFrame: vi.fn().mockResolvedValue(undefined),
@@ -824,6 +832,7 @@ describe("useRecordingSession", () => {
 			stubCaptureDevices(mediaStream([]));
 			const { result } = renderHook(() =>
 				useRecordingSessionWithAnalysis({
+					frameIntervalMilliseconds: 60_000,
 					uploadAudioSegment: vi.fn().mockResolvedValue(undefined),
 					uploadFrame: vi.fn().mockResolvedValue(undefined),
 					uploadSegment,
@@ -888,6 +897,7 @@ describe("useRecordingSession", () => {
 			const uploadSegment = vi.fn().mockResolvedValue(undefined);
 			const { result } = renderHook(() =>
 				useRecordingSessionWithAnalysis({
+					frameIntervalMilliseconds: 60_000,
 					uploadAudioSegment: vi.fn().mockResolvedValue(undefined),
 					uploadFrame: vi.fn().mockResolvedValue(undefined),
 					uploadSegment,
@@ -964,6 +974,7 @@ describe("useRecordingSession", () => {
 			const uploadAudioSegment = vi.fn().mockResolvedValue(undefined);
 			const { result } = renderHook(() =>
 				useRecordingSessionWithAnalysis({
+					frameIntervalMilliseconds: 60_000,
 					uploadAudioSegment,
 					uploadFrame: vi.fn().mockResolvedValue(undefined),
 					uploadSegment: vi.fn().mockResolvedValue(undefined),
@@ -1004,6 +1015,7 @@ describe("useRecordingSession", () => {
 			const stopRecording = vi.fn().mockResolvedValue(undefined);
 			const { result } = renderHook(() =>
 				useRecordingSessionWithAnalysis({
+					frameIntervalMilliseconds: 60_000,
 					uploadAudioSegment: vi.fn().mockResolvedValue(undefined),
 					uploadFrame: vi.fn().mockResolvedValue(undefined),
 					uploadSegment,
@@ -1035,6 +1047,7 @@ describe("useRecordingSession", () => {
 		it("does not rotate after stopping", async () => {
 			const { result } = renderHook(() =>
 				useRecordingSessionWithAnalysis({
+					frameIntervalMilliseconds: 60_000,
 					uploadAudioSegment: vi.fn().mockResolvedValue(undefined),
 					uploadFrame: vi.fn().mockResolvedValue(undefined),
 					uploadSegment: vi.fn().mockResolvedValue(undefined),
@@ -1071,6 +1084,7 @@ describe("useRecordingSession", () => {
 			stubCaptureDevices(mediaStream([screenTrack]));
 			const { result } = renderHook(() =>
 				useRecordingSessionWithAnalysis({
+					frameIntervalMilliseconds: 60_000,
 					uploadAudioSegment: vi.fn().mockResolvedValue(undefined),
 					uploadFrame: vi.fn().mockResolvedValue(undefined),
 					uploadSegment: vi.fn().mockResolvedValue(undefined),
@@ -1258,6 +1272,7 @@ describe("complete WebM audio period uploads", () => {
 			const uploadAudioSegment = vi.fn().mockResolvedValue(undefined);
 			const { result } = renderHook(() =>
 				useRecordingSessionWithAnalysis({
+					frameIntervalMilliseconds: 60_000,
 					uploadAudioSegment,
 					uploadFrame: vi.fn().mockResolvedValue(undefined),
 					uploadSegment: vi.fn().mockResolvedValue(undefined),
@@ -1312,6 +1327,7 @@ const stopAfterSegments = async ({
 	stubCaptureDevices(mediaStream([]));
 	const { result } = renderHook(() =>
 		useRecordingSessionWithAnalysis({
+			frameIntervalMilliseconds: 60_000,
 			uploadAudioSegment: vi.fn().mockResolvedValue(undefined),
 			uploadFrame: vi.fn().mockResolvedValue(undefined),
 			uploadSegment,
@@ -1425,6 +1441,7 @@ const startFakeRecording = async (
 	stubCaptureDevices(displayStream);
 	const { result } = renderHook(() =>
 		useRecordingSessionWithAnalysis({
+			frameIntervalMilliseconds: 60_000,
 			uploadAudioSegment: vi.fn().mockResolvedValue(undefined),
 			uploadFrame: vi.fn().mockResolvedValue(undefined),
 			uploadSegment,
@@ -1467,6 +1484,7 @@ describe("useRecordingSession capture lifecycle", () => {
 		stubCaptureDevices(mediaStream([screenTrack]));
 		const { result } = renderHook(() =>
 			useRecordingSessionWithAnalysis({
+				frameIntervalMilliseconds: 60_000,
 				uploadAudioSegment: vi.fn().mockResolvedValue(undefined),
 				uploadFrame: vi.fn().mockResolvedValue(undefined),
 				uploadSegment: vi.fn().mockResolvedValue(undefined),
@@ -1508,6 +1526,7 @@ describe("useRecordingSession capture lifecycle", () => {
 		vi.stubGlobal("MediaRecorder", BrowserStoppableMediaRecorder);
 		const { result } = renderHook(() =>
 			useRecordingSessionWithAnalysis({
+				frameIntervalMilliseconds: 60_000,
 				uploadAudioSegment: vi.fn().mockResolvedValue(undefined),
 				uploadFrame: vi.fn().mockResolvedValue(undefined),
 				uploadSegment: vi.fn().mockResolvedValue(undefined),
@@ -1542,6 +1561,7 @@ describe("useRecordingSession capture lifecycle", () => {
 		vi.stubGlobal("MediaRecorder", BrowserStoppableMediaRecorder);
 		const { result } = renderHook(() =>
 			useRecordingSessionWithAnalysis({
+				frameIntervalMilliseconds: 60_000,
 				uploadAudioSegment: vi.fn().mockResolvedValue(undefined),
 				uploadFrame: vi.fn().mockResolvedValue(undefined),
 				uploadSegment: vi.fn().mockResolvedValue(undefined),
@@ -1590,6 +1610,7 @@ describe("useRecordingSession capture lifecycle", () => {
 		const stopRecording = vi.fn().mockResolvedValue(undefined);
 		const { result } = renderHook(() =>
 			useRecordingSessionWithAnalysis({
+				frameIntervalMilliseconds: 60_000,
 				uploadSegment: vi.fn().mockResolvedValue(undefined),
 				uploadAudioSegment: vi.fn().mockResolvedValue(undefined),
 				uploadFrame: vi.fn().mockResolvedValue(undefined),
@@ -1715,6 +1736,7 @@ describe("useRecordingSession analysis capture", () => {
 		const uploadAudioSegment = vi.fn().mockResolvedValue(undefined);
 		const { result } = renderHook(() =>
 			useRecordingSessionWithAnalysis({
+				frameIntervalMilliseconds: 60_000,
 				chunkStore,
 				uploadSegment: vi.fn().mockResolvedValue(undefined),
 				uploadAudioSegment,
@@ -1764,6 +1786,7 @@ describe("useRecordingSession analysis capture", () => {
 		AnalysisMediaRecorder.emitOnStop = false;
 		const { result } = renderHook(() =>
 			useRecordingSessionWithAnalysis({
+				frameIntervalMilliseconds: 60_000,
 				chunkStore,
 				uploadSegment: vi.fn().mockResolvedValue(undefined),
 				uploadAudioSegment: vi.fn().mockResolvedValue(undefined),
@@ -1817,6 +1840,7 @@ describe("useRecordingSession analysis capture", () => {
 		const stopRecording = vi.fn().mockResolvedValue(undefined);
 		const { result } = renderHook(() =>
 			useRecordingSessionWithAnalysis({
+				frameIntervalMilliseconds: 60_000,
 				uploadSegment: vi.fn().mockResolvedValue(undefined),
 				uploadAudioSegment,
 				uploadFrame: vi.fn().mockResolvedValue(undefined),
@@ -1864,6 +1888,7 @@ describe("useRecordingSession analysis capture", () => {
 		const stopRecording = vi.fn().mockResolvedValue(undefined);
 		const { result } = renderHook(() =>
 			useRecordingSessionWithAnalysis({
+				frameIntervalMilliseconds: 60_000,
 				uploadAudioSegment: vi.fn().mockResolvedValue(undefined),
 				uploadFrame: vi.fn().mockResolvedValue(undefined),
 				uploadSegment: vi.fn().mockResolvedValue(undefined),
@@ -1886,71 +1911,76 @@ describe("useRecordingSession analysis capture", () => {
 		expect(stopRecording).toHaveBeenCalledWith("recording", 0);
 	});
 
-	it("captures a frame at start and every 5 seconds, then stops capturing", async () => {
-		vi.useFakeTimers();
-		const displayVideoTrack = {
-			kind: "video",
-			stop: vi.fn(),
-		} as unknown as MediaStreamTrack;
-		const displayStream = mediaStream([displayVideoTrack]);
-		stubCaptureDevices(displayStream);
-		vi.stubGlobal("MediaRecorder", AnalysisMediaRecorder);
-		vi.stubGlobal("MediaStream", AnalysisMediaStream);
-		const video = {
-			muted: false,
-			videoWidth: 1920,
-			videoHeight: 1080,
-			play: vi.fn().mockResolvedValue(undefined),
-			srcObject: null,
-		};
-		const canvas = {
-			width: 0,
-			height: 0,
-			getContext: vi.fn().mockReturnValue({ drawImage: vi.fn() }),
-			toBlob: vi.fn((callback: BlobCallback) =>
-				callback(new NodeBlob([new Uint8Array([9])]) as unknown as Blob),
-			),
-		};
-		const createElement = vi
-			.spyOn(document, "createElement")
-			.mockImplementation(((tagName: string) => {
-				if (tagName === "video") return video as unknown as HTMLVideoElement;
-				if (tagName === "canvas") return canvas as unknown as HTMLCanvasElement;
-				return document.createElementNS(
-					"http://www.w3.org/1999/xhtml",
-					tagName,
-				);
-			}) as typeof document.createElement);
-		const uploadFrame = vi.fn().mockResolvedValue(undefined);
-		const { result } = renderHook(() =>
-			useRecordingSessionWithAnalysis({
-				uploadSegment: vi.fn().mockResolvedValue(undefined),
-				uploadAudioSegment: vi.fn().mockResolvedValue(undefined),
-				uploadFrame,
-				stopRecording: vi.fn().mockResolvedValue(undefined),
-				startRecording: vi.fn().mockResolvedValue({ recordingId: "recording" }),
-			}),
-		);
-		await act(async () => {
-			await result.current.start();
-		});
-		await act(async () => {
-			await vi.advanceTimersByTimeAsync(60000);
-		});
-		const stopping = result.current.stop();
-		await act(async () => {
-			await stopping;
-			await vi.advanceTimersByTimeAsync(120000);
-		});
-		expect(
-			createElement.mock.calls.some(([tagName]) => tagName === "video"),
-		).toBe(true);
-		expect(video.muted).toBe(true);
-		expect(video.play).toHaveBeenCalledOnce();
-		expect(canvas.width).toBe(1280);
-		expect(canvas.height).toBe(720);
-		expect(uploadFrame.mock.calls.map((call) => [call[1], call[2][0]])).toEqual(
-			Array.from({ length: 13 }, (_, index) => [index * 5, 9]),
-		);
-	});
+	it.each([60_000, 5_000])(
+		"captures a frame at start and every configured interval, then stops capturing",
+		async (frameIntervalMilliseconds) => {
+			vi.useFakeTimers();
+			const displayVideoTrack = {
+				kind: "video",
+				stop: vi.fn(),
+			} as unknown as MediaStreamTrack;
+			const displayStream = mediaStream([displayVideoTrack]);
+			stubCaptureDevices(displayStream);
+			vi.stubGlobal("MediaRecorder", AnalysisMediaRecorder);
+			vi.stubGlobal("MediaStream", AnalysisMediaStream);
+			const video = {
+				muted: false,
+				videoWidth: 1920,
+				videoHeight: 1080,
+				play: vi.fn().mockResolvedValue(undefined),
+				srcObject: null,
+			};
+			const canvas = {
+				width: 0,
+				height: 0,
+				getContext: vi.fn().mockReturnValue({ drawImage: vi.fn() }),
+				toBlob: vi.fn((callback: BlobCallback) =>
+					callback(new NodeBlob([new Uint8Array([9])]) as unknown as Blob),
+				),
+			};
+			const createElement = vi
+				.spyOn(document, "createElement")
+				.mockImplementation(((tagName: string) => {
+					if (tagName === "video") return video as unknown as HTMLVideoElement;
+					if (tagName === "canvas") return canvas as unknown as HTMLCanvasElement;
+					return document.createElementNS(
+						"http://www.w3.org/1999/xhtml",
+						tagName,
+					);
+				}) as typeof document.createElement);
+			const uploadFrame = vi.fn().mockResolvedValue(undefined);
+			const { result } = renderHook(() =>
+				useRecordingSessionWithAnalysis({
+					frameIntervalMilliseconds,
+					uploadSegment: vi.fn().mockResolvedValue(undefined),
+					uploadAudioSegment: vi.fn().mockResolvedValue(undefined),
+					uploadFrame,
+					stopRecording: vi.fn().mockResolvedValue(undefined),
+					startRecording: vi.fn().mockResolvedValue({ recordingId: "recording" }),
+				}),
+			);
+			await act(async () => {
+				await result.current.start();
+			});
+			await act(async () => {
+				await vi.advanceTimersByTimeAsync(120000);
+			});
+			await act(async () => {
+				await result.current.stop();
+			});
+			expect(
+				createElement.mock.calls.some(([tagName]) => tagName === "video"),
+			).toBe(true);
+			expect(video.muted).toBe(true);
+			expect(video.play).toHaveBeenCalledOnce();
+			expect(canvas.width).toBe(1280);
+			expect(canvas.height).toBe(720);
+			expect(uploadFrame.mock.calls.map((call) => [call[1], call[2][0]])).toEqual(
+				Array.from(
+					{ length: 120000 / frameIntervalMilliseconds + 1 },
+					(_, index) => [index * (frameIntervalMilliseconds / 1000), 9],
+				),
+			);
+		},
+	);
 });
