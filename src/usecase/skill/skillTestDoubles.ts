@@ -7,6 +7,7 @@ import type { OrganizationRepository } from "../../domain/organization/Organizat
 import type { Position } from "../../domain/position/Position";
 import type { Role } from "../../domain/role/Role";
 import type { TenantId, UserId } from "../../domain/shared/ids";
+import type { WorkSharingRequest } from "../../domain/sharing/WorkSharingRequest";
 import type { ManualQuestion } from "../../domain/skill/ManualQuestion";
 import type { ManualQuestionRepository } from "../../domain/skill/ManualQuestionRepository";
 import type { ManualReading } from "../../domain/skill/ManualReading";
@@ -93,6 +94,14 @@ export class InMemorySkillAssessmentRepository
 	implements SkillAssessmentRepository
 {
 	readonly assessments: SkillAssessment[] = [];
+	async listSkillAssessmentsByAssessedUser(input: {
+		tenantId: TenantId;
+		assessedUserId: UserId;
+	}) {
+		return this.assessments.filter(
+			(assessment) => assessment.assessedUserId === input.assessedUserId,
+		);
+	}
 	async appendSkillAssessment(input: {
 		tenantId: TenantId;
 		assessment: SkillAssessment;
@@ -114,11 +123,22 @@ export class InMemorySkillSharingRequestRepository
 {
 	constructor(readonly requests: SkillSharingRequest[] = []) {}
 
-	async saveSkillSharingRequest(input: {
+	async storeSkillSharingRequestWithWorkSharingRequest(input: {
 		tenantId: TenantId;
 		request: SkillSharingRequest;
+		workSharingRequest: WorkSharingRequest;
 	}) {
+		if (
+			this.requests.some(
+				(request) =>
+					request.skillId === input.request.skillId &&
+					request.recipientUserId === input.request.recipientUserId &&
+					request.requestStatus === "unanswered",
+			)
+		)
+			return { status: "duplicateUnansweredRequest" as const };
 		this.requests.push(input.request);
+		return { status: "created" as const };
 	}
 	async findSkillSharingRequestById(input: {
 		tenantId: TenantId;
@@ -171,6 +191,13 @@ export class InMemoryManualQuestionRepository
 	implements ManualQuestionRepository
 {
 	readonly questions: ManualQuestion[] = [];
+	async listManualQuestionCountsBySkill(input: {
+		tenantId: TenantId;
+		skillId: Skill["skillId"];
+	}) {
+		void input;
+		return [];
+	}
 	async saveManualQuestion(input: {
 		tenantId: TenantId;
 		question: ManualQuestion;
@@ -200,7 +227,8 @@ export class InMemoryManualQuestionRepository
 			(question) => question.manualId === input.manualId,
 		);
 	}
-	async listUnansweredManualQuestions() {
+	async listUnansweredManualQuestions(input: { tenantId: TenantId }) {
+		void input.tenantId;
 		return this.questions.filter((question) => question.answer === null);
 	}
 }
@@ -209,6 +237,13 @@ export class InMemoryManualReadingRepository
 	implements ManualReadingRepository
 {
 	constructor(readonly readings: ManualReading[] = []) {}
+	async listManualReadingStatuses(input: {
+		tenantId: TenantId;
+		readerUserId: UserId;
+	}) {
+		void input;
+		return [];
+	}
 	async saveManualReading(input: {
 		tenantId: TenantId;
 		reading: ManualReading;
