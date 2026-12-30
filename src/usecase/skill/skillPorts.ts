@@ -20,4 +20,7 @@ export interface WorkAnalysisWorkReader {
 	listWorksByWorkAnalysisId(input: {
 		workAnalysisId: string;
 	}): Promise<Array<{ workId: string; workName: string }>>;
+	listWorksByTenantId?(input: {
+		tenantId: TenantId;
+	}): Promise<Array<{ workId: string; workName: string; analyzedAt: string }>>;
 }

@@ -1,5 +1,6 @@
 import type { Manual } from "../../domain/manual/Manual";
 import { canRegisterSkill } from "../../domain/permission/skillProficiencyPermission";
+import { parseManualId, parseSkillId } from "../../domain/shared/ids";
 import { findLatestConfirmedSkillAssessment } from "../../domain/skill/SkillAssessment";
 import {
 	calculateNextSkillRequirement,
@@ -21,9 +22,12 @@ export const createSkillGetUseCase =
 	(deps: SkillUseCaseDependencies) =>
 	async (input: { viewer: User; skillId: string }) => {
 		if (!active(input.viewer)) return { status: "forbidden" as const };
+		const skillId = parseSkillId(input.skillId);
+		if (skillId === null)
+			return { status: "badRequest" as const, reason: "invalidId" };
 		const skill = await deps.skillRepository.findSkillById({
 			tenantId: input.viewer.tenantId,
-			skillId: input.skillId as never,
+			skillId,
 		});
 		if (skill === null) return { status: "notFound" as const };
 		const { users, positions, roles } = await directoryData(
@@ -60,9 +64,11 @@ export const createSkillGetUseCase =
 				workId,
 			});
 			if (manual === null || manual === undefined) continue;
+			const manualId = parseManualId(manual.manualId);
+			if (manualId === null) continue;
 			const manualVersions =
 				(await deps.manualRepository?.listManualVersionsByManualId({
-					manualId: manual.manualId as never,
+					manualId,
 				})) ?? [];
 			if (manualVersions.length === 0) continue;
 			manualEntries.push({
@@ -74,10 +80,12 @@ export const createSkillGetUseCase =
 		}
 		const manualReadings = new Map<string, Set<string>>();
 		for (const entry of manualEntries) {
+			const manualId = parseManualId(entry.manual.manualId);
+			if (manualId === null) continue;
 			const readings =
 				(await deps.manualReadingRepository?.listManualReadings({
 					tenantId: input.viewer.tenantId,
-					manualId: entry.manual.manualId as never,
+					manualId,
 				})) ?? [];
 			manualReadings.set(
 				entry.manual.manualId,

@@ -9,6 +9,8 @@ import { D1SkillRepository } from "../adapter/d1/D1SkillRepository";
 import { D1SkillSharingRequestRepository } from "../adapter/d1/D1SkillSharingRequestRepository";
 import { D1SkillWorkOccurrenceRepository } from "../adapter/d1/D1SkillWorkOccurrenceRepository";
 import { D1UserDirectory } from "../adapter/d1/D1UserDirectory";
+import { D1WorkAnalysisWorkReader } from "../adapter/d1/D1WorkAnalysisWorkReader";
+import { D1WorkSharingRequestDeliverer } from "../adapter/d1/D1WorkSharingRequestDeliverer";
 import type { UtcIso8601 } from "../domain/shared/UtcIso8601";
 import type { User } from "../domain/user/User";
 import {
@@ -25,6 +27,7 @@ import { createSkillAssessmentExportUseCase } from "../usecase/skill/SkillAssess
 import { createSkillCreateUseCase } from "../usecase/skill/SkillCreateUseCase";
 import { createSkillGetUseCase } from "../usecase/skill/SkillGetUseCase";
 import { createSkillListUseCase } from "../usecase/skill/SkillListUseCase";
+import { createSkillSharingRequestCreateUseCase } from "../usecase/skill/SkillSharingRequestCreateUseCase";
 import { createSkillWorkAddUseCase } from "../usecase/skill/SkillWorkAddUseCase";
 import { createSkillWorkRemoveUseCase } from "../usecase/skill/SkillWorkRemoveUseCase";
 import { createUserSkillListUseCase } from "../usecase/skill/UserSkillListUseCase";
@@ -115,6 +118,12 @@ export const handleSkillRequest = async (
 		manualRepository: new D1ManualRepository(input.database),
 		organizationRepository: new D1OrganizationRepository(input.database),
 		userDirectory: new D1UserDirectory(input.database),
+		workLookup: new D1WorkAnalysisWorkReader(input.database),
+		workSharingRequestDeliverer: new D1WorkSharingRequestDeliverer(
+			input.database,
+			input.now ?? (() => new Date().toISOString() as UtcIso8601),
+			() => crypto.randomUUID(),
+		),
 		now: input.now ?? (() => new Date().toISOString() as UtcIso8601),
 		newId: () => crypto.randomUUID(),
 	};
@@ -154,6 +163,20 @@ export const handleSkillRequest = async (
 				viewer,
 				skillId: id("/api/skills/"),
 			}),
+		);
+	if (
+		request.method === "POST" &&
+		path.startsWith("/api/skills/") &&
+		path.endsWith("/sharing-requests") &&
+		typeof body?.recipientUserId === "string"
+	)
+		return resultResponse(
+			await createSkillSharingRequestCreateUseCase(deps)({
+				viewer,
+				skillId: path.split("/")[3] ?? "",
+				recipientUserId: body.recipientUserId,
+			}),
+			201,
 		);
 	if (
 		path.startsWith("/api/skills/") &&

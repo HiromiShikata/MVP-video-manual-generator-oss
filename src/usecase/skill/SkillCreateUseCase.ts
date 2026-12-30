@@ -1,4 +1,5 @@
 import { canRegisterSkill } from "../../domain/permission/skillProficiencyPermission";
+import { parseSkillId } from "../../domain/shared/ids";
 import { normalizeNameForMatch } from "../../domain/skill/normalizeNameForMatch";
 import { createSkill } from "../../domain/skill/Skill";
 import type { User } from "../../domain/user/User";
@@ -46,8 +47,11 @@ export const createSkillCreateUseCase =
 				created: false,
 			};
 		}
+		const skillId = parseSkillId(deps.newId());
+		if (skillId === null)
+			return { status: "badRequest" as const, reason: "invalidId" };
 		const created = createSkill({
-			skillId: deps.newId() as never,
+			skillId,
 			tenantId: input.viewer.tenantId,
 			skillName: input.skillName,
 			createdByUserId: input.viewer.userId,

@@ -1,4 +1,5 @@
 import { canRegisterSkill } from "../../domain/permission/skillProficiencyPermission";
+import { parseSkillId } from "../../domain/shared/ids";
 import { excludeSkillWork } from "../../domain/skill/Skill";
 import type { User } from "../../domain/user/User";
 import {
@@ -11,9 +12,12 @@ export const createSkillWorkRemoveUseCase =
 	(deps: SkillUseCaseDependencies) =>
 	async (input: { viewer: User; skillId: string; workId: string }) => {
 		if (!active(input.viewer)) return { status: "forbidden" as const };
+		const skillId = parseSkillId(input.skillId);
+		if (skillId === null)
+			return { status: "badRequest" as const, reason: "invalidId" };
 		const skill = await deps.skillRepository.findSkillById({
 			tenantId: input.viewer.tenantId,
-			skillId: input.skillId as never,
+			skillId,
 		});
 		if (skill === null) return { status: "notFound" as const };
 		const { roles } = await directoryData(deps, input.viewer.tenantId);

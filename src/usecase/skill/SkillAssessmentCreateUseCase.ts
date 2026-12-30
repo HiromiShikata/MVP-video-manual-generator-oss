@@ -1,4 +1,9 @@
 import { canConfirmSkillAssessment } from "../../domain/permission/skillProficiencyPermission";
+import {
+	parseSkillAssessmentId,
+	parseSkillId,
+	parseUserId,
+} from "../../domain/shared/ids";
 import { createSkillAssessment } from "../../domain/skill/SkillAssessment";
 import type { User } from "../../domain/user/User";
 import {
@@ -19,16 +24,16 @@ export const createSkillAssessmentCreateUseCase =
 		commentText: string | null;
 	}) => {
 		if (!active(input.viewer)) return { status: "forbidden" as const };
+		const skillId = parseSkillId(input.skillId);
+		const assessedUserId = parseUserId(input.assessedUserId);
+		if (skillId === null || assessedUserId === null)
+			return { status: "badRequest" as const, reason: "invalidId" };
 		const skill = await deps.skillRepository.findSkillById({
 			tenantId: input.viewer.tenantId,
-			skillId: input.skillId as never,
+			skillId,
 		});
 		if (skill === null) return { status: "notFound" as const };
-		const assessedUser = await targetUser(
-			deps,
-			input.viewer,
-			input.assessedUserId as never,
-		);
+		const assessedUser = await targetUser(deps, input.viewer, assessedUserId);
 		if (
 			assessedUser === null ||
 			assessedUser.tenantId !== input.viewer.tenantId
@@ -64,8 +69,11 @@ export const createSkillAssessmentCreateUseCase =
 			input.viewer.userId !== assessedUser.userId
 		)
 			return { status: "forbidden" as const };
+		const skillAssessmentId = parseSkillAssessmentId(deps.newId());
+		if (skillAssessmentId === null)
+			return { status: "badRequest" as const, reason: "invalidId" };
 		const created = createSkillAssessment({
-			skillAssessmentId: deps.newId() as never,
+			skillAssessmentId,
 			skillId: skill.skillId,
 			assessedUserId: assessedUser.userId,
 			assessorUserId: input.viewer.userId,

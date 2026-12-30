@@ -11,6 +11,7 @@ import { createD1RecordingRepository } from "../adapter/repository/D1RecordingRe
 import { createR2RecordingAudioSource } from "../adapter/storage/R2RecordingAudioSource";
 import { createR2RecordingFrameSource } from "../adapter/storage/R2RecordingFrameSource";
 import type { TenantId } from "../domain/shared/ids";
+import { parseUtcIso8601 } from "../domain/shared/UtcIso8601";
 import { SKILL_MAP_FEATURE_FLAG } from "../featureFlags";
 import { createSkillWorkAutoLinkUseCase } from "../usecase/skill/SkillWorkAutoLinkUseCase";
 import { WorkAnalysisCreateForTenantsUseCase } from "../usecase/workAnalysis/WorkAnalysisCreateForTenantsUseCase";
@@ -93,7 +94,13 @@ export const runDailyWorkAnalysis = async (
 					await createSkillWorkAutoLinkUseCase({
 						skillRepository: new D1SkillRepository(database),
 						workAnalysisWorkReader,
-						now: () => new Date(scheduledTime).toISOString() as never,
+						now: () => {
+							const now = parseUtcIso8601(
+								new Date(scheduledTime).toISOString(),
+							);
+							if (now === null) throw new Error("invalid scheduled time");
+							return now;
+						},
 						newId: () => crypto.randomUUID(),
 					})({
 						tenantId: tenantId as TenantId,

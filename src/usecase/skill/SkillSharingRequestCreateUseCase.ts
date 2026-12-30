@@ -1,3 +1,8 @@
+import {
+	parseSkillId,
+	parseSkillSharingRequestId,
+	parseUserId,
+} from "../../domain/shared/ids";
 import type { WorkSharingRequest } from "../../domain/sharing/WorkSharingRequest";
 import { createSkillSharingRequest } from "../../domain/skill/SkillSharingRequest";
 import type { User } from "../../domain/user/User";
@@ -17,16 +22,16 @@ export const createSkillSharingRequestCreateUseCase =
 	) =>
 	async (input: { viewer: User; skillId: string; recipientUserId: string }) => {
 		if (!active(input.viewer)) return { status: "forbidden" as const };
+		const skillId = parseSkillId(input.skillId);
+		const recipientUserId = parseUserId(input.recipientUserId);
+		if (skillId === null || recipientUserId === null)
+			return { status: "badRequest" as const, reason: "invalidId" };
 		const skill = await deps.skillRepository.findSkillById({
 			tenantId: input.viewer.tenantId,
-			skillId: input.skillId as never,
+			skillId,
 		});
 		if (skill === null) return { status: "notFound" as const };
-		const recipient = await targetUser(
-			deps,
-			input.viewer,
-			input.recipientUserId as never,
-		);
+		const recipient = await targetUser(deps, input.viewer, recipientUserId);
 		if (recipient === null || recipient.tenantId !== input.viewer.tenantId)
 			return { status: "forbidden" as const };
 		const { positions, roles } = await directoryData(
@@ -38,10 +43,23 @@ export const createSkillSharingRequestCreateUseCase =
 				tenantId: input.viewer.tenantId,
 				filter: { skillId: skill.skillId },
 			})) ?? [];
+		const requester = {
+			...input.viewer,
+			userOrganizations: [
+				...(input.viewer.userOrganizations ?? []),
+				...input.viewer.userOrganizationPositions.map((position) => ({
+					userId: input.viewer.userId,
+					organizationId: position.organizationId,
+				})),
+			],
+		};
+		const skillSharingRequestId = parseSkillSharingRequestId(deps.newId());
+		if (skillSharingRequestId === null)
+			return { status: "badRequest" as const, reason: "invalidId" };
 		const created = createSkillSharingRequest({
-			skillSharingRequestId: deps.newId() as never,
+			skillSharingRequestId,
 			skillId: skill.skillId,
-			requester: input.viewer,
+			requester,
 			recipient,
 			positions,
 			roles,
@@ -52,12 +70,37 @@ export const createSkillSharingRequestCreateUseCase =
 			return created.reason === "duplicateUnansweredRequest"
 				? { status: "conflict" as const }
 				: { status: "forbidden" as const };
-		const works = (
+		const linkedWorks = (
 			await deps.skillRepository.listSkillWorks({
 				tenantId: input.viewer.tenantId,
 				skillId: skill.skillId,
 			})
 		).filter((work) => work.linkStatus === "linked");
+		const workDates = deps.workLookup
+			? await deps.workLookup.listWorksByTenantId({
+					tenantId: input.viewer.tenantId,
+				})
+			: [];
+		const workOrder = new Map(
+			workDates.map((work, index) => [
+				work.workId,
+				{ analyzedAt: work.analyzedAt, index },
+			]),
+		);
+		const works = [...linkedWorks].sort((left, right) => {
+			const leftOrder = workOrder.get(left.workId) ?? {
+				analyzedAt: "",
+				index: -1,
+			};
+			const rightOrder = workOrder.get(right.workId) ?? {
+				analyzedAt: "",
+				index: -1,
+			};
+			return (
+				leftOrder.analyzedAt.localeCompare(rightOrder.analyzedAt) ||
+				leftOrder.index - rightOrder.index
+			);
+		});
 		if (works.length === 0 || deps.workSharingRequestDeliverer === undefined)
 			return { status: "badRequest" as const, reason: "noLinkedWork" };
 		const delivered = await deps.workSharingRequestDeliverer.deliver({

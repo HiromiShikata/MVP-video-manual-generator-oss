@@ -50,5 +50,5 @@ export const targetUser = async (
 	userId: User["userId"],
 ) => {
 	if (viewer.userId === userId) return viewer;
-	return deps.userDirectory?.findUserById(userId) ?? null;
+	return (await deps.userDirectory?.findUserById(userId)) ?? null;
 };

@@ -33,14 +33,31 @@ export const createSkillWorkAutoLinkUseCase =
 				tenantId: input.tenantId,
 				skillId: skill.skillId,
 			});
-			if (existing.length > 0) continue;
+			const existingWorkNames = deps.workLookup
+				? await deps.workLookup.listWorksByTenantId({
+						tenantId: input.tenantId,
+					})
+				: deps.workAnalysisWorkReader?.listWorksByTenantId
+					? await deps.workAnalysisWorkReader.listWorksByTenantId({
+							tenantId: input.tenantId,
+						})
+					: [];
+			const existingWorkNamesById = new Map(
+				existingWorkNames.map((work) => [work.workId, work.workName]),
+			);
+			if (
+				existing.some((work) => work.linkStatus === "excluded") &&
+				existingWorkNamesById.size === 0
+			)
+				continue;
 			const selected = selectWorkIdsToAutoLink({
 				skillName: skill.skillName,
 				works: newWorks,
 				skillWorks: existing,
 				excludedWorkNames: existing
 					.filter((work) => work.linkStatus === "excluded")
-					.map(() => skill.skillName),
+					.map((work) => existingWorkNamesById.get(work.workId))
+					.filter((workName): workName is string => workName !== undefined),
 			});
 			if (selected.length > 0) {
 				await deps.skillRepository.saveSkillWorks({

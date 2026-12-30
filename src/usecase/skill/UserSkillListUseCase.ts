@@ -1,4 +1,5 @@
 import { canViewSkillProficiencyOf } from "../../domain/permission/skillProficiencyPermission";
+import { parseUserId } from "../../domain/shared/ids";
 import { findLatestConfirmedSkillAssessment } from "../../domain/skill/SkillAssessment";
 import type { User } from "../../domain/user/User";
 import {
@@ -11,8 +12,10 @@ export const createUserSkillListUseCase =
 	(deps: SkillUseCaseDependencies) =>
 	async (input: { viewer: User; userId: string }) => {
 		if (!active(input.viewer)) return { status: "forbidden" as const };
+		const userId = parseUserId(input.userId);
+		if (userId === null) return { status: "notFound" as const };
 		const target =
-			(await deps.userDirectory?.findUserById(input.userId as never)) ??
+			(await deps.userDirectory?.findUserById(userId)) ??
 			(input.viewer.userId === input.userId ? input.viewer : null);
 		if (target === null)
 			return {

@@ -1,4 +1,5 @@
 import { canAnswerManualQuestion } from "../../domain/permission/skillProficiencyPermission";
+import { parseManualId, parseManualQuestionId } from "../../domain/shared/ids";
 import type { ManualQuestion } from "../../domain/skill/ManualQuestion";
 import {
 	answerManualQuestion,
@@ -17,23 +18,30 @@ const manualContext = async (
 	viewer: User,
 	manualId: string,
 ) => {
+	const typedManualId = parseManualId(manualId);
+	if (typedManualId === null) return null;
 	const manual =
 		(await deps.manualLookup?.findManualById({
-			manualId: manualId as never,
+			manualId: typedManualId,
 		})) ?? null;
 	const tenantId =
 		(await deps.manualLookup?.findManualTenantId({
-			manualId: manualId as never,
+			manualId: typedManualId,
 		})) ?? null;
 	return manual === null || tenantId !== viewer.tenantId
 		? null
-		: { manual, tenantId };
+		: { manual: { ...manual, manualId: typedManualId }, tenantId };
 };
 
 const versions = async (deps: SkillUseCaseDependencies, manualId: string) =>
-	deps.manualRepository?.listManualVersionsByManualId({
-		manualId: manualId as never,
-	}) ?? [];
+	(async () => {
+		const typedManualId = parseManualId(manualId);
+		return typedManualId === null
+			? []
+			: ((await deps.manualRepository?.listManualVersionsByManualId({
+					manualId: typedManualId,
+				})) ?? []);
+	})();
 
 export const createManualReadingCreateUseCase =
 	(deps: SkillUseCaseDependencies) =>
@@ -53,7 +61,7 @@ export const createManualReadingCreateUseCase =
 		)
 			return { status: "notFound" as const };
 		const created = createManualReading({
-			manualId: input.manualId as never,
+			manualId: context.manual.manualId,
 			manualVersionNumber: input.manualVersionNumber,
 			readerUserId: input.viewer.userId,
 			completedAt: deps.now(),
@@ -71,8 +79,8 @@ export const createManualReadingStatusGetUseCase =
 	(deps: SkillUseCaseDependencies) =>
 	async (input: { viewer: User; manualId: string }) => {
 		if (!active(input.viewer)) return { status: "forbidden" as const };
-		if ((await manualContext(deps, input.viewer, input.manualId)) === null)
-			return { status: "notFound" as const };
+		const context = await manualContext(deps, input.viewer, input.manualId);
+		if (context === null) return { status: "notFound" as const };
 		const manualVersions = await versions(deps, input.manualId);
 		if (manualVersions.length === 0) return { status: "notFound" as const };
 		const currentVersionNumber = Math.max(
@@ -81,7 +89,7 @@ export const createManualReadingStatusGetUseCase =
 		const readings =
 			(await deps.manualReadingRepository?.listManualReadings({
 				tenantId: input.viewer.tenantId,
-				manualId: input.manualId as never,
+				manualId: context.manual.manualId,
 			})) ?? [];
 		const reading = readings
 			.filter((item) => item.readerUserId === input.viewer.userId)
@@ -105,6 +113,8 @@ export const createManualReadingStatusListUseCase =
 			})) ?? [];
 		const readingStatuses = [];
 		for (const manual of manuals) {
+			const manualId = parseManualId(manual.manualId);
+			if (manualId === null) continue;
 			const manualVersions = await versions(deps, manual.manualId);
 			if (manualVersions.length === 0) continue;
 			const currentVersionNumber = Math.max(
@@ -113,7 +123,7 @@ export const createManualReadingStatusListUseCase =
 			const readings =
 				(await deps.manualReadingRepository?.listManualReadings({
 					tenantId: input.viewer.tenantId,
-					manualId: manual.manualId as never,
+					manualId,
 				})) ?? [];
 			const reading = readings.find(
 				(item) =>
@@ -145,12 +155,12 @@ export const createManualQuestionListUseCase =
 	(deps: SkillUseCaseDependencies) =>
 	async (input: { viewer: User; manualId: string }) => {
 		if (!active(input.viewer)) return { status: "forbidden" as const };
-		if ((await manualContext(deps, input.viewer, input.manualId)) === null)
-			return { status: "notFound" as const };
+		const context = await manualContext(deps, input.viewer, input.manualId);
+		if (context === null) return { status: "notFound" as const };
 		const questions =
 			(await deps.manualQuestionRepository?.listManualQuestions({
 				tenantId: input.viewer.tenantId,
-				manualId: input.manualId as never,
+				manualId: context.manual.manualId,
 			})) ?? [];
 		const { roles } = await directoryData(deps, input.viewer.tenantId);
 		return {
@@ -178,9 +188,13 @@ export const createManualQuestionCreateUseCase =
 		questionText: string;
 	}) => {
 		if (!active(input.viewer)) return { status: "forbidden" as const };
+		const manualId = parseManualId(input.manualId);
+		const manualQuestionId = parseManualQuestionId(deps.newId());
+		if (manualId === null || manualQuestionId === null)
+			return { status: "badRequest" as const, reason: "invalidId" };
 		const validation = createManualQuestion({
-			manualQuestionId: deps.newId() as never,
-			manualId: input.manualId as never,
+			manualQuestionId,
+			manualId,
 			manualVersionNumber: input.manualVersionNumber,
 			stepNumber: input.stepNumber,
 			askedByUserId: input.viewer.userId,
@@ -215,10 +229,12 @@ export const createManualQuestionAnswerUseCase =
 		answerText: string;
 	}) => {
 		if (!active(input.viewer)) return { status: "forbidden" as const };
+		const manualQuestionId = parseManualQuestionId(input.manualQuestionId);
+		if (manualQuestionId === null) return { status: "notFound" as const };
 		const question =
 			(await deps.manualQuestionRepository?.findManualQuestionById({
 				tenantId: input.viewer.tenantId,
-				manualQuestionId: input.manualQuestionId as never,
+				manualQuestionId,
 			})) ?? null;
 		if (question === null) return { status: "notFound" as const };
 		const { roles } = await directoryData(deps, input.viewer.tenantId);
