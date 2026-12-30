@@ -100,9 +100,9 @@ export class InMemorySkillAssessmentRepository
 		tenantId: TenantId;
 		skillId: SkillAssessment["skillId"];
 	}) {
-		return this.assessments.filter(
-			(assessment) => assessment.skillId === input.skillId,
-		);
+		return this.assessments.filter((assessment) => {
+			return assessment.skillId === input.skillId;
+		});
 	}
 }
 
@@ -151,8 +151,15 @@ export class InMemorySkillWorkOccurrenceRepository
 	implements SkillWorkOccurrenceRepository
 {
 	constructor(readonly occurrences: SkillWorkOccurrence[] = []) {}
-	async listSkillWorkOccurrences() {
-		return this.occurrences;
+	async listSkillWorkOccurrences(input: {
+		tenantId: TenantId;
+		workIds: string[];
+	}) {
+		void input.tenantId;
+		const workIdSet = new Set(input.workIds);
+		return this.occurrences.filter((occurrence) =>
+			workIdSet.has(occurrence.workId),
+		);
 	}
 }
 
