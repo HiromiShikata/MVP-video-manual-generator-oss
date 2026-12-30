@@ -212,6 +212,14 @@ export class D1UserRepository implements UserRepository {
 							assignment.positionId,
 						),
 				);
+			for (const organization of input.user.userOrganizations ?? [])
+				statements.push(
+					this.database
+						.prepare(
+							"INSERT INTO user_organizations (user_id, organization_id) VALUES (?, ?)",
+						)
+						.bind(input.user.userId, organization.organizationId),
+				);
 		}
 		await runBatch(this.database, statements);
 	}
