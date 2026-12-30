@@ -730,31 +730,32 @@ describe("manualGenerate", () => {
 			]);
 		});
 
-		it("omits a failed transcript, logs its sequence number, and continues with frames", async () => {
-			const { dependencies, stepWriterCalls, logError } = createFakes({
+		it("rejects generation and names the failed segment when a transcript fails", async () => {
+			const { dependencies, writes, transcribeRecordingSegment } = createFakes({
 				stepScenesEnabled: true,
 				transcriptionErrors: [2],
 			});
 
-			const result = await manualGenerate(dependencies)(request);
-
-			expect(result).toMatchObject({ status: "ok" });
-			expect(stepWriterCalls[0]?.transcripts).toEqual([]);
-			expect(logError).toHaveBeenCalledWith(expect.stringContaining("2"));
-			expect(stepWriterCalls[0]?.frames).toEqual(
-				expect.arrayContaining([
-					expect.objectContaining({ offsetSeconds: 10 }),
-					expect.objectContaining({ offsetSeconds: 15 }),
-				]),
+			const error = await manualGenerate(dependencies)(request).catch(
+				(error: unknown) => error,
 			);
+
+			expect(error).toBeInstanceOf(Error);
+			expect((error as Error).message).toContain(
+				`recording ${RECORDING_ID}, segment 2`,
+			);
+			expect(transcribeRecordingSegment).toHaveBeenCalledWith(
+				expect.objectContaining({ segmentSequenceNumber: 2 }),
+			);
+			expect(writes).toEqual([]);
 		});
 
-		it("logs each overlapping segment, transcribes none, and continues when the audio cannot be read", async () => {
+		it("rejects generation and names every overlapping segment when audio cannot be read", async () => {
 			const {
 				dependencies,
 				transcribeRecordingSegment,
-				logError,
-				stepWriterCalls,
+				writes,
+				audioSequenceReads,
 			} = createFakes({
 				stepScenesEnabled: true,
 				audioReadError: true,
@@ -770,16 +771,23 @@ describe("manualGenerate", () => {
 				},
 			});
 
-			const result = await manualGenerate(dependencies)(request);
+			const error = await manualGenerate(dependencies)(request).catch(
+				(error: unknown) => error,
+			);
 
-			expect(result).toMatchObject({ status: "ok" });
+			expect(error).toBeInstanceOf(Error);
+			for (const segmentSequenceNumber of [1, 2, 3]) {
+				expect((error as Error).message).toContain(
+					`recording ${RECORDING_ID}, segment ${segmentSequenceNumber}`,
+				);
+			}
 			expect(transcribeRecordingSegment).not.toHaveBeenCalled();
-			expect(logError).toHaveBeenCalledTimes(3);
-			expect(stepWriterCalls[0]?.transcripts).toEqual([]);
+			expect(audioSequenceReads).toEqual([[1, 2, 3]]);
+			expect(writes).toEqual([]);
 		});
 
-		it("logs a segment whose audio is missing and keeps the transcripts of the other segments", async () => {
-			const { dependencies, logError, stepWriterCalls } = createFakes({
+		it("rejects generation and names missing audio after transcribing the other segments", async () => {
+			const { dependencies, transcribeRecordingSegment, writes } = createFakes({
 				stepScenesEnabled: true,
 				recordingAudioSegments: [
 					{
@@ -807,15 +815,20 @@ describe("manualGenerate", () => {
 				},
 			});
 
-			await manualGenerate(dependencies)(request);
-
-			expect(logError).toHaveBeenCalledWith(
-				expect.stringContaining("segment 2"),
+			const error = await manualGenerate(dependencies)(request).catch(
+				(error: unknown) => error,
 			);
-			expect(stepWriterCalls[0]?.transcripts?.map((t) => t.text)).toEqual([
-				"transcript-1",
-				"transcript-3",
-			]);
+
+			expect(error).toBeInstanceOf(Error);
+			expect((error as Error).message).toContain(
+				`recording ${RECORDING_ID}, segment 2`,
+			);
+			expect(
+				transcribeRecordingSegment.mock.calls.map(
+					([segment]) => segment.segmentSequenceNumber,
+				),
+			).toEqual([1, 3]);
+			expect(writes).toEqual([]);
 		});
 
 		it("does not transcribe segments after a segment without duration", async () => {
