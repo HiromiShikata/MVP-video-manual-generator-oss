@@ -86,4 +86,9 @@ export class D1ManualReadingRepository implements ManualReadingRepository {
 				row.completed_at === null ? null : (row.completed_at as UtcIso8601),
 		}));
 	}
+
+	async listManualReadingsByTenant(input: { tenantId: TenantId }): Promise<ManualReading[]> {
+		const result = await this.database.prepare("SELECT manual_id, manual_version_number, reader_user_id, completed_at FROM manual_readings WHERE tenant_id = ? ORDER BY completed_at, reader_user_id").bind(input.tenantId).all<ManualReadingRow>();
+		return result.results.map(mapManualReading);
+	}
 }

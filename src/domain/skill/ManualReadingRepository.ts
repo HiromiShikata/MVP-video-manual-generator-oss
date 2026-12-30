@@ -21,4 +21,5 @@ export interface ManualReadingRepository {
 		tenantId: TenantId;
 		manualId: ManualId;
 	}): Promise<ManualReading[]>;
+	listManualReadingsByTenant?(input: { tenantId: TenantId }): Promise<ManualReading[]>;
 }

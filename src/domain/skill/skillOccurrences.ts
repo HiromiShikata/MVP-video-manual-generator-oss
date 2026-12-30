@@ -6,6 +6,7 @@ import type { SkillLevelEvidence } from "./skillLevelRules";
 export type SkillWorkOccurrence = WorkOccurrence & {
 	workAnalysisId: string;
 	workAnalyzedAt: UtcIso8601;
+	recordingStartedAt?: UtcIso8601;
 };
 
 export const selectCountedSkillWorkOccurrences = ({

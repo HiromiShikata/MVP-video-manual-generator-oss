@@ -15,4 +15,5 @@ export interface SkillAssessmentRepository {
 		tenantId: TenantId;
 		skillId: SkillId;
 	}): Promise<SkillAssessment[]>;
+	listSkillAssessmentsByTenant?(input: { tenantId: TenantId }): Promise<SkillAssessment[]>;
 }

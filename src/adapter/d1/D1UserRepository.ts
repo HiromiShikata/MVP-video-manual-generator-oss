@@ -81,9 +81,16 @@ export class D1UserRepository implements UserRepository {
 						.prepare("SELECT * FROM users WHERE tenant_id = ?")
 						.bind(input.tenantId);
 		const result = await statement.all<Record<string, unknown>>();
-		return Promise.all(
-			result.results.map((row) => this.withRelatedRows(map(row))),
-		);
+		const users = result.results.map(map);
+		if (users.length === 0) return users;
+		const userIds = users.map((user) => user.userId);
+		const placeholders = userIds.map(() => "?").join(", ");
+		const [roles, positions, organizations] = await Promise.all([
+			this.database.prepare(`SELECT user_id, role_id FROM user_roles WHERE user_id IN (${placeholders})`).bind(...userIds).all<{ user_id: string; role_id: string }>(),
+			this.database.prepare(`SELECT user_id, organization_id, position_id FROM user_organization_positions WHERE user_id IN (${placeholders})`).bind(...userIds).all<{ user_id: string; organization_id: string; position_id: string }>(),
+			this.database.prepare(`SELECT user_id, organization_id FROM user_organizations WHERE user_id IN (${placeholders})`).bind(...userIds).all<{ user_id: string; organization_id: string }>(),
+		]);
+		return users.map((user) => ({ ...user, roleIds: roles.results.filter((row) => row.user_id === user.userId).map((row) => row.role_id as User["roleIds"][number]), userOrganizationPositions: positions.results.filter((row) => row.user_id === user.userId).map((row) => ({ userId: row.user_id, organizationId: row.organization_id, positionId: row.position_id })), userOrganizations: organizations.results.filter((row) => row.user_id === user.userId).map((row) => ({ userId: row.user_id, organizationId: row.organization_id })) }));
 	}
 	async saveUser(input: { user: User; passwordHash: string }) {
 		await this.database
