@@ -47,7 +47,7 @@ export function AppShell({
 				event.preventDefault();
 				onNavigate?.(code);
 			}}
-			className="block whitespace-nowrap rounded-md px-3 py-2 text-sm hover:bg-sidebar-hover aria-[current=page]:bg-sidebar-active"
+			className="block whitespace-nowrap rounded-md px-3 py-2 text-sm hover:bg-sidebar-hover aria-[current=page]:bg-sidebar-active aria-[current=page]:text-sidebar-active-ink"
 		>
 			{routeLabels[code]}
 		</a>

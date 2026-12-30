@@ -75,7 +75,7 @@ export function App({
 	const enabledFeatureFlags = loadedFeatureFlags ?? [];
 	const brandEnabled = enabledFeatureFlags.includes(BRAND_FEATURE_FLAG);
 	const skillMapEnabled = enabledFeatureFlags.includes(SKILL_MAP_FEATURE_FLAG);
-	useBrandTheme(brandEnabled);
+	useBrandTheme(brandEnabled, skillMapEnabled);
 	const settingsEnabled = enabledFeatureFlags.includes(SETTINGS_FEATURE_FLAG);
 	useEffect(() => {
 		if (
