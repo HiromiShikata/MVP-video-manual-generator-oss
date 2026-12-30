@@ -81,9 +81,9 @@ describe("parseEnvironmentName", () => {
 });
 
 describe("FEATURE_FLAGS deployment declarations", () => {
-	it("enables brand and user-edit only in staging", () => {
-		const expectedFeatureFlags = "manual,recording,work-list,work-sharing";
-		const expectedStagingFeatureFlags = `${expectedFeatureFlags},brand,user-edit`;
+	it("enables every released feature in staging and in production", () => {
+		const expectedFeatureFlags =
+			"manual,recording,work-list,work-sharing,manual-step-scenes";
 
 		expect(declaredWranglerConfig.vars?.FEATURE_FLAGS).toBe(
 			expectedFeatureFlags,
