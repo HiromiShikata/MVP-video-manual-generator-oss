@@ -266,7 +266,7 @@ export function UsersPage({
 										{user.organizationNames.map((name) => (
 											<span
 												key={name}
-												className="mr-1 rounded-full bg-neutral-100 px-2 py-1 text-xs"
+												className="mr-1 whitespace-nowrap rounded-full bg-neutral-100 px-2 py-1 text-xs"
 											>
 												{name}
 											</span>
@@ -281,7 +281,7 @@ export function UsersPage({
 										{user.positionNames.map((name) => (
 											<span
 												key={name}
-												className="mr-1 rounded-full bg-neutral-100 px-2 py-1 text-xs"
+												className="mr-1 whitespace-nowrap rounded-full bg-neutral-100 px-2 py-1 text-xs"
 											>
 												{name}
 											</span>
@@ -305,7 +305,7 @@ export function UsersPage({
 										data-label="状態"
 										className="flex justify-between gap-4 px-4 py-2 before:shrink-0 before:font-normal before:text-neutral-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-4 md:before:hidden"
 									>
-										<span className="rounded-full border border-neutral-300 px-2 py-1 text-xs">
+										<span className="whitespace-nowrap rounded-full border border-neutral-300 px-2 py-1 text-xs">
 											{user.accountStatus === "active" ? "有効" : "停止"}
 										</span>
 									</td>
@@ -316,7 +316,7 @@ export function UsersPage({
 									<td className="px-4 py-2 md:table-cell">
 										<button
 											type="button"
-											className="rounded border border-neutral-300 px-3 py-1 text-sm text-neutral-800"
+											className="whitespace-nowrap rounded border border-neutral-300 px-3 py-1 text-sm text-neutral-800"
 											onClick={() => setEditingUserId(user.userId)}
 										>
 											編集
