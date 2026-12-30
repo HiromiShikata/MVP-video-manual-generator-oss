@@ -46,3 +46,42 @@ describe("application shell skill map entries", () => {
 		expect(screen.queryByRole("link", { name: "自分のスキル" })).toBeNull();
 	});
 });
+
+describe("application shell current link on detail routes", () => {
+	it("keeps the current link on an existing detail route when the flag is off", () => {
+		render(
+			<AppShell
+				currentUser={currentUser}
+				activeRoute="manuals"
+				activeDetailId="manual-1"
+				skillMapEnabled={false}
+				recordingControlSlot={null}
+			>
+				内容
+			</AppShell>,
+		);
+
+		expect(screen.getByRole("link", { name: "マニュアル" })).toHaveAttribute(
+			"aria-current",
+			"page",
+		);
+	});
+
+	it("does not mark the own-skills link on another user's page", () => {
+		render(
+			<AppShell
+				currentUser={currentUser}
+				activeRoute="userSkills"
+				activeDetailId="user-2"
+				skillMapEnabled
+				recordingControlSlot={null}
+			>
+				内容
+			</AppShell>,
+		);
+
+		expect(
+			screen.getByRole("link", { name: "自分のスキル" }),
+		).not.toHaveAttribute("aria-current");
+	});
+});

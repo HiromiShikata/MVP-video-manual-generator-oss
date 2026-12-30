@@ -36,7 +36,10 @@ export function AppShell({
 			key={code}
 			href={routePathOf(code, detailId)}
 			aria-current={
-				code === activeRoute && detailId === activeDetailId ? "page" : undefined
+				code === activeRoute &&
+				(detailId === null || detailId === activeDetailId)
+					? "page"
+					: undefined
 			}
 			onClick={(event) => {
 				if (
