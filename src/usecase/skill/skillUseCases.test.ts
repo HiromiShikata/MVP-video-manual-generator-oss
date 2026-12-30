@@ -21,8 +21,11 @@ import { createSkillWorkAutoLinkUseCase } from "./SkillWorkAutoLinkUseCase";
 import {
 	fixedId,
 	fixedNow,
+	InMemoryManualReadingRepository,
+	InMemoryManualRepository,
 	InMemorySkillAssessmentRepository,
 	InMemorySkillRepository,
+	InMemorySkillSharingRequestRepository,
 	InMemorySkillWorkOccurrenceRepository,
 	InMemoryUserDirectory,
 } from "./skillTestDoubles";
@@ -97,6 +100,9 @@ const detailDependencies = ({
 	occurrences = [],
 	roles = [],
 	fixturePositions = [],
+	manualRepository,
+	manualReadingRepository,
+	skillSharingRequestRepository,
 }: {
 	viewer?: User;
 	users?: User[];
@@ -104,6 +110,9 @@ const detailDependencies = ({
 	occurrences?: SkillWorkOccurrence[];
 	roles?: Role[];
 	fixturePositions?: Position[];
+	manualRepository?: InMemoryManualRepository;
+	manualReadingRepository?: InMemoryManualReadingRepository;
+	skillSharingRequestRepository?: InMemorySkillSharingRequestRepository;
 } = {}) => {
 	const skillRepository = new InMemorySkillRepository();
 	skillRepository.skills.push(skill);
@@ -121,6 +130,9 @@ const detailDependencies = ({
 			skillRepository,
 			skillAssessmentRepository: assessmentRepository,
 			skillWorkOccurrenceRepository: occurrenceRepository,
+			manualRepository,
+			manualReadingRepository,
+			skillSharingRequestRepository,
 			userDirectory: new InMemoryUserDirectory(users, roles, fixturePositions),
 			now: fixedNow,
 			newId: fixedId,
@@ -186,73 +198,142 @@ describe("skill map use cases", () => {
 	it.each([
 		{
 			name: "manual read",
-			occurrenceCount: 0,
-			hasReadCurrentManual: true,
+			personDurations: [],
+			referenceDurations: [],
+			staffIsSharer: false,
+			manualVersionNumbers: [1, 2],
+			readingVersionNumber: 2,
 			expected: 1,
+			expectedNextRequirement: {
+				kind: "recordOccurrences",
+				remainingOccurrenceCount: 1,
+			},
 		},
 		{
 			name: "one recording",
-			occurrenceCount: 1,
-			hasReadCurrentManual: false,
+			personDurations: [100],
+			referenceDurations: [],
+			staffIsSharer: false,
 			expected: 2,
 		},
 		{
 			name: "exactly two recordings",
-			occurrenceCount: 2,
-			hasReadCurrentManual: false,
+			personDurations: [100, 100],
+			referenceDurations: [],
+			staffIsSharer: false,
 			expected: 2,
 		},
 		{
 			name: "three recordings at exactly twice the reference",
-			occurrenceCount: 3,
-			medianDurationSeconds: 200,
-			referenceDurationSeconds: 100,
+			personDurations: [200, 200, 200],
+			referenceDurations: [100, 100, 100, 100, 100],
+			staffIsSharer: false,
 			expected: 3,
 		},
 		{
 			name: "three recordings just over twice the reference",
-			occurrenceCount: 3,
-			medianDurationSeconds: 201,
-			referenceDurationSeconds: 100,
+			personDurations: [201, 201, 201],
+			referenceDurations: [100, 100, 100, 100, 100],
+			staffIsSharer: false,
 			expected: 2,
 		},
 		{
 			name: "three recordings without a reference",
-			occurrenceCount: 3,
-			medianDurationSeconds: 100,
-			referenceDurationSeconds: null,
+			personDurations: [100, 100, 100],
+			referenceDurations: [],
+			staffIsSharer: false,
 			expected: 2,
 		},
 		{
 			name: "shared manual",
-			occurrenceCount: 3,
-			medianDurationSeconds: 100,
-			referenceDurationSeconds: 100,
-			hasSharedManual: true,
+			personDurations: [200, 200, 200],
+			referenceDurations: [100, 100, 100, 100, 100],
+			staffIsSharer: true,
+			manualVersionNumbers: [1],
 			expected: 4,
 		},
 	])(
 		"returns candidate $expected for $name",
 		async ({
-			occurrenceCount,
-			medianDurationSeconds,
-			referenceDurationSeconds,
-			hasReadCurrentManual,
-			hasSharedManual,
+			personDurations,
+			referenceDurations,
+			staffIsSharer,
+			manualVersionNumbers = [],
+			readingVersionNumber,
 			expected,
+			expectedNextRequirement,
 		}) => {
 			const staff = makeUser("staff");
-			const fixture = detailDependencies({
-				users: [viewer, staff],
-				occurrences: Array.from({ length: occurrenceCount }, (_, index) =>
+			const referenceSharer = makeUser("reference-sharer");
+			const manualRepository =
+				manualVersionNumbers.length > 0
+					? new InMemoryManualRepository(
+							[
+								{
+									manualId: "manual-1",
+									workId: "work-1",
+									voiceReuseAllowed: false,
+								},
+							],
+							manualVersionNumbers.map((manualVersionNumber) => ({
+								manualId: "manual-1" as never,
+								manualVersionNumber,
+								createdAt: fixedNow(),
+								artifactKinds: [],
+							})),
+						)
+					: undefined;
+			const manualReadingRepository =
+				readingVersionNumber === undefined
+					? undefined
+					: new InMemoryManualReadingRepository([
+							{
+								manualId: "manual-1" as never,
+								manualVersionNumber: readingVersionNumber,
+								readerUserId: "staff" as never,
+								completedAt: fixedNow(),
+							},
+						]);
+			const referenceOccurrences = referenceDurations.map(
+				(durationSeconds, index) =>
 					occurrence(
-						`recording-${index}`,
-						"staff",
-						medianDurationSeconds ?? 100,
+						`reference-recording-${index}`,
+						"reference-sharer",
+						durationSeconds,
 						`2026-12-30T00:0${index}:00.000Z`,
-						`analysis-${index}`,
+						`reference-analysis-${index}`,
 					),
+			);
+			const personOccurrences = personDurations.map((durationSeconds, index) =>
+				occurrence(
+					`recording-${index}`,
+					"staff",
+					durationSeconds,
+					`2026-12-30T00:1${index}:00.000Z`,
+					`analysis-${index}`,
 				),
+			);
+			const answeredSharers =
+				referenceDurations.length > 0
+					? ["reference-sharer", ...(staffIsSharer ? ["staff"] : [])]
+					: [];
+			const skillSharingRequestRepository =
+				new InMemorySkillSharingRequestRepository(
+					answeredSharers.map((recipientUserId, index) => ({
+						skillSharingRequestId: `sharing-${index}` as never,
+						skillId: "skill-1" as never,
+						requesterUserId: "viewer" as never,
+						recipientUserId: recipientUserId as never,
+						requestedAt: fixedNow(),
+						requestStatus: "answered" as const,
+					})),
+				);
+			const fixture = detailDependencies({
+				users: [viewer, staff, referenceSharer],
+				occurrences: [...referenceOccurrences, ...personOccurrences],
+				manualRepository,
+				manualReadingRepository,
+				skillSharingRequestRepository,
 			});
 			const useCase = createSkillGetUseCase(fixture.deps);
 			const result = await useCase({ viewer, skillId: "skill-1" as never });
@@ -263,13 +344,14 @@ describe("skill map use cases", () => {
 					: undefined;
 			expect(person).toMatchObject({
 				candidateLevel: expected,
-				occurrenceCount,
+				occurrenceCount: personDurations.length,
 				medianDurationSeconds:
-					occurrenceCount === 0 ? null : (medianDurationSeconds ?? 100),
+					personDurations.length === 0
+						? null
+						: personDurations[Math.floor(personDurations.length / 2)],
 			});
-			void referenceDurationSeconds;
-			void hasReadCurrentManual;
-			void hasSharedManual;
+			if (expectedNextRequirement !== undefined)
+				expect(person?.nextRequirement).toEqual(expectedNextRequirement);
 		},
 	);
 
