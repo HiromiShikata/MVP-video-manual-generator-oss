@@ -5,6 +5,7 @@ import type { PositionId, RoleId, TenantId, UserId } from "../shared/ids";
 import type { User } from "../user/User";
 import {
 	canAnswerManualQuestion,
+	canAskManualQuestion,
 	canConfirmSkillAssessment,
 	canExportProficiency,
 	canRegisterSkill,
@@ -275,5 +276,27 @@ describe("skill proficiency permissions", () => {
 		},
 	])("$title", ({ check, expected }) => {
 		expect(check()).toEqual(expected);
+	});
+
+	it.each([
+		{
+			title: "an active viewer of the manual's tenant can ask a question",
+			viewer: manager,
+			expected: true,
+		},
+		{
+			title: "an inactive viewer of the manual's tenant cannot ask a question",
+			viewer: stoppedManager,
+			expected: false,
+		},
+		{
+			title: "an active viewer of another tenant cannot ask a question",
+			viewer: otherCompanyManager,
+			expected: false,
+		},
+	])("$title", ({ viewer, expected }) => {
+		expect(canAskManualQuestion({ viewer, manualTenantId: tenantId })).toEqual(
+			expected,
+		);
 	});
 });
