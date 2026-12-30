@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { e2eLoginEmail, e2eLoginPassword } from "../../e2e/loginFixture";
 
+test.use({ storageState: { cookies: [], origins: [] } });
+
 test("@flag-off the login page and the header keep the current name and title", async ({
 	page,
 }) => {
