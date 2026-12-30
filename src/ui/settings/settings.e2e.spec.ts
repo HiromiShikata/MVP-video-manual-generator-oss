@@ -1,13 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { e2eLoginEmail, e2eLoginPassword } from "../../e2e/loginFixture";
-
-const logIn = async (page: Page) => {
-	await page.goto("/");
-	await page.getByLabel("メールアドレス").fill(e2eLoginEmail);
-	await page.getByLabel("パスワード").fill(e2eLoginPassword);
-	await page.getByRole("button", { name: "ログイン" }).click();
-	await expect(page.getByRole("banner")).toBeVisible();
-};
+import { e2eDisplayName, e2eLoginPassword } from "../../e2e/loginFixture";
 
 const saveAndWait = async (
 	page: Page,
@@ -31,14 +23,16 @@ const changePasswordAndWait = async (page: Page) => {
 };
 
 test("@flag-off hides the settings control and page", async ({ page }) => {
-	await logIn(page);
+	await page.goto("/");
+	await expect(page.getByRole("banner")).toContainText(e2eDisplayName);
 	await expect(page.getByRole("link", { name: "設定" })).toHaveCount(0);
 	await page.goto("/settings");
 	await expect(page.getByRole("heading", { name: "設定" })).toHaveCount(0);
 });
 
 test("@flag-on opens settings from the header", async ({ page }) => {
-	await logIn(page);
+	await page.goto("/");
+	await expect(page.getByRole("banner")).toContainText(e2eDisplayName);
 	await page.getByRole("link", { name: "設定" }).click();
 	await expect(page.getByRole("heading", { name: "設定" })).toBeVisible();
 	const displayName = page.getByLabel("表示名");
