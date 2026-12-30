@@ -29,6 +29,7 @@ const viewer = {
 	],
 	userOrganizations: [
 		{ userId: "person-viewer", organizationId: "organization-a" },
+		{ userId: "person-viewer", organizationId: "organization-b" },
 	],
 	accountStatus: "active",
 } as User;
@@ -104,6 +105,11 @@ beforeAll(async () => {
 			.prepare(
 				"INSERT INTO organizations (organization_id, tenant_id, organization_name) VALUES (?, ?, ?)",
 			)
+			.bind("organization-c", "tenant-a", "Organization C"),
+		database()
+			.prepare(
+				"INSERT INTO organizations (organization_id, tenant_id, organization_name) VALUES (?, ?, ?)",
+			)
 			.bind("organization-other", "tenant-b", "Other Organization"),
 		database()
 			.prepare(
@@ -172,6 +178,18 @@ beforeAll(async () => {
 				"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
 			)
 			.bind(
+				"person-c",
+				"tenant-a",
+				"Person C",
+				"person-c@example.test",
+				"unused",
+				"active",
+			),
+		database()
+			.prepare(
+				"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
+			)
+			.bind(
 				"person-other-tenant",
 				"tenant-b",
 				"Person Other",
@@ -204,7 +222,12 @@ beforeAll(async () => {
 			.prepare(
 				"INSERT INTO user_organization_positions (user_id, organization_id, position_id) VALUES (?, ?, ?)",
 			)
-			.bind("person-outside", "organization-b", "junior"),
+			.bind("person-outside", "organization-c", "junior"),
+		database()
+			.prepare(
+				"INSERT INTO user_organization_positions (user_id, organization_id, position_id) VALUES (?, ?, ?)",
+			)
+			.bind("person-c", "organization-c", "junior"),
 		database()
 			.prepare(
 				"INSERT INTO user_organizations (user_id, organization_id) VALUES (?, ?)",
@@ -220,6 +243,11 @@ beforeAll(async () => {
 				"INSERT INTO user_organizations (user_id, organization_id) VALUES (?, ?)",
 			)
 			.bind("person-dual", "organization-b"),
+		database()
+			.prepare(
+				"INSERT INTO user_organizations (user_id, organization_id) VALUES (?, ?)",
+			)
+			.bind("person-c", "organization-c"),
 		database()
 			.prepare(
 				"INSERT INTO work_analyses (work_analysis_id, tenant_id, analyzed_at, analyzed_recording_day_count) VALUES (?, ?, ?, ?)",
@@ -542,6 +570,10 @@ describe("read routes", () => {
 					organizationId: "organization-a",
 					organizationName: "Organization A",
 				},
+				{
+					organizationId: "organization-b",
+					organizationName: "Organization B",
+				},
 			],
 			canManageProficiency: true,
 			canExportProficiency: true,
@@ -555,6 +587,7 @@ describe("read routes", () => {
 		expect({
 			...detail,
 			people: sorted(detail.people as JsonRecord[], "userId"),
+			works: sorted(detail.works as JsonRecord[], "workId"),
 			assessmentHistory: detail.assessmentHistory,
 		}).toEqual({
 			skillId: "skill-invoice",
@@ -842,30 +875,44 @@ describe("read routes", () => {
 				},
 			],
 		});
+		expect((await fetchRoute("/api/users/person-c/skills")).status).toBe(403);
 	});
 });
 
 describe("skill map contract routes", () => {
 	it("calls mutation, manual, question, CSV, flag and tenant routes", async () => {
-		expect(
-			(
-				await fetchRoute("/api/skills", "POST", {
-					skillName: "New Skill",
-					workIds: [],
-				})
-			).status,
-		).toBe(201);
-		expect(
-			(
-				await fetchRoute("/api/skills/skill-expense/works", "POST", {
-					workIds: ["work-two"],
-				})
-			).status,
-		).toBe(200);
-		expect(
-			(await fetchRoute("/api/skills/skill-expense/works/work-two", "DELETE"))
-				.status,
-		).toBe(204);
+		const createdSkill = await fetchRoute("/api/skills", "POST", {
+			skillName: "New Skill",
+			workIds: [],
+		});
+		expect(createdSkill.status).toBe(201);
+		const createdSkillBody = await bodyOf(createdSkill);
+		expect(Object.keys(createdSkillBody)).toEqual(["skillId", "created"]);
+		expect(typeof createdSkillBody.skillId).toBe("string");
+		expect(createdSkillBody.created).toBe(true);
+		const existingSkill = await fetchRoute("/api/skills", "POST", {
+			skillName: " invoice entry ",
+			workIds: [],
+		});
+		expect(existingSkill.status).toBe(201);
+		expect(await bodyOf(existingSkill)).toEqual({
+			skillId: "skill-invoice",
+			created: false,
+		});
+		const addedWorks = await fetchRoute(
+			"/api/skills/skill-expense/works",
+			"POST",
+			{
+				workIds: ["work-two"],
+			},
+		);
+		expect(addedWorks.status).toBe(200);
+		expect(await addedWorks.json()).toEqual({});
+		const removedWork = await fetchRoute(
+			"/api/skills/skill-expense/works/work-two",
+			"DELETE",
+		);
+		expect(removedWork.status).toBe(204);
 		const assessment = await fetchRoute(
 			"/api/skills/skill-invoice/assessments",
 			"POST",
@@ -891,6 +938,8 @@ describe("skill map contract routes", () => {
 		);
 		expect(readingResponse.status).toBe(201);
 		const reading = await bodyOf(readingResponse);
+		expect(Object.keys(reading)).toEqual(["readAt"]);
+		expect(typeof reading.readAt).toBe("string");
 		const readingStatus = await bodyOf(
 			await fetchRoute("/api/manuals/manual-invoice/reading-status"),
 		);
@@ -898,7 +947,17 @@ describe("skill map contract routes", () => {
 			currentVersionNumber: 2,
 			viewerReadAt: reading.readAt,
 		});
-		expect((await fetchRoute("/api/manual-reading-statuses")).status).toBe(200);
+		const readingStatuses = await fetchRoute("/api/manual-reading-statuses");
+		expect(readingStatuses.status).toBe(200);
+		expect(await bodyOf(readingStatuses)).toEqual({
+			readingStatuses: [
+				{
+					manualId: "manual-invoice",
+					currentVersionNumber: 2,
+					viewerReadAt: reading.readAt,
+				},
+			],
+		});
 		const questions = await bodyOf(
 			await fetchRoute("/api/manuals/manual-invoice/questions"),
 		);
@@ -942,25 +1001,48 @@ describe("skill map contract routes", () => {
 				},
 			],
 		});
-		expect(
-			(
-				await fetchRoute("/api/manuals/manual-invoice/questions", "POST", {
+		const createdQuestion = await fetchRoute(
+			"/api/manuals/manual-invoice/questions",
+			"POST",
+			{
+				manualVersionNumber: 2,
+				stepNumber: 1,
+				questionText: "How?",
+			},
+		);
+		expect(createdQuestion.status).toBe(201);
+		const createdQuestionBody = await bodyOf(createdQuestion);
+		expect(Object.keys(createdQuestionBody)).toEqual(["manualQuestionId"]);
+		expect(typeof createdQuestionBody.manualQuestionId).toBe("string");
+		const answer = await fetchRoute(
+			`/api/manual-questions/${createdQuestionBody.manualQuestionId}/answer`,
+			"POST",
+			{ answerText: "Use the form." },
+		);
+		expect(answer.status).toBe(200);
+		expect(await answer.json()).toEqual({});
+		const unanswered = await fetchRoute(
+			"/api/manual-questions?status=unanswered",
+		);
+		expect(unanswered.status).toBe(200);
+		expect(await bodyOf(unanswered)).toEqual({
+			questions: [
+				{
+					manualQuestionId: "question-open",
+					manualId: "manual-invoice",
+					manualName: "Invoice Entry",
 					manualVersionNumber: 2,
 					stepNumber: 1,
-					questionText: "How?",
-				})
-			).status,
-		).toBe(201);
-		expect(
-			(
-				await fetchRoute("/api/manual-questions/question-open/answer", "POST", {
-					answerText: "Use the form.",
-				})
-			).status,
-		).toBe(200);
-		expect(
-			(await fetchRoute("/api/manual-questions?status=unanswered")).status,
-		).toBe(200);
+					stepTitle: null,
+					questionText: "Where is the form?",
+					askedByUserId: "person-dual",
+					askedByUserName: "Person Dual",
+					askedAt: "2026-12-29T12:00:00.000Z",
+					answer: null,
+					canAnswer: true,
+				},
+			],
+		});
 		const csv = await fetchRoute(
 			"/api/skill-assessments/export?organizationId=organization-b",
 		);
@@ -999,14 +1081,97 @@ describe("skill map contract routes", () => {
 			sharer,
 		);
 		expect(response.status).toBe(200);
-		expect((await bodyOf(response)).questions).toEqual(
-			expect.arrayContaining([
-				expect.objectContaining({
-					manualQuestionId: "question-open",
-					canAnswer: true,
-				}),
-			]),
+		const questionBody = await bodyOf(response);
+		questionBody.questions = sorted(
+			questionBody.questions as JsonRecord[],
+			"manualQuestionId",
 		);
+		const sharerQuestions = questionBody.questions as JsonRecord[];
+		expect(questionBody).toEqual({
+			questions: [
+				{
+					manualQuestionId: "question-answered",
+					manualId: "manual-invoice",
+					manualName: "Invoice Entry",
+					manualVersionNumber: 2,
+					stepNumber: 2,
+					stepTitle: null,
+					questionText: "What is the limit?",
+					askedByUserId: "person-viewer",
+					askedByUserName: "Person Viewer",
+					askedAt: "2026-12-29T12:01:00.000Z",
+					answer: {
+						answerText: "The limit is documented.",
+						answeredByUserName: "Person Dual",
+						answeredAt: "2026-12-29T12:02:00.000Z",
+					},
+					canAnswer: true,
+				},
+				{
+					manualQuestionId: "question-open",
+					manualId: "manual-invoice",
+					manualName: "Invoice Entry",
+					manualVersionNumber: 2,
+					stepNumber: 1,
+					stepTitle: null,
+					questionText: "Where is the form?",
+					askedByUserId: "person-dual",
+					askedByUserName: "Person Dual",
+					askedAt: "2026-12-29T12:00:00.000Z",
+					answer: null,
+					canAnswer: true,
+				},
+			],
+		});
+		const unanswered = await fetchRoute(
+			"/api/manual-questions?status=unanswered",
+			"GET",
+			undefined,
+			sharer,
+		);
+		expect(unanswered.status).toBe(200);
+		expect(await bodyOf(unanswered)).toEqual({
+			questions: [sharerQuestions[1]],
+		});
+		const answer = await fetchRoute(
+			"/api/manual-questions/question-open/answer",
+			"POST",
+			{ answerText: "Shared answer." },
+			sharer,
+		);
+		expect(answer.status).toBe(200);
+		expect(await answer.json()).toEqual({});
+		const answeredAt = await database()
+			.prepare(
+				"SELECT answered_at FROM manual_questions WHERE manual_question_id = ?",
+			)
+			.bind("question-open")
+			.first<{ answered_at: string }>();
+		const afterAnswer = await bodyOf(
+			await fetchRoute("/api/manuals/manual-invoice/questions"),
+		);
+		expect(
+			(afterAnswer.questions as JsonRecord[]).find(
+				(question) => question.manualQuestionId === "question-open",
+			),
+		).toEqual({
+			manualQuestionId: "question-open",
+			manualId: "manual-invoice",
+			manualName: "Invoice Entry",
+			manualVersionNumber: 2,
+			stepNumber: 1,
+			stepTitle: null,
+			questionText: "Where is the form?",
+			askedByUserId: "person-dual",
+			askedByUserName: "Person Dual",
+			askedAt: "2026-12-29T12:00:00.000Z",
+			answer: {
+				answerText: "Shared answer.",
+				answeredByUserName: "Person Dual",
+				answeredAt: answeredAt?.answered_at,
+			},
+			canAnswer: true,
+		});
 	});
 
 	it("creates one delivery for concurrent sharing requests", async () => {
@@ -1021,17 +1186,31 @@ describe("skill map contract routes", () => {
 		expect(responses.map((response) => response.status).sort()).toEqual([
 			201, 409,
 		]);
+		const createdResponse = responses.find(
+			(response) => response.status === 201,
+		);
+		const conflictResponse = responses.find(
+			(response) => response.status === 409,
+		);
+		expect(createdResponse).toBeDefined();
+		expect(conflictResponse).toBeDefined();
+		const createdBody = await bodyOf(createdResponse as Response);
+		expect(Object.keys(createdBody)).toEqual(["skillSharingRequestId"]);
+		expect(typeof createdBody.skillSharingRequestId).toBe("string");
+		expect(await bodyOf(conflictResponse as Response)).toEqual({
+			error: "conflict",
+		});
 		const requests = await database()
 			.prepare(
-				"SELECT work_sharing_request_id FROM work_sharing_requests WHERE recipient_user_id = ? AND work_id = ?",
+				"SELECT work_sharing_request_id FROM work_sharing_requests WHERE recipient_user_id = ? AND work_id = ? AND work_sharing_request_id != ?",
 			)
-			.bind("person-dual", "work-one")
+			.bind("person-dual", "work-one", "work-request-ended")
 			.all();
 		expect(requests.results).toHaveLength(1);
 	}, 120000);
 
 	it("keeps list and CSV query counts bounded for a larger tenant", async () => {
-		for (let personNumber = 1; personNumber <= 26; personNumber += 1)
+		for (let personNumber = 1; personNumber <= 28; personNumber += 1)
 			await sql(
 				"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
 				`bulk-person-${personNumber}`,
@@ -1041,6 +1220,46 @@ describe("skill map contract routes", () => {
 				"unused",
 				"active",
 			);
+		for (let personNumber = 1; personNumber <= 28; personNumber += 1) {
+			await sql(
+				"INSERT INTO user_organization_positions (user_id, organization_id, position_id) VALUES (?, ?, ?)",
+				`bulk-person-${personNumber}`,
+				"organization-a",
+				"junior",
+			);
+			await sql(
+				"INSERT INTO user_organizations (user_id, organization_id) VALUES (?, ?)",
+				`bulk-person-${personNumber}`,
+				"organization-a",
+			);
+			await sql(
+				"INSERT INTO recordings (recording_id, recorder_user_id, started_at, recording_status) VALUES (?, ?, ?, ?)",
+				`bulk-recording-${personNumber}`,
+				`bulk-person-${personNumber}`,
+				"2026-12-30T01:00:00.000Z",
+				"stopped",
+			);
+			await sql(
+				"INSERT INTO work_occurrences (work_id, recording_id, worker_user_id, start_offset_seconds, end_offset_seconds) VALUES (?, ?, ?, ?, ?)",
+				"work-one",
+				`bulk-recording-${personNumber}`,
+				`bulk-person-${personNumber}`,
+				0,
+				40,
+			);
+			await sql(
+				"INSERT INTO skill_assessments (skill_assessment_id, tenant_id, skill_id, assessed_user_id, assessor_user_id, assessment_kind, skill_level, comment_text, assessed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+				`bulk-assessment-${personNumber}`,
+				"tenant-a",
+				"skill-invoice",
+				`bulk-person-${personNumber}`,
+				"person-viewer",
+				"supervisorConfirmation",
+				2,
+				"bulk",
+				"2026-12-30T02:00:00.000Z",
+			);
+		}
 		for (let skillNumber = 1; skillNumber <= 18; skillNumber += 1)
 			await sql(
 				"INSERT INTO skills (skill_id, tenant_id, normalized_skill_name, skill_name, created_by_user_id, created_at) VALUES (?, ?, ?, ?, ?, ?)",
@@ -1052,14 +1271,45 @@ describe("skill map contract routes", () => {
 				"2026-12-30T00:00:00.000Z",
 			);
 		let executions = 0;
+		const executionCache = new Map<string, Promise<unknown>>();
+		const countStatement = (
+			statement: ReturnType<D1SkillDatabase["prepare"]>,
+			key: string,
+		): ReturnType<D1SkillDatabase["prepare"]> =>
+			new Proxy(statement, {
+				get(target, property, receiver) {
+					if (property === "bind")
+						return (...args: unknown[]) =>
+							countStatement(
+								target.bind(...args),
+								`${key}|${JSON.stringify(args)}`,
+							);
+					if (["run", "all", "first", "raw"].includes(String(property)))
+						return (...args: unknown[]) => {
+							executions += 1;
+							const cacheKey = `${key}|${String(property)}|${JSON.stringify(args)}`;
+							const cached = executionCache.get(cacheKey);
+							if (cached !== undefined) return cached;
+							const execution = Promise.resolve(
+								Reflect.get(target, property, target)(...args),
+							);
+							executionCache.set(cacheKey, execution);
+							return execution;
+						};
+					return Reflect.get(target, property, receiver);
+				},
+			});
 		const countedDatabase = new Proxy(database(), {
 			get(target, property, receiver) {
-				if (property !== "prepare")
-					return Reflect.get(target, property, receiver);
-				return (...args: Parameters<typeof target.prepare>) => {
-					executions += 1;
-					return target.prepare(...args);
-				};
+				if (property === "prepare")
+					return (query: string) =>
+						countStatement(target.prepare(query), query);
+				if (property === "batch")
+					return (statements: ReturnType<D1SkillDatabase["prepare"]>[]) => {
+						executions += statements.length;
+						return target.batch(statements);
+					};
+				return Reflect.get(target, property, receiver);
 			},
 		}) as D1SkillDatabase;
 		const listResponse = await fetchRoute(
@@ -1071,6 +1321,24 @@ describe("skill map contract routes", () => {
 		);
 		const listQueries = executions;
 		executions = 0;
+		const detailResponse = await fetchRoute(
+			"/api/skills/skill-invoice",
+			"GET",
+			undefined,
+			viewer,
+			countedDatabase,
+		);
+		const detailQueries = executions;
+		executions = 0;
+		const personResponse = await fetchRoute(
+			"/api/users/person-viewer/skills",
+			"GET",
+			undefined,
+			viewer,
+			countedDatabase,
+		);
+		const personQueries = executions;
+		executions = 0;
 		const csvResponse = await fetchRoute(
 			"/api/skill-assessments/export",
 			"GET",
@@ -1079,10 +1347,23 @@ describe("skill map contract routes", () => {
 			countedDatabase,
 		);
 		const csvQueries = executions;
-		expect(listResponse.status).toBe(200);
-		expect(csvResponse.status).toBe(200);
-		console.log({ listQueries, csvQueries });
-		expect(listQueries).toBeLessThanOrEqual(30);
-		expect(csvQueries).toBeLessThanOrEqual(30);
+		const csvText = await csvResponse.text();
+		const listBody = await bodyOf(listResponse);
+		expect.soft(listResponse.status).toBe(200);
+		expect
+			.soft((listBody.people as JsonRecord[]).length)
+			.toBeGreaterThanOrEqual(30);
+		expect
+			.soft((listBody.skills as JsonRecord[]).length)
+			.toBeGreaterThanOrEqual(20);
+		expect.soft(detailResponse.status).toBe(200);
+		expect.soft(personResponse.status).toBe(200);
+		expect.soft(csvResponse.status).toBe(200);
+		expect.soft(csvText).toContain("Bulk Person 1");
+		console.log({ listQueries, detailQueries, personQueries, csvQueries });
+		expect.soft(listQueries).toBeLessThanOrEqual(30);
+		expect.soft(detailQueries).toBeLessThanOrEqual(30);
+		expect.soft(personQueries).toBeLessThanOrEqual(30);
+		expect.soft(csvQueries).toBeLessThanOrEqual(30);
 	}, 120000);
 });
