@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { CurrentUser } from "../currentUser";
+import { LIST_LOAD_FAILED_MESSAGE, requireOkResponse } from "../listLoad";
 import type { TenantOption } from "../users/UsersPage";
 import { type OrganizationRow, OrganizationsPage } from "./OrganizationsPage";
 export function OrganizationsPageContainer({
@@ -12,18 +13,23 @@ export function OrganizationsPageContainer({
 	const [errorMessage, setErrorMessage] = useState<string>();
 	const [loaded, setLoaded] = useState(false);
 	const load = useCallback(async () => {
-		const response = await fetch("/api/organizations");
-		const body = (await response.json()) as {
-			organizations: OrganizationRow[];
-		};
-		setOrganizations(body.organizations);
-		if (currentUser.roleKind === "superUser") {
-			const tenantResponse = await fetch("/api/tenants");
-			setTenants(
-				((await tenantResponse.json()) as { tenants: TenantOption[] }).tenants,
-			);
+		try {
+			const response = requireOkResponse(await fetch("/api/organizations"));
+			const body = (await response.json()) as {
+				organizations: OrganizationRow[];
+			};
+			setOrganizations(body.organizations);
+			if (currentUser.roleKind === "superUser") {
+				const tenantResponse = requireOkResponse(await fetch("/api/tenants"));
+				setTenants(
+					((await tenantResponse.json()) as { tenants: TenantOption[] })
+						.tenants,
+				);
+			}
+			setLoaded(true);
+		} catch {
+			setErrorMessage(LIST_LOAD_FAILED_MESSAGE);
 		}
-		setLoaded(true);
 	}, [currentUser.roleKind]);
 	useEffect(() => {
 		void load();

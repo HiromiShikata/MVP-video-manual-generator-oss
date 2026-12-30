@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { CurrentUser } from "../currentUser";
+import { LIST_LOAD_FAILED_MESSAGE, requireOkResponse } from "../listLoad";
 import type { TenantOption } from "../users/UsersPage";
 import { type PositionRow, PositionsPage } from "./PositionsPage";
 export function PositionsPageContainer({
@@ -12,38 +13,44 @@ export function PositionsPageContainer({
 	const [errorMessage, setErrorMessage] = useState<string>();
 	const [loaded, setLoaded] = useState(false);
 	const load = useCallback(async () => {
-		const response = await fetch("/api/positions");
-		const body = (await response.json()) as {
-			positions: Array<{
-				positionId?: string;
-				positionRank: number;
-				positionName?: string;
-			}>;
-		};
-		setPositions(
-			body.positions
-				.filter(
-					(
-						position,
-					): position is {
-						positionId: string;
-						positionRank: number;
-						positionName?: string;
-					} => typeof position.positionId === "string",
-				)
-				.map((position) => ({
-					positionId: position.positionId,
-					positionRank: position.positionRank,
-					positionName: position.positionName ?? String(position.positionRank),
-				})),
-		);
-		if (currentUser.roleKind === "superUser") {
-			const tenantResponse = await fetch("/api/tenants");
-			setTenants(
-				((await tenantResponse.json()) as { tenants: TenantOption[] }).tenants,
+		try {
+			const response = requireOkResponse(await fetch("/api/positions"));
+			const body = (await response.json()) as {
+				positions: Array<{
+					positionId?: string;
+					positionRank: number;
+					positionName?: string;
+				}>;
+			};
+			setPositions(
+				body.positions
+					.filter(
+						(
+							position,
+						): position is {
+							positionId: string;
+							positionRank: number;
+							positionName?: string;
+						} => typeof position.positionId === "string",
+					)
+					.map((position) => ({
+						positionId: position.positionId,
+						positionRank: position.positionRank,
+						positionName:
+							position.positionName ?? String(position.positionRank),
+					})),
 			);
+			if (currentUser.roleKind === "superUser") {
+				const tenantResponse = requireOkResponse(await fetch("/api/tenants"));
+				setTenants(
+					((await tenantResponse.json()) as { tenants: TenantOption[] })
+						.tenants,
+				);
+			}
+			setLoaded(true);
+		} catch {
+			setErrorMessage(LIST_LOAD_FAILED_MESSAGE);
 		}
-		setLoaded(true);
 	}, [currentUser.roleKind]);
 	useEffect(() => {
 		void load();

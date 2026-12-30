@@ -1,12 +1,14 @@
 import { render, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EmptyStateFlagProvider } from "./EmptyListLine";
 import type { CurrentUser } from "./currentUser";
+import { EmptyStateFlagProvider } from "./EmptyListLine";
 import { OrganizationsPageContainer } from "./organizations/OrganizationsPageContainer";
 import { PositionsPageContainer } from "./positions/PositionsPageContainer";
+import { RecordingListPageContainer } from "./recording/RecordingListPageContainer";
 import { RolesPageContainer } from "./roles/RolesPageContainer";
 import { UsersPageContainer } from "./users/UsersPageContainer";
+import { WorkListPageContainer } from "./work-list/WorkListPageContainer";
 import { WorkSharingRequestInboxPage } from "./work-sharing-inbox";
 
 const currentUser: CurrentUser = {
@@ -32,6 +34,7 @@ const emptyBodies: Record<string, unknown> = {
 	"/api/tenants": { tenants: [] },
 	"/api/work-sharing-requests": [],
 	"/api/works": { rows: [] },
+	"/api/recordings": { recordings: [] },
 };
 
 const stubFetch = (respond: (url: string) => Promise<Response>) => {
@@ -122,5 +125,94 @@ describe("empty line in the containers", () => {
 		renderOn(<WorkSharingRequestInboxPage />);
 		expect(await screen.findByRole("alert")).toBeInTheDocument();
 		expect(screen.queryByText("依頼はまだありません")).not.toBeInTheDocument();
+	});
+});
+
+describe("a failed list load is not shown as empty", () => {
+	const failingLists: Array<{
+		name: string;
+		endpoint: string;
+		ui: ReactElement;
+		line: string;
+	}> = [
+		{
+			name: "organizations",
+			endpoint: "/api/organizations",
+			ui: <OrganizationsPageContainer currentUser={currentUser} />,
+			line: "組織はまだありません",
+		},
+		{
+			name: "positions",
+			endpoint: "/api/positions",
+			ui: <PositionsPageContainer currentUser={currentUser} />,
+			line: "役職はまだありません",
+		},
+		{
+			name: "roles",
+			endpoint: "/api/roles",
+			ui: <RolesPageContainer currentUser={currentUser} />,
+			line: "ロールはまだありません",
+		},
+		{
+			name: "users",
+			endpoint: "/api/users",
+			ui: <UsersPageContainer currentUser={currentUser} />,
+			line: "ユーザーはまだありません",
+		},
+	];
+
+	for (const testCase of failingLists) {
+		it(`${testCase.name}: shows an alert and no empty line when the server returns an error`, async () => {
+			stubFetch(async (url) =>
+				url === testCase.endpoint
+					? new Response(JSON.stringify({ message: "server error" }), {
+							status: 500,
+							headers: { "content-type": "application/json" },
+						})
+					: jsonResponse(emptyBodies[url] ?? {}),
+			);
+			renderOn(testCase.ui);
+			expect(await screen.findByRole("alert")).toBeInTheDocument();
+			expect(screen.queryByText(testCase.line)).not.toBeInTheDocument();
+		});
+
+		it(`${testCase.name}: shows an alert and no empty line when the request is rejected`, async () => {
+			stubFetch(async (url) => {
+				if (url === testCase.endpoint) throw new TypeError("network down");
+				return jsonResponse(emptyBodies[url] ?? {});
+			});
+			renderOn(testCase.ui);
+			expect(await screen.findByRole("alert")).toBeInTheDocument();
+			expect(screen.queryByText(testCase.line)).not.toBeInTheDocument();
+		});
+	}
+});
+
+describe("work and recording lists", () => {
+	it("works: hides the line while loading and after a failed load", async () => {
+		stubFetch(async () => {
+			throw new TypeError("network down");
+		});
+		renderOn(<WorkListPageContainer />);
+		expect(screen.queryByText("業務はまだありません")).not.toBeInTheDocument();
+		expect(await screen.findByRole("alert")).toBeInTheDocument();
+		expect(screen.queryByText("業務はまだありません")).not.toBeInTheDocument();
+	});
+
+	it("recordings: shows an alert and no empty line when the list fails", async () => {
+		stubFetch(async (url) =>
+			url === "/api/recordings"
+				? new Response("{}", { status: 500 })
+				: jsonResponse(emptyBodies[url] ?? {}),
+		);
+		renderOn(<RecordingListPageContainer />);
+		expect(await screen.findByRole("alert")).toBeInTheDocument();
+		expect(screen.queryByText("録画はまだありません")).not.toBeInTheDocument();
+	});
+
+	it("recordings: shows the empty line after an empty load", async () => {
+		stubFetch(async (url) => jsonResponse(emptyBodies[url] ?? {}));
+		renderOn(<RecordingListPageContainer />);
+		expect(await screen.findByText("録画はまだありません")).toBeInTheDocument();
 	});
 });

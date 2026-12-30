@@ -1,4 +1,4 @@
-import { type Page, expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import {
 	e2eDisplayName,
 	e2eLoginEmail,
@@ -27,8 +27,6 @@ const openRequests = async (page: Page) => {
 		.click();
 };
 
-// The seeded account always has requests, so the inbox is answered empty here to reach the
-// empty state through the real UI and the real worker flags.
 const answerInboxEmpty = async (page: Page) => {
 	await page.route("**/api/work-sharing-requests", (route) =>
 		route.request().method() === "GET"
@@ -37,9 +35,6 @@ const answerInboxEmpty = async (page: Page) => {
 	);
 };
 
-// Tagged @flag-on so the first e2e run (no flags) skips the whole file. The second run lists
-// work-sharing without empty-state and runs the flag-off variant; the third run lists
-// empty-state and runs the flag-on variant.
 test.describe("empty state of the requests inbox @flag-on", () => {
 	test.describe("with the empty-state feature flag on", () => {
 		test.skip(

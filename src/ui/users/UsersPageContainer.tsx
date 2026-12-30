@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { CurrentUser } from "../currentUser";
+import { LIST_LOAD_FAILED_MESSAGE, requireOkResponse } from "../listLoad";
 import { toUserRows, type UserResponseItem } from "./toUserRows";
 import {
 	type CreateUserInput,
@@ -22,82 +23,91 @@ export function UsersPageContainer({
 	const [errorMessage, setErrorMessage] = useState<string>();
 	const [loaded, setLoaded] = useState(false);
 	const load = useCallback(async () => {
-		const [userResponse, organizationResponse, positionResponse, roleResponse] =
-			await Promise.all([
-				fetch("/api/users"),
-				fetch("/api/organizations"),
-				fetch("/api/positions"),
-				fetch("/api/roles"),
+		try {
+			const [
+				userResponse,
+				organizationResponse,
+				positionResponse,
+				roleResponse,
+			] = await Promise.all([
+				fetch("/api/users").then(requireOkResponse),
+				fetch("/api/organizations").then(requireOkResponse),
+				fetch("/api/positions").then(requireOkResponse),
+				fetch("/api/roles").then(requireOkResponse),
 			]);
-		if (currentUser.roleKind === "superUser") {
-			const tenantResponse = await fetch("/api/tenants");
-			const tenantBody = (await tenantResponse.json()) as {
-				tenants: TenantOption[];
+			if (currentUser.roleKind === "superUser") {
+				const tenantResponse = requireOkResponse(await fetch("/api/tenants"));
+				const tenantBody = (await tenantResponse.json()) as {
+					tenants: TenantOption[];
+				};
+				setTenants(tenantBody.tenants);
+			}
+			const userBody = (await userResponse.json()) as {
+				users: UserResponseItem[];
+				todayUsageCounts?: {
+					userId: string;
+					countedOperationCount: number;
+				}[];
 			};
-			setTenants(tenantBody.tenants);
-		}
-		const userBody = (await userResponse.json()) as {
-			users: UserResponseItem[];
-			todayUsageCounts?: {
-				userId: string;
-				countedOperationCount: number;
-			}[];
-		};
-		const organizationBody = (await organizationResponse.json()) as {
-			organizations: OrganizationOption[];
-		};
-		const positionBody = (await positionResponse.json()) as {
-			positions: Array<{
-				positionId?: string;
-				positionRank: number;
-				positionName?: string;
-			}>;
-		};
-		const roleBody = (await roleResponse.json()) as { roles: RoleOption[] };
-		setOrganizations(organizationBody.organizations);
-		setPositions(
-			positionBody.positions
-				.filter(
-					(
-						position,
-					): position is {
-						positionId: string;
-						positionRank: number;
-						positionName?: string;
-					} => typeof position.positionId === "string",
-				)
-				.map((position) => ({
-					positionId: position.positionId,
-					positionName: position.positionName ?? String(position.positionRank),
-				})),
-		);
-		setRoles(
-			roleBody.roles.filter(
-				(role): role is RoleOption => typeof role.roleId === "string",
-			),
-		);
-		setUsers(
-			toUserRows({
-				users: userBody.users,
-				organizations: organizationBody.organizations,
-				positions: positionBody.positions.filter(
-					(
-						position,
-					): position is {
-						positionId: string;
-						positionRank: number;
-						positionName: string;
-					} =>
-						typeof position.positionId === "string" &&
-						typeof position.positionName === "string",
-				),
-				roles: roleBody.roles.filter(
+			const organizationBody = (await organizationResponse.json()) as {
+				organizations: OrganizationOption[];
+			};
+			const positionBody = (await positionResponse.json()) as {
+				positions: Array<{
+					positionId?: string;
+					positionRank: number;
+					positionName?: string;
+				}>;
+			};
+			const roleBody = (await roleResponse.json()) as { roles: RoleOption[] };
+			setOrganizations(organizationBody.organizations);
+			setPositions(
+				positionBody.positions
+					.filter(
+						(
+							position,
+						): position is {
+							positionId: string;
+							positionRank: number;
+							positionName?: string;
+						} => typeof position.positionId === "string",
+					)
+					.map((position) => ({
+						positionId: position.positionId,
+						positionName:
+							position.positionName ?? String(position.positionRank),
+					})),
+			);
+			setRoles(
+				roleBody.roles.filter(
 					(role): role is RoleOption => typeof role.roleId === "string",
 				),
-				todayUsageCounts: userBody.todayUsageCounts ?? [],
-			}),
-		);
-		setLoaded(true);
+			);
+			setUsers(
+				toUserRows({
+					users: userBody.users,
+					organizations: organizationBody.organizations,
+					positions: positionBody.positions.filter(
+						(
+							position,
+						): position is {
+							positionId: string;
+							positionRank: number;
+							positionName: string;
+						} =>
+							typeof position.positionId === "string" &&
+							typeof position.positionName === "string",
+					),
+					roles: roleBody.roles.filter(
+						(role): role is RoleOption => typeof role.roleId === "string",
+					),
+					todayUsageCounts: userBody.todayUsageCounts ?? [],
+				}),
+			);
+			setLoaded(true);
+		} catch {
+			setErrorMessage(LIST_LOAD_FAILED_MESSAGE);
+		}
 	}, [currentUser.roleKind]);
 	useEffect(() => {
 		void load();
