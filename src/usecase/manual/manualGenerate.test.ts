@@ -415,6 +415,61 @@ describe("manualGenerate", () => {
 	});
 
 	describe("step occurrence check", () => {
+		it("retries later steps that share a frame with an earlier step and accepts the second draft", async () => {
+			const firstStep = { ...defaultStep, instruction: "Open the menu" };
+			const laterDuplicateStep = {
+				...defaultStep,
+				instruction: "Select the menu item",
+			};
+			const duplicateDraft = createDraft(firstStep);
+			duplicateDraft.steps.push(laterDuplicateStep);
+			const { dependencies, stepWriterCalls } = createFakes({
+				drafts: [duplicateDraft, duplicateDraft],
+				stepScenesEnabled: true,
+			});
+
+			const result = await manualGenerate(dependencies)(request);
+
+			expect(result).toMatchObject({ status: "ok", manualVersionNumber: 1 });
+			expect(stepWriterCalls).toHaveLength(2);
+			expect(stepWriterCalls[1]?.rejectedSteps).toEqual([laterDuplicateStep]);
+		});
+
+		it("does not retry when supplied-frame steps do not share a frame", async () => {
+			const firstStep = { ...defaultStep, sceneRecordingOffsetSeconds: 10 };
+			const secondStep = { ...defaultStep, sceneRecordingOffsetSeconds: 15 };
+			const draft = createDraft(firstStep);
+			draft.steps.push(secondStep);
+			const { dependencies, stepWriterCalls } = createFakes({
+				draft,
+				stepScenesEnabled: true,
+			});
+
+			const result = await manualGenerate(dependencies)(request);
+
+			expect(result).toMatchObject({ status: "ok", manualVersionNumber: 1 });
+			expect(stepWriterCalls).toHaveLength(1);
+		});
+
+		it("does not check shared frames when step scenes are disabled", async () => {
+			const firstStep = { ...defaultStep, instruction: "Open the menu" };
+			const laterDuplicateStep = {
+				...defaultStep,
+				instruction: "Select the menu item",
+			};
+			const draft = createDraft(firstStep);
+			draft.steps.push(laterDuplicateStep);
+			const { dependencies, stepWriterCalls } = createFakes({
+				draft,
+				stepScenesEnabled: false,
+			});
+
+			const result = await manualGenerate(dependencies)(request);
+
+			expect(result).toMatchObject({ status: "ok", manualVersionNumber: 1 });
+			expect(stepWriterCalls).toHaveLength(1);
+		});
+
 		it.each([true, false])(
 			"re-asks once with the rejected steps and accepts a corrected draft with step scenes %s",
 			async (stepScenesEnabled) => {
