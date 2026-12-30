@@ -8,6 +8,7 @@ import {
 	buildSkillAssessmentCsv,
 	type SkillAssessmentCsvRow,
 } from "./skillAssessmentCsv";
+import { loadSkillEvidenceSnapshot } from "./skillEvidenceSnapshot";
 import {
 	active,
 	directoryData,
@@ -31,8 +32,7 @@ export const createSkillAssessmentExportUseCase =
 		const skills = await deps.skillRepository.listSkills({
 			tenantId: input.viewer.tenantId,
 		});
-		const rows: SkillAssessmentCsvRow[] = [];
-		for (const person of users.filter(
+		const visiblePeople = users.filter(
 			(user) =>
 				canViewSkillProficiencyOf({
 					viewer: input.viewer,
@@ -44,25 +44,30 @@ export const createSkillAssessmentExportUseCase =
 					user.userOrganizationPositions.some(
 						(position) => position.organizationId === input.organizationId,
 					)),
-		)) {
+		);
+		const snapshot = await loadSkillEvidenceSnapshot(
+			deps,
+			input.viewer,
+			skills,
+			visiblePeople,
+		);
+		const rows: SkillAssessmentCsvRow[] = [];
+		for (const person of visiblePeople)
 			for (const skill of skills) {
 				const assessment = findLatestConfirmedSkillAssessment({
-					assessments:
-						(await deps.skillAssessmentRepository?.listSkillAssessments({
-							tenantId: input.viewer.tenantId,
-							skillId: skill.skillId,
-						})) ?? [],
+					assessments: snapshot.assessments,
 					skillId: skill.skillId,
 					assessedUserId: person.userId,
 				});
 				if (assessment === null) continue;
+				const organizationId =
+					input.organizationId ??
+					person.userOrganizationPositions[0]?.organizationId;
 				rows.push({
 					personName: person.displayName,
 					organizationName:
 						organizations.find(
-							(organization) =>
-								organization.organizationId ===
-								person.userOrganizationPositions[0]?.organizationId,
+							(organization) => organization.organizationId === organizationId,
 						)?.organizationName ?? "",
 					skillName: skill.skillName,
 					confirmedLevel: assessment.skillLevel,
@@ -72,6 +77,5 @@ export const createSkillAssessmentExportUseCase =
 					confirmedAt: assessment.assessedAt,
 				});
 			}
-		}
 		return { status: "ok" as const, csv: buildSkillAssessmentCsv(rows) };
 	};

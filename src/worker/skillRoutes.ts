@@ -246,7 +246,7 @@ export const handleSkillRequest = async (
 			organizationId: url.searchParams.get("organizationId"),
 		});
 		return result.status === "ok"
-			? new Response(result.csv, {
+			? new Response(`\uFEFF${result.csv}`, {
 					headers: { "content-type": "text/csv; charset=utf-8" },
 				})
 			: resultResponse(result);

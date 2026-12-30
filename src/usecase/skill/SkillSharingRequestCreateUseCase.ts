@@ -4,6 +4,7 @@ import {
 	parseUserId,
 } from "../../domain/shared/ids";
 import type { WorkSharingRequest } from "../../domain/sharing/WorkSharingRequest";
+import { createWorkSharingRequest } from "../../domain/sharing/WorkSharingRequest";
 import { createSkillSharingRequest } from "../../domain/skill/SkillSharingRequest";
 import type { User } from "../../domain/user/User";
 import { planDailyWorkSharingRequests } from "../../domain/workAnalysis/planDailyWorkSharingRequests";
@@ -138,20 +139,27 @@ export const createSkillSharingRequestCreateUseCase =
 		})[0];
 		if (estimate === undefined)
 			return { status: "badRequest" as const, reason: "noLinkedWork" };
-		const delivered = await deps.workSharingRequestDeliverer.deliver({
-			tenantId: input.viewer.tenantId,
-			requesterUserId: input.viewer.userId,
+		const workSharingRequestId = deps.newId();
+		const workSharingRequest = createWorkSharingRequest({
+			workSharingRequestId,
 			recipientUserId: recipient.userId,
 			workId: selectedWork.workId,
+			deliveredAt: deps.now(),
 			estimatedRequiredMinutes: estimate.estimatedRequiredMinutes,
+			recipientRecordedOnPreviousDayUserIds: [recipient.userId],
 		});
+		if (workSharingRequest.status === "error")
+			return {
+				status: "badRequest" as const,
+				reason: workSharingRequest.reason,
+			};
 		const stored =
 			await deps.skillSharingRequestRepository?.storeSkillSharingRequestWithWorkSharingRequest(
 				{
 					tenantId: input.viewer.tenantId,
 					request: created.request,
 					workSharingRequest: {
-						workSharingRequestId: delivered.workSharingRequestId,
+						workSharingRequestId,
 						recipientUserId: recipient.userId,
 						workId: selectedWork.workId,
 						deliveredAt: deps.now(),
@@ -165,6 +173,5 @@ export const createSkillSharingRequestCreateUseCase =
 		return {
 			status: "ok" as const,
 			skillSharingRequestId: created.request.skillSharingRequestId,
-			workSharingRequestId: delivered.workSharingRequestId,
 		};
 	};

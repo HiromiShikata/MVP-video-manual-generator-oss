@@ -147,12 +147,74 @@ const questionPayload = (question: ManualQuestion, canAnswer: boolean) => ({
 	manualId: question.manualId,
 	manualVersionNumber: question.manualVersionNumber,
 	stepNumber: question.stepNumber,
+	stepTitle: null,
 	askedByUserId: question.askedByUserId,
 	questionText: question.questionText,
 	askedAt: question.askedAt,
 	answer: question.answer,
 	canAnswer,
 });
+
+const manualQuestionPayload = async (
+	deps: SkillUseCaseDependencies,
+	question: ManualQuestion,
+	canAnswer: boolean,
+	users: User[],
+	manualName: string,
+) => {
+	const manual = await deps.manualLookup?.findManualById({
+		manualId: question.manualId,
+	});
+	return {
+		...questionPayload(question, canAnswer),
+		manualName: manualName || manual?.manualId || question.manualId,
+		askedByUserName:
+			users.find((user) => user.userId === question.askedByUserId)
+				?.displayName ?? question.askedByUserId,
+		answer:
+			question.answer === null
+				? null
+				: {
+						answerText: question.answer.answerText,
+						answeredByUserName:
+							users.find(
+								(user) => user.userId === question.answer?.answeredByUserId,
+							)?.displayName ?? question.answer.answeredByUserId,
+						answeredAt: question.answer.answeredAt,
+					},
+	};
+};
+
+const manualSharerUserIds = async (
+	deps: SkillUseCaseDependencies,
+	tenantId: User["tenantId"],
+	manualId: ManualQuestion["manualId"],
+) => {
+	const requests = deps.skillSharingRequestRepository
+		?.listSkillSharingRequestsByTenant
+		? await deps.skillSharingRequestRepository.listSkillSharingRequestsByTenant(
+				{ tenantId },
+			)
+		: [];
+	const manual = await deps.manualLookup?.findManualById({ manualId });
+	if (manual === null || manual === undefined) return [];
+	const sharers: string[] = [];
+	for (const request of requests.filter(
+		(item) => item.requestStatus === "answered",
+	)) {
+		const works = await deps.skillRepository.listSkillWorks({
+			tenantId,
+			skillId: request.skillId,
+		});
+		if (
+			works.some(
+				(work) => work.linkStatus === "linked" && work.workId === manual.workId,
+			)
+		)
+			sharers.push(request.recipientUserId);
+	}
+	return sharers;
+};
 
 export const createManualQuestionListUseCase =
 	(deps: SkillUseCaseDependencies) =>
@@ -166,16 +228,34 @@ export const createManualQuestionListUseCase =
 				manualId: context.manual.manualId,
 			})) ?? [];
 		const { roles } = await directoryData(deps, input.viewer.tenantId);
+		const { users } = await directoryData(deps, input.viewer.tenantId);
+		const sharerUserIds = await manualSharerUserIds(
+			deps,
+			input.viewer.tenantId,
+			context.manual.manualId,
+		);
+		const manualName =
+			(
+				await deps.workLookup?.listWorksByTenantId({
+					tenantId: input.viewer.tenantId,
+				})
+			)?.find((work) => work.workId === context.manual.workId)?.workName ??
+			context.manual.manualId;
 		return {
 			status: "ok" as const,
-			questions: questions.map((question) =>
-				questionPayload(
-					question,
-					canAnswerManualQuestion({
-						viewer: input.viewer,
-						roles,
-						sharerUserIds: [],
-					}),
+			questions: await Promise.all(
+				questions.map(async (question) =>
+					manualQuestionPayload(
+						deps,
+						question,
+						canAnswerManualQuestion({
+							viewer: input.viewer,
+							roles,
+							sharerUserIds,
+						}),
+						users,
+						manualName,
+					),
 				),
 			),
 		};
@@ -241,10 +321,15 @@ export const createManualQuestionAnswerUseCase =
 			})) ?? null;
 		if (question === null) return { status: "notFound" as const };
 		const { roles } = await directoryData(deps, input.viewer.tenantId);
+		const sharerUserIds = await manualSharerUserIds(
+			deps,
+			input.viewer.tenantId,
+			question.manualId,
+		);
 		const isAnswererPermitted = canAnswerManualQuestion({
 			viewer: input.viewer,
 			roles,
-			sharerUserIds: [],
+			sharerUserIds,
 		});
 		if (!isAnswererPermitted) return { status: "forbidden" as const };
 		const answered = answerManualQuestion(question, {
@@ -265,21 +350,35 @@ export const createManualQuestionAnswerUseCase =
 export const createManualQuestionUnansweredListUseCase =
 	(deps: SkillUseCaseDependencies) => async (input: { viewer: User }) => {
 		if (!active(input.viewer)) return { status: "forbidden" as const };
-		const { roles } = await directoryData(deps, input.viewer.tenantId);
-		if (
-			!canAnswerManualQuestion({
-				viewer: input.viewer,
-				roles,
-				sharerUserIds: [],
-			})
-		)
-			return { status: "ok" as const, questions: [] };
+		const { roles, users } = await directoryData(deps, input.viewer.tenantId);
 		const questions =
 			(await deps.manualQuestionRepository?.listUnansweredManualQuestions({
 				tenantId: input.viewer.tenantId,
 			})) ?? [];
-		return {
-			status: "ok" as const,
-			questions: questions.map((question) => questionPayload(question, true)),
-		};
+		const answerable = [];
+		for (const question of questions) {
+			const sharerUserIds = await manualSharerUserIds(
+				deps,
+				input.viewer.tenantId,
+				question.manualId,
+			);
+			if (
+				!canAnswerManualQuestion({ viewer: input.viewer, roles, sharerUserIds })
+			)
+				continue;
+			const manual = await deps.manualLookup?.findManualById({
+				manualId: question.manualId,
+			});
+			const manualName =
+				(
+					await deps.workLookup?.listWorksByTenantId({
+						tenantId: input.viewer.tenantId,
+					})
+				)?.find((work) => work.workId === manual?.workId)?.workName ??
+				question.manualId;
+			answerable.push(
+				await manualQuestionPayload(deps, question, true, users, manualName),
+			);
+		}
+		return { status: "ok" as const, questions: answerable };
 	};

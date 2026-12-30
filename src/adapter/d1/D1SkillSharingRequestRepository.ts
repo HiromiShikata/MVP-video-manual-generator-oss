@@ -79,13 +79,20 @@ export class D1SkillSharingRequestRepository
 					)`,
 				)
 				.bind(
-					request.skillSharingRequestId, tenantId, request.skillId, request.requesterUserId,
-					request.recipientUserId, request.requestedAt, workSharingRequest.workSharingRequestId,
-					tenantId, request.skillId, request.recipientUserId,
+					request.skillSharingRequestId,
+					tenantId,
+					request.skillId,
+					request.requesterUserId,
+					request.recipientUserId,
+					request.requestedAt,
+					workSharingRequest.workSharingRequestId,
+					tenantId,
+					request.skillId,
+					request.recipientUserId,
 				),
 			this.database
 				.prepare(
-					"DELETE FROM work_sharing_requests WHERE work_sharing_request_id = ? AND NOT EXISTS (SELECT 1 FROM skill_sharing_requests WHERE work_sharing_request_id = ?)"
+					"DELETE FROM work_sharing_requests WHERE work_sharing_request_id = ? AND NOT EXISTS (SELECT 1 FROM skill_sharing_requests WHERE work_sharing_request_id = ?)",
 				)
 				.bind(
 					workSharingRequest.workSharingRequestId,
@@ -143,8 +150,15 @@ export class D1SkillSharingRequestRepository
 		return result.results.map(mapSkillSharingRequest);
 	}
 
-	async listSkillSharingRequestsByTenant(input: { tenantId: TenantId }): Promise<SkillSharingRequest[]> {
-		const result = await this.database.prepare(`${selectColumns} WHERE tenant_id = ? ORDER BY requested_at, skill_sharing_request_id`).bind(input.tenantId).all<SkillSharingRequestRow>();
+	async listSkillSharingRequestsByTenant(input: {
+		tenantId: TenantId;
+	}): Promise<SkillSharingRequest[]> {
+		const result = await this.database
+			.prepare(
+				`${selectColumns} WHERE tenant_id = ? ORDER BY requested_at, skill_sharing_request_id`,
+			)
+			.bind(input.tenantId)
+			.all<SkillSharingRequestRow>();
 		return result.results.map(mapSkillSharingRequest);
 	}
 }
