@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { CurrentUser } from "../currentUser";
 import { useEmptyStateFlag } from "../EmptyListLine";
-import { LIST_LOAD_FAILED_MESSAGE, requireOkResponse } from "../listLoad";
+import { LIST_LOAD_FAILED_MESSAGE, requireOkResponseWhen } from "../listLoad";
 import { toUserRows, type UserResponseItem } from "./toUserRows";
 import {
 	type CreateUserInput,
@@ -25,6 +25,7 @@ export function UsersPageContainer({
 	const [loaded, setLoaded] = useState(false);
 	const emptyStateEnabled = useEmptyStateFlag();
 	const load = useCallback(async () => {
+		const checkResponse = requireOkResponseWhen(emptyStateEnabled);
 		try {
 			const [
 				userResponse,
@@ -32,13 +33,13 @@ export function UsersPageContainer({
 				positionResponse,
 				roleResponse,
 			] = await Promise.all([
-				fetch("/api/users").then(requireOkResponse),
-				fetch("/api/organizations").then(requireOkResponse),
-				fetch("/api/positions").then(requireOkResponse),
-				fetch("/api/roles").then(requireOkResponse),
+				fetch("/api/users").then(checkResponse),
+				fetch("/api/organizations").then(checkResponse),
+				fetch("/api/positions").then(checkResponse),
+				fetch("/api/roles").then(checkResponse),
 			]);
 			if (currentUser.roleKind === "superUser") {
-				const tenantResponse = requireOkResponse(await fetch("/api/tenants"));
+				const tenantResponse = checkResponse(await fetch("/api/tenants"));
 				const tenantBody = (await tenantResponse.json()) as {
 					tenants: TenantOption[];
 				};
@@ -107,8 +108,9 @@ export function UsersPageContainer({
 				}),
 			);
 			setLoaded(true);
-		} catch {
-			if (emptyStateEnabled) setErrorMessage(LIST_LOAD_FAILED_MESSAGE);
+		} catch (error) {
+			if (!emptyStateEnabled) throw error;
+			setErrorMessage(LIST_LOAD_FAILED_MESSAGE);
 		}
 	}, [currentUser.roleKind, emptyStateEnabled]);
 	useEffect(() => {
