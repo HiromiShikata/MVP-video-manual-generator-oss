@@ -141,11 +141,46 @@ describe("createManualDocument", () => {
 });
 
 describe("createManualDocument step headings", () => {
+	it("keeps numbered instructions and omits headings when step scenes are disabled", () => {
+		const result = createManualDocument({
+			...validInput,
+			stepScenesEnabled: false,
+			steps: [
+				{
+					...validInput.steps[0],
+					instruction: "1. Open the settings page",
+					heading: "Save the file",
+				},
+			],
+		} as Parameters<typeof createManualDocument>[0] & {
+			stepScenesEnabled: boolean;
+		});
+
+		expect(result).toEqual({
+			status: "ok",
+			document: {
+				manualId,
+				manualVersionNumber: 2,
+				prerequisites: ["Open the application", "Sign in"],
+				completionCriteria: "The task is complete",
+				steps: [
+					{
+						stepNumber: 1,
+						instruction: "1. Open the settings page",
+						sceneRecordingId: firstRecordingId,
+						sceneRecordingOffsetSeconds: 0,
+					},
+				],
+			},
+		});
+	});
+
 	it.each([
 		{
 			name: "a heading is given",
 			input: {
 				...validInput,
+				stepScenesEnabled: true,
 				steps: [
 					{ ...validInput.steps[0], heading: "Save the file" },
 					{ ...validInput.steps[1], heading: "Close the dialog" },
@@ -181,6 +216,7 @@ describe("createManualDocument step headings", () => {
 			name: "an empty heading is stored as no heading",
 			input: {
 				...validInput,
+				stepScenesEnabled: true,
 				steps: [{ ...validInput.steps[0], heading: "" }],
 			},
 			expected: {
@@ -194,6 +230,7 @@ describe("createManualDocument step headings", () => {
 			name: "a whitespace-only heading is stored as no heading",
 			input: {
 				...validInput,
+				stepScenesEnabled: true,
 				steps: [{ ...validInput.steps[0], heading: " \t" }],
 			},
 			expected: {

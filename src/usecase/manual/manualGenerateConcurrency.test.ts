@@ -64,6 +64,7 @@ const createFakes = (versionSaveFailuresBeforeSuccess: number) => {
 			return listCount;
 		},
 		deps: {
+			stepScenesEnabled: true,
 			sourceReader: { readManualSource: async () => source },
 			frameSource: {
 				listRecordingFrameOffsets: async () =>

@@ -175,4 +175,53 @@ describe("ManualPage", () => {
 			screen.getByRole("img", { name: "Open the report" }),
 		).toHaveAttribute("src", "/scene/report.png");
 	});
+
+	it.each([
+		{ name: "disabled", stepScenesEnabled: false, headingVisible: false },
+		{ name: "enabled", stepScenesEnabled: true, headingVisible: true },
+	])(
+		"passes the step heading to the screen only when step scenes are $name",
+		async ({ stepScenesEnabled, headingVisible }) => {
+			vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+				const requestUrl = input instanceof Request ? input.url : String(input);
+				if (requestUrl.endsWith("/api/manuals"))
+					return Response.json(monthlyReportSummary);
+				return Response.json({
+					...manualDetailBody(false),
+					document: {
+						...manualDetailBody(false).document,
+						steps: [
+							{
+								stepNumber: 1,
+								heading: "Save the file",
+								instruction: "Open the report",
+								sceneRecordingOffsetSeconds: 10,
+								sceneImageUrl: "/scene/report.png",
+							},
+						],
+					},
+				});
+			});
+
+			render(
+				<ManualPage
+					selectedManualId="manual-1"
+					stepScenesEnabled={stepScenesEnabled}
+				/>,
+			);
+			await waitFor(() =>
+				expect(screen.getByText("Open the report")).toBeInTheDocument(),
+			);
+			if (headingVisible) {
+				expect(
+					screen.getByRole("heading", { level: 3, name: "Save the file" }),
+				).toBeInTheDocument();
+			} else {
+				expect(screen.queryByText("Save the file")).toBeNull();
+				expect(
+					screen.getByRole("heading", { level: 3, name: "Open the report" }),
+				).toBeInTheDocument();
+			}
+		},
+	);
 });

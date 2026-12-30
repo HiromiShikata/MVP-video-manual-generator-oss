@@ -93,6 +93,7 @@ const createFakes = (
 		stepWriterInputs,
 		savedVersions,
 		deps: {
+			stepScenesEnabled: true,
 			sourceReader: { readManualSource: async () => source },
 			frameSource: {
 				listRecordingFrameOffsets: async () =>

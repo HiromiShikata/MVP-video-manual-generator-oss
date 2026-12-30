@@ -75,11 +75,14 @@ const createFetch = (response: { status: number; body: string }) => {
 	return { fetch, calls };
 };
 
-const createWriter = (fetch: OpenAiFetch) =>
+const createWriter = (fetch: OpenAiFetch, stepScenesEnabled?: boolean) =>
 	new OpenAiManualStepWriter({
 		apiKey: "test-key",
 		model: openAiManualStepModel,
 		fetch,
+		...(stepScenesEnabled === undefined ? {} : { stepScenesEnabled }),
+	} as ConstructorParameters<typeof OpenAiManualStepWriter>[0] & {
+		stepScenesEnabled?: boolean;
 	});
 
 const requestPayload = (input: RequestInputItem[]): Record<string, unknown> => {
@@ -163,6 +166,27 @@ describe("OpenAiManualStepWriter request", () => {
 		expect(body.text.format.strict).toBe(true);
 		expect(body.text.format.schema.additionalProperties).toBe(false);
 	});
+
+	it("uses the origin schema and instructions when step scenes are disabled", async () => {
+		const { fetch, calls } = createFetch({
+			status: 200,
+			body: JSON.stringify(wrapOutputText(JSON.stringify(validDraft))),
+		});
+
+		await createWriter(fetch, false).writeManualStepDraft({
+			...source,
+			frames: sceneFrames,
+			transcripts: sceneTranscripts,
+		});
+
+		const body = JSON.parse(calls[0]?.init.body ?? "{}");
+		const stepSchema = body.text.format.schema.properties.steps.items;
+		expect(stepSchema.required).not.toContain("heading");
+		expect(stepSchema.properties).not.toHaveProperty("heading");
+		expect(body.instructions).not.toContain(
+			"MUST be exactly the recordingId and offsetSeconds of one supplied frame",
+		);
+	});
 });
 
 describe("OpenAiManualStepWriter response mapping", () => {
@@ -172,7 +196,7 @@ describe("OpenAiManualStepWriter response mapping", () => {
 			body: JSON.stringify(wrapOutputText(JSON.stringify(validDraft))),
 		});
 
-		const draft = await createWriter(fetch).writeManualStepDraft(source);
+		const draft = await createWriter(fetch, true).writeManualStepDraft(source);
 
 		expect(draft).toEqual({
 			prerequisites: ["Sign in"],
@@ -291,9 +315,14 @@ const requestParts = (input: RequestInputItem[]): RequestInputPart[] =>
 
 const parseRequestBody = (frames: ManualFrame[]) =>
 	JSON.parse(
-		buildOpenAiManualStepRequestBody(
+		(buildOpenAiManualStepRequestBody as unknown as (
+			source: ManualSource,
+			model: string,
+			stepScenesEnabled?: boolean,
+		) => string)(
 			sceneSource(frames),
 			openAiManualStepModel,
+			true,
 		),
 	) as {
 		input: RequestInputItem[];

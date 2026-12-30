@@ -98,6 +98,7 @@ const limitReachedResult: CountOperationResult = {
 };
 
 type FakeOptions = {
+	stepScenesEnabled?: boolean;
 	source?: ManualSource;
 	draft?: ManualStepDraft;
 	drafts?: ManualStepDraft[];
@@ -120,7 +121,10 @@ type FakeOptions = {
 const createFakes = (options: FakeOptions = {}) => {
 	const writes: string[] = [];
 	const stepWriterCalls: ManualSourceWithFrames[] = [];
+	const frameOffsetReads: RecordingId[] = [];
 	const frameReads: number[] = [];
+	const segmentListReads: RecordingId[] = [];
+	const audioReads: RecordingId[] = [];
 	const recordingFrames = options.recordingFrames ?? [
 		frameAt(RECORDING_ID, 10),
 		frameAt(RECORDING_ID, 15),
@@ -208,10 +212,12 @@ const createFakes = (options: FakeOptions = {}) => {
 				recordingId,
 			}: {
 				recordingId: RecordingId;
-			}) =>
-				recordingFrames
+			}) => {
+				frameOffsetReads.push(recordingId);
+				return recordingFrames
 					.filter((frame) => frame.recordingId === recordingId)
 					.map((frame) => frame.offsetSeconds),
+			},
 			readRecordingFrame: async ({
 				recordingId,
 				offsetSeconds,
@@ -230,10 +236,14 @@ const createFakes = (options: FakeOptions = {}) => {
 			},
 		},
 		recordingSegmentSource: {
-			listSegments: async () => recordingSegments,
+			listSegments: async (recordingId) => {
+				segmentListReads.push(recordingId);
+				return recordingSegments;
+			},
 		},
 		recordingAudioSource: {
-			readRecordingSegments: async (_recordingId: string) => {
+			readRecordingSegments: async (recordingId: string) => {
+				audioReads.push(recordingId as RecordingId);
 				if (options.audioReadError === true) {
 					throw new Error("audio store unavailable");
 				}
@@ -245,11 +255,17 @@ const createFakes = (options: FakeOptions = {}) => {
 		consumeDailyOperation,
 		manualIdGenerator: { generateManualId: () => NEW_MANUAL_ID },
 		clock: { now: () => NOW },
-	};
+		...(options.stepScenesEnabled === undefined
+			? {}
+			: { stepScenesEnabled: options.stepScenesEnabled }),
+	} as ManualGenerateDependencies & { stepScenesEnabled?: boolean };
 	return {
 		dependencies,
 		writes,
 		frameReads,
+		frameOffsetReads,
+		segmentListReads,
+		audioReads,
 		consumeDailyOperation,
 		stepWriterCalls,
 		transcribeRecordingSegment,
@@ -541,6 +557,7 @@ describe("manualGenerate", () => {
 	describe("recording transcripts", () => {
 		it("passes transcripts for overlapping segments to the step writer", async () => {
 			const { dependencies, stepWriterCalls } = createFakes({
+				stepScenesEnabled: true,
 				source: {
 					...validSource,
 					occurrences: [
@@ -579,6 +596,7 @@ describe("manualGenerate", () => {
 
 		it("omits a failed transcript, logs its sequence number, and continues with frames", async () => {
 			const { dependencies, stepWriterCalls, logError } = createFakes({
+				stepScenesEnabled: true,
 				transcriptionErrors: [2],
 			});
 
@@ -602,6 +620,7 @@ describe("manualGenerate", () => {
 				logError,
 				stepWriterCalls,
 			} = createFakes({
+				stepScenesEnabled: true,
 				audioReadError: true,
 				source: {
 					...validSource,
@@ -625,6 +644,7 @@ describe("manualGenerate", () => {
 
 		it("logs a segment whose audio is missing and keeps the transcripts of the other segments", async () => {
 			const { dependencies, logError, stepWriterCalls } = createFakes({
+				stepScenesEnabled: true,
 				recordingAudioSegments: [
 					{
 						recordingId: RECORDING_ID,
@@ -664,6 +684,7 @@ describe("manualGenerate", () => {
 
 		it("does not transcribe segments after a segment without duration", async () => {
 			const { dependencies, transcribeRecordingSegment } = createFakes({
+				stepScenesEnabled: true,
 				source: {
 					...validSource,
 					occurrences: [
@@ -705,6 +726,7 @@ describe("manualGenerate", () => {
 
 		it("does not transcribe when a recording has no usable frame", async () => {
 			const { dependencies, transcribeRecordingSegment } = createFakes({
+				stepScenesEnabled: true,
 				recordingFrames: [],
 			});
 
@@ -717,6 +739,7 @@ describe("manualGenerate", () => {
 
 		it("passes no transcripts when no segment overlaps", async () => {
 			const { dependencies, stepWriterCalls } = createFakes({
+				stepScenesEnabled: true,
 				source: {
 					...validSource,
 					occurrences: [
@@ -745,6 +768,7 @@ describe("manualGenerate step scene frames", () => {
 		"accepts a step whose offset $offset equals a supplied frame offset",
 		async ({ offset }) => {
 			const { dependencies, writes } = createFakes({
+				stepScenesEnabled: true,
 				recordingFrames: scenesFrames,
 				draft: createDraft({
 					...defaultStep,
@@ -767,6 +791,7 @@ describe("manualGenerate step scene frames", () => {
 		const rejectedStep = { ...defaultStep, sceneRecordingOffsetSeconds: 15 };
 		const correctedStep = { ...defaultStep, sceneRecordingOffsetSeconds: 12 };
 		const { dependencies, writes, stepWriterCalls } = createFakes({
+			stepScenesEnabled: true,
 			recordingFrames: scenesFrames,
 			drafts: [createDraft(rejectedStep), createDraft(correctedStep)],
 		});
@@ -788,6 +813,7 @@ describe("manualGenerate step scene frames", () => {
 	it("returns stepOutsideOccurrence and writes nothing when the re-ask still has no matching frame", async () => {
 		const rejectedStep = { ...defaultStep, sceneRecordingOffsetSeconds: 15 };
 		const { dependencies, writes, stepWriterCalls } = createFakes({
+			stepScenesEnabled: true,
 			recordingFrames: scenesFrames,
 			drafts: [createDraft(rejectedStep), createDraft(rejectedStep)],
 		});
@@ -805,6 +831,7 @@ describe("manualGenerate step scene frames", () => {
 			frameAt(RECORDING_ID, index + 1),
 		);
 		const { dependencies, stepWriterCalls, frameReads } = createFakes({
+			stepScenesEnabled: true,
 			recordingFrames: longRecordingFrames,
 			source: {
 				...validSource,
@@ -830,6 +857,7 @@ describe("manualGenerate step scene frames", () => {
 
 	it("gives the step writer only the frames inside the occurrence ranges", async () => {
 		const { dependencies, stepWriterCalls } = createFakes({
+			stepScenesEnabled: true,
 			recordingFrames: [
 				frameAt(RECORDING_ID, 5),
 				frameAt(RECORDING_ID, 12),
@@ -855,6 +883,7 @@ describe("manualGenerate step scene frames", () => {
 
 	it("uses the frame at exactly the step offset", async () => {
 		const { dependencies, stepWriterCalls } = createFakes({
+			stepScenesEnabled: true,
 			recordingFrames: [frameAt(RECORDING_ID, 12), frameAt(RECORDING_ID, 18)],
 			draft: createDraft({ ...defaultStep, sceneRecordingOffsetSeconds: 18 }),
 		});
@@ -864,5 +893,41 @@ describe("manualGenerate step scene frames", () => {
 		expect(
 			stepWriterCalls[0]?.frames?.some((frame) => frame.offsetSeconds === 18),
 		).toBe(true);
+	});
+});
+
+describe("manualGenerate with manual-step-scenes disabled", () => {
+	it("writes one draft without reading frames or transcripts", async () => {
+		const {
+			dependencies,
+			stepWriterCalls,
+			frameReads,
+			frameOffsetReads,
+			segmentListReads,
+			audioReads,
+			transcribeRecordingSegment,
+		} =
+			createFakes({
+				stepScenesEnabled: false,
+				draft: createDraft({
+					...defaultStep,
+					sceneRecordingOffsetSeconds: 999,
+				}),
+			});
+
+		const result = await manualGenerate(dependencies)({
+			...request,
+			countRegeneration: false,
+		});
+
+		expect(result).toMatchObject({ status: "ok" });
+		expect(stepWriterCalls).toHaveLength(1);
+		expect(stepWriterCalls[0]).not.toHaveProperty("frames");
+		expect(stepWriterCalls[0]).not.toHaveProperty("transcripts");
+		expect(frameReads).toEqual([]);
+		expect(frameOffsetReads).toEqual([]);
+		expect(segmentListReads).toEqual([]);
+		expect(audioReads).toEqual([]);
+		expect(transcribeRecordingSegment).not.toHaveBeenCalled();
 	});
 });
