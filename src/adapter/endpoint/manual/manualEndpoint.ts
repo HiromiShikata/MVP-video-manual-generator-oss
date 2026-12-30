@@ -33,6 +33,7 @@ export type ManualEndpointDependencies = {
 			>
 		>;
 	manualLookup: ManualLookup;
+	featureFlags: ReadonlySet<string>;
 	manualDocumentStore: ManualDocumentStore;
 	manualVideoStore: ManualVideoStore;
 	manualVideoReader: ManualVideoReader;

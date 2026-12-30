@@ -11,6 +11,7 @@ export type WorkListEndpointDependencies = {
 	recordingRepository: RecordingRepository;
 	userDirectory: UserDirectory;
 	viewerResolver: (request: Request) => Promise<User | null>;
+	featureFlags?: ReadonlySet<string>;
 };
 
 export const handleWorkListRequest = async (
@@ -29,6 +30,7 @@ export const handleWorkListRequest = async (
 		workListRepository: dependencies.workListRepository,
 		recordingRepository: dependencies.recordingRepository,
 		userDirectory: dependencies.userDirectory,
+		featureFlags: dependencies.featureFlags,
 	})(viewer);
 	if (result.status === "forbidden")
 		return Response.json({ error: "viewerNotActive" }, { status: 403 });

@@ -5,4 +5,7 @@ export type D1Statement = {
 	all<T>(): Promise<D1Result<T>>;
 	run(): Promise<unknown>;
 };
-export type D1Database = { prepare(query: string): D1Statement };
+export type D1Database = {
+	prepare(query: string): D1Statement;
+	batch?(statements: D1Statement[]): Promise<unknown>;
+};

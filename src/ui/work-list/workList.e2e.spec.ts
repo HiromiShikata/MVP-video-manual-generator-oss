@@ -1,9 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import {
-	e2eDisplayName,
-	e2eLoginEmail,
-	e2eLoginPassword,
-} from "../../e2e/loginFixture";
+import { e2eDisplayName } from "../../e2e/loginFixture";
 
 const workListFlagOn = (process.env.E2E_FEATURE_FLAGS ?? "")
 	.split(",")
@@ -12,9 +8,6 @@ const workListFlagOn = (process.env.E2E_FEATURE_FLAGS ?? "")
 
 const logIn = async (page: Page) => {
 	await page.goto("/");
-	await page.getByLabel("メールアドレス").fill(e2eLoginEmail);
-	await page.getByLabel("パスワード").fill(e2eLoginPassword);
-	await page.getByRole("button", { name: "ログイン" }).click();
 	await expect(page.getByRole("banner")).toContainText(e2eDisplayName);
 };
 

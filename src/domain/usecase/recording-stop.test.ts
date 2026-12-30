@@ -11,6 +11,7 @@ const user = (userId = "recorder"): User => ({
 	loginEmail: `${userId}@example.com`,
 	roleIds: [],
 	userOrganizationPositions: [],
+	userOrganizations: [],
 	accountStatus: "active",
 });
 const base: Recording = {

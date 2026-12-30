@@ -4,6 +4,14 @@ import type { RecordingId, TenantId, UserId } from "../shared/ids";
 import type { User } from "../user/User";
 import { recordingWorkOccurrenceList } from "./recording-work-occurrence-list";
 
+const recordingWorkOccurrenceListWithFeatureFlags =
+	recordingWorkOccurrenceList as unknown as (
+		deps: Parameters<typeof recordingWorkOccurrenceList>[0],
+		viewer: User,
+		recordingId: RecordingId,
+		featureFlags: ReadonlySet<string>,
+	) => ReturnType<typeof recordingWorkOccurrenceList>;
+
 const viewer: User = {
 	userId: "viewer" as UserId,
 	tenantId: "tenant" as TenantId,
@@ -11,6 +19,7 @@ const viewer: User = {
 	loginEmail: "viewer@example.com",
 	roleIds: [],
 	userOrganizationPositions: [],
+	userOrganizations: [],
 	accountStatus: "active",
 };
 const recording: Recording = {
@@ -73,6 +82,53 @@ describe("recordingWorkOccurrenceList", () => {
 				recording.recordingId,
 			);
 			expect(result).toEqual(expected);
+		},
+	);
+
+	it.each([
+		{ featureFlags: new Set<string>(), expectedStatus: "error" },
+		{ featureFlags: new Set(["user-edit"]), expectedStatus: "ok" },
+	])(
+		"applies the user-edit flag to viewable organization access: $expectedStatus",
+		async ({ featureFlags, expectedStatus }) => {
+			const organizationViewer = {
+				...viewer,
+				userOrganizations: [{ userId: viewer.userId, organizationId: "org-1" }],
+			};
+			const recorder = {
+				...viewer,
+				userId: "recorder" as UserId,
+				userOrganizationPositions: [
+					{
+						userId: "recorder" as UserId,
+						organizationId: "org-1",
+						positionId: "pos-1",
+					},
+				],
+			};
+			const result = await recordingWorkOccurrenceListWithFeatureFlags(
+				{
+					recordingRepository: {
+						findRecordingById: async () => ({
+							...recording,
+							recorderUserId: recorder.userId,
+						}),
+					},
+					workOccurrenceRepository: {
+						listByRecordingId: async () => occurrences,
+					},
+					userDirectory: {
+						findUserById: async () => recorder,
+						listPositionsByTenantId: async () => [],
+						listRolesByTenantId: async () => [],
+						listSuperUserRoles: async () => [],
+					},
+				} as never,
+				organizationViewer,
+				recording.recordingId,
+				featureFlags,
+			);
+			expect(result.status).toBe(expectedStatus);
 		},
 	);
 });

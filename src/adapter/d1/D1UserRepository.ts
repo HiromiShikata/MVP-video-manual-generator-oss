@@ -10,12 +10,13 @@ const map = (row: Record<string, unknown>): User => ({
 	loginEmail: row.login_email as string,
 	roleIds: [],
 	userOrganizationPositions: [],
+	userOrganizations: [],
 	accountStatus: row.account_status as User["accountStatus"],
 });
 export class D1UserRepository implements UserRepository {
 	constructor(private readonly database: D1Database) {}
 	private async withRelatedRows(user: User): Promise<User> {
-		const [roles, positions] = await Promise.all([
+		const [roles, positions, organizations] = await Promise.all([
 			this.database
 				.prepare("SELECT user_id, role_id FROM user_roles WHERE user_id = ?")
 				.bind(user.userId)
@@ -30,6 +31,12 @@ export class D1UserRepository implements UserRepository {
 					organization_id: string;
 					position_id: string;
 				}>(),
+			this.database
+				.prepare(
+					"SELECT user_id, organization_id FROM user_organizations WHERE user_id = ?",
+				)
+				.bind(user.userId)
+				.all<{ user_id: string; organization_id: string }>(),
 		]);
 		return {
 			...user,
@@ -40,6 +47,10 @@ export class D1UserRepository implements UserRepository {
 				userId: row.user_id,
 				organizationId: row.organization_id,
 				positionId: row.position_id,
+			})),
+			userOrganizations: organizations.results.map((row) => ({
+				userId: row.user_id,
+				organizationId: row.organization_id,
 			})),
 		};
 	}
@@ -104,5 +115,54 @@ export class D1UserRepository implements UserRepository {
 					assignment.positionId,
 				)
 				.run();
+		for (const organization of input.user.userOrganizations ?? [])
+			await this.database
+				.prepare(
+					"INSERT INTO user_organizations (user_id, organization_id) VALUES (?, ?)",
+				)
+				.bind(input.user.userId, organization.organizationId)
+				.run();
+	}
+	async updateUserAssignments(input: { user: User }) {
+		const statements = [
+			this.database
+				.prepare("DELETE FROM user_roles WHERE user_id = ?")
+				.bind(input.user.userId),
+			this.database
+				.prepare("DELETE FROM user_organization_positions WHERE user_id = ?")
+				.bind(input.user.userId),
+			this.database
+				.prepare("DELETE FROM user_organizations WHERE user_id = ?")
+				.bind(input.user.userId),
+		];
+		for (const roleId of input.user.roleIds)
+			statements.push(
+				this.database
+					.prepare("INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)")
+					.bind(input.user.userId, roleId),
+			);
+		for (const assignment of input.user.userOrganizationPositions)
+			statements.push(
+				this.database
+					.prepare(
+						"INSERT INTO user_organization_positions (user_id, organization_id, position_id) VALUES (?, ?, ?)",
+					)
+					.bind(
+						input.user.userId,
+						assignment.organizationId,
+						assignment.positionId,
+					),
+			);
+		for (const organization of input.user.userOrganizations)
+			statements.push(
+				this.database
+					.prepare(
+						"INSERT INTO user_organizations (user_id, organization_id) VALUES (?, ?)",
+					)
+					.bind(input.user.userId, organization.organizationId),
+			);
+		if (this.database.batch !== undefined)
+			await this.database.batch(statements);
+		else for (const statement of statements) await statement.run();
 	}
 }

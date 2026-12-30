@@ -10,6 +10,7 @@ const viewer: User = {
 	loginEmail: "user@example.com",
 	roleIds: [],
 	userOrganizationPositions: [],
+	userOrganizations: [],
 	accountStatus: "active",
 };
 const dependencies = (resolvedViewer: User | null = viewer) => ({
@@ -41,6 +42,7 @@ const dependencies = (resolvedViewer: User | null = viewer) => ({
 	},
 	clock: () => new Date("2026-12-23T00:00:00Z"),
 	idGenerator: () => "recording" as RecordingId,
+	featureFlags: new Set<string>(),
 });
 
 const json = async (response: Response) => response.json();
@@ -219,6 +221,50 @@ describe("handleRecordingRequest", () => {
 			},
 		]);
 	});
+
+	it.each([
+		{ featureFlags: new Set<string>(), expectedStatus: 404 },
+		{ featureFlags: new Set(["user-edit"]), expectedStatus: 200 },
+	])(
+		"applies the user-edit flag to viewable organization access: $expectedStatus",
+		async ({ featureFlags, expectedStatus }) => {
+			const deps = dependencies({
+				...viewer,
+				userOrganizations: [{ userId: viewer.userId, organizationId: "org-1" }],
+			});
+			deps.featureFlags = featureFlags;
+			deps.recordingRepository.findRecordingById.mockResolvedValue({
+				recordingId: "recording",
+				recorderUserId: "recorder",
+				startedAt: "2026-12-23T00:00:00Z",
+				stoppedAt: "2026-12-23T01:00:00Z",
+				recordingStatus: "saved",
+			});
+			deps.userDirectory.findUserById.mockResolvedValue({
+				...viewer,
+				userId: "recorder" as UserId,
+				userOrganizationPositions: [
+					{
+						userId: "recorder" as UserId,
+						organizationId: "org-1",
+						positionId: "pos-1",
+					},
+				],
+			});
+			(
+				deps as typeof deps & { workOccurrenceRepository: unknown }
+			).workOccurrenceRepository = {
+				listByRecordingId: vi.fn().mockResolvedValue([]),
+			};
+			const response = await handleRecordingRequest(
+				new Request(
+					"https://example.test/api/recordings/recording/work-occurrences",
+				),
+				deps,
+			);
+			expect(response?.status).toBe(expectedStatus);
+		},
+	);
 
 	it.each([
 		{ name: "not found", storedRecording: null, expectedStatus: 404 },

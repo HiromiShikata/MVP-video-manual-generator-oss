@@ -20,6 +20,8 @@ describe("role creation", () => {
 				"shareKnowledge",
 				"registerUser",
 				"viewAcrossOrganizations",
+				"manageProficiency",
+				"exportProficiency",
 			],
 		});
 	});
@@ -29,7 +31,12 @@ describe("role creation", () => {
 			roleKind: "tenantAdministrator",
 			tenantId,
 			roleName: "Owner",
-			permissionCodes: ["shareKnowledge", "registerUser"],
+			permissionCodes: [
+				"shareKnowledge",
+				"registerUser",
+				"manageProficiency",
+				"exportProficiency",
+			],
 		});
 	});
 

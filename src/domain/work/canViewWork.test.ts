@@ -13,6 +13,7 @@ const user = (userId: string, tenantId: string): User =>
 		loginEmail: `${userId}@example.com`,
 		roleIds: [],
 		userOrganizationPositions: [],
+		userOrganizations: [],
 		accountStatus: "active",
 	}) as User;
 const position = (positionId: string, tenantId: string, positionRank: number) =>
@@ -38,6 +39,59 @@ describe("work visibility", () => {
 	const viewer = user("viewer", "tenant-1");
 	const stoppedAccountStatus: AccountStatus = "stopped";
 	const unknownAccountStatus = "unknown" as unknown as AccountStatus;
+
+	it("returns true when one recorder is visible through a viewable organization", () => {
+		const viewableRecorder = {
+			...user("recorder", "tenant-1"),
+			userOrganizationPositions: [
+				{
+					userId: "recorder",
+					organizationId: "organization-1",
+					positionId: "position-1",
+				},
+			],
+		};
+		expect(
+			canViewWork({
+				viewer: {
+					...viewer,
+					userOrganizations: [
+						{ userId: "viewer", organizationId: "organization-1" },
+					],
+				},
+				workRecorders: [user("unviewable", "tenant-2"), viewableRecorder],
+				positions: [position("position-1", "tenant-1", 1)],
+				roles: [],
+			}),
+		).toBe(true);
+	});
+
+	it("returns false when no recorder is visible through a viewable organization", () => {
+		expect(
+			canViewWork({
+				viewer: {
+					...viewer,
+					userOrganizations: [
+						{ userId: "viewer", organizationId: "organization-2" },
+					],
+				},
+				workRecorders: [
+					{
+						...user("recorder", "tenant-1"),
+						userOrganizationPositions: [
+							{
+								userId: "recorder",
+								organizationId: "organization-1",
+								positionId: "position-1",
+							},
+						],
+					},
+				],
+				positions: [position("position-1", "tenant-1", 1)],
+				roles: [],
+			}),
+		).toBe(false);
+	});
 
 	it.each([
 		{

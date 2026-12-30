@@ -1,16 +1,8 @@
 import { expect, test } from "@playwright/test";
-import {
-	e2eDisplayName,
-	e2eLoginEmail,
-	e2eLoginPassword,
-	e2eTenantName,
-} from "../../e2e/loginFixture";
+import { e2eDisplayName, e2eTenantName } from "../../e2e/loginFixture";
 
 test("manual route follows the manual feature flag", async ({ page }) => {
 	await page.goto("/");
-	await page.getByLabel("メールアドレス").fill(e2eLoginEmail);
-	await page.getByLabel("パスワード").fill(e2eLoginPassword);
-	await page.getByRole("button", { name: "ログイン" }).click();
 	await expect(page.getByRole("banner")).toContainText(e2eTenantName);
 	await expect(page.getByRole("banner")).toContainText(e2eDisplayName);
 	await page.getByRole("link", { name: "マニュアル" }).click();

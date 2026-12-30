@@ -81,21 +81,22 @@ describe("parseEnvironmentName", () => {
 });
 
 describe("FEATURE_FLAGS deployment declarations", () => {
-	it("enables every released feature in production and in the default environment", () => {
+	it("enables brand, user-edit, skill-map and empty-state only in staging", () => {
 		const expectedFeatureFlags = "manual,recording,work-list,work-sharing";
+		const expectedStagingFeatureFlags = `${expectedFeatureFlags},brand,user-edit,skill-map,empty-state`;
 
 		expect(declaredWranglerConfig.vars?.FEATURE_FLAGS).toBe(
 			expectedFeatureFlags,
 		);
+		expect(declaredWranglerConfig.env.staging.vars?.FEATURE_FLAGS).toBe(
+			expectedStagingFeatureFlags,
+		);
 		expect(declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS).toBe(
 			expectedFeatureFlags,
 		);
-	});
-
-	it("enables the brand and empty-state flags in staging only", () => {
-		expect(declaredWranglerConfig.env.staging.vars?.FEATURE_FLAGS).toBe(
-			"manual,recording,work-list,work-sharing,brand,empty-state",
-		);
+		expect(
+			declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS,
+		).not.toContain("user-edit");
 		expect(
 			declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS,
 		).not.toContain("brand");

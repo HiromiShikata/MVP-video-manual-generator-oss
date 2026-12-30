@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { EmptyListLine } from "../EmptyListLine";
+import { UserEditDialog } from "./UserEditDialog";
 export type UserRow = {
+	userId?: string;
 	displayName: string;
 	loginEmail: string;
 	organizationNames: string[];
@@ -8,6 +10,9 @@ export type UserRow = {
 	roleName: string;
 	todayUsageCount: number;
 	accountStatus: "active" | "stopped";
+	roleIds?: string[];
+	userOrganizationPositions?: { organizationId: string; positionId: string }[];
+	userOrganizations?: { organizationId: string }[];
 };
 export type OrganizationOption = {
 	organizationId: string;
@@ -25,6 +30,12 @@ export type CreateUserInput = {
 	roleId: string;
 	tenantId?: string;
 };
+export type UpdateUserInput = {
+	userId: string;
+	roleIds: string[];
+	userOrganizationPositions: { organizationId: string; positionId: string }[];
+	userOrganizations: { organizationId: string }[];
+};
 export function UsersPage({
 	users,
 	loaded = true,
@@ -34,6 +45,9 @@ export function UsersPage({
 	tenants,
 	onCreateUser,
 	errorMessage,
+	userEditEnabled = false,
+	canEditUsers = false,
+	onUpdateUser,
 }: {
 	users: UserRow[];
 	loaded?: boolean;
@@ -43,6 +57,9 @@ export function UsersPage({
 	tenants?: TenantOption[];
 	onCreateUser?: (input: CreateUserInput) => void;
 	errorMessage?: string;
+	userEditEnabled?: boolean;
+	canEditUsers?: boolean;
+	onUpdateUser?: (input: UpdateUserInput) => Promise<string | undefined>;
 }) {
 	const [formOpen, setFormOpen] = useState(false);
 	const [nameError, setNameError] = useState(false);
@@ -55,6 +72,20 @@ export function UsersPage({
 		roleId: "",
 		...(tenants === undefined ? {} : { tenantId: "" }),
 	});
+	const [editingUserId, setEditingUserId] = useState<string>();
+	const editingUser = users.find(
+		(user): user is UserRow & { userId: string } =>
+			user.userId !== undefined && user.userId === editingUserId,
+	);
+	const userColumns = [
+		"名前",
+		"メールアドレス",
+		"組織",
+		"役職",
+		"ロール",
+		"今日の利用",
+		"状態",
+	];
 	const update = (field: keyof CreateUserInput, value: string) =>
 		setForm((current) => ({ ...current, [field]: value }));
 	return (
@@ -199,15 +230,7 @@ export function UsersPage({
 				<table className="block w-full text-left text-sm md:table">
 					<thead className="!hidden border-b border-neutral-200 bg-neutral-50 md:!table-header-group">
 						<tr>
-							{[
-								"名前",
-								"メールアドレス",
-								"組織",
-								"役職",
-								"ロール",
-								"今日の利用",
-								"状態",
-							].map((header) => (
+							{userColumns.map((header) => (
 								<th
 									key={header}
 									scope="col"
@@ -216,12 +239,17 @@ export function UsersPage({
 									{header}
 								</th>
 							))}
+							{userEditEnabled && canEditUsers ? (
+								<th scope="col">
+									<span className="sr-only">操作</span>
+								</th>
+							) : null}
 						</tr>
 					</thead>
 					<tbody className="block md:table-row-group">
 						{users.map((user) => (
 							<tr
-								key={user.loginEmail}
+								key={user.userId ?? user.loginEmail}
 								className="block border-b border-neutral-100 md:table-row"
 							>
 								<td
@@ -244,7 +272,7 @@ export function UsersPage({
 										{user.organizationNames.map((name) => (
 											<span
 												key={name}
-												className="mr-1 rounded-full bg-neutral-100 px-2 py-1 text-xs"
+												className="mr-1 whitespace-nowrap rounded-full bg-neutral-100 px-2 py-1 text-xs"
 											>
 												{name}
 											</span>
@@ -259,7 +287,7 @@ export function UsersPage({
 										{user.positionNames.map((name) => (
 											<span
 												key={name}
-												className="mr-1 rounded-full bg-neutral-100 px-2 py-1 text-xs"
+												className="mr-1 whitespace-nowrap rounded-full bg-neutral-100 px-2 py-1 text-xs"
 											>
 												{name}
 											</span>
@@ -282,15 +310,43 @@ export function UsersPage({
 									data-label="状態"
 									className="flex justify-between gap-4 px-4 py-2 before:shrink-0 before:font-normal before:text-neutral-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-4 md:before:hidden"
 								>
-									<span className="rounded-full border border-neutral-300 px-2 py-1 text-xs">
+									<span className="whitespace-nowrap rounded-full border border-neutral-300 px-2 py-1 text-xs">
 										{user.accountStatus === "active" ? "有効" : "停止"}
 									</span>
 								</td>
+								{userEditEnabled &&
+								canEditUsers &&
+								user.userId !== undefined ? (
+									<td className="px-4 py-2 md:table-cell">
+										<button
+											type="button"
+											className="whitespace-nowrap rounded border border-neutral-300 px-3 py-1 text-sm text-neutral-800"
+											onClick={() => setEditingUserId(user.userId)}
+										>
+											編集
+										</button>
+									</td>
+								) : null}
 							</tr>
 						))}
 					</tbody>
 				</table>
 			</div>
+			{editingUser !== undefined ? (
+				<UserEditDialog
+					key={editingUser.userId}
+					user={editingUser}
+					organizations={organizations}
+					positions={positions}
+					roles={roles}
+					onSave={async (input) => {
+						const message = await onUpdateUser?.(input);
+						if (message === undefined) setEditingUserId(undefined);
+						return message;
+					}}
+					onClose={() => setEditingUserId(undefined)}
+				/>
+			) : null}
 		</section>
 	);
 }

@@ -1,3 +1,4 @@
+import { USER_EDIT_FEATURE_FLAG } from "../../featureFlags";
 import { canViewRecording } from "../permission/canViewRecording";
 import type { Recording } from "../recording/Recording";
 import type { User } from "../user/User";
@@ -16,7 +17,11 @@ export const recordingList = async (
 		};
 	},
 	viewer: User,
+	featureFlags: ReadonlySet<string> = new Set(),
 ): Promise<Recording[]> => {
+	const visibilityViewer = featureFlags.has(USER_EDIT_FEATURE_FLAG)
+		? viewer
+		: { ...viewer, userOrganizations: [] };
 	const [positions, tenantRoles, superUserRoles] = await Promise.all([
 		deps.userDirectory.listPositionsByTenantId(viewer.tenantId),
 		deps.userDirectory.listRolesByTenantId(viewer.tenantId),
@@ -41,10 +46,10 @@ export const recordingList = async (
 	);
 	const tenantUsers = isSuperUser
 		? []
-		: await deps.userDirectory.listUsersByTenantId(viewer.tenantId);
+		: await deps.userDirectory.listUsersByTenantId(visibilityViewer.tenantId);
 	const candidateUserIds = tenantUsers.map((user) => user.userId);
 	if (!isSuperUser && !candidateUserIds.includes(viewer.userId))
-		candidateUserIds.push(viewer.userId);
+		candidateUserIds.push(visibilityViewer.userId);
 	const recordings = isSuperUser
 		? await deps.recordingRepository.listAllRecordings()
 		: (
@@ -67,7 +72,7 @@ export const recordingList = async (
 		if (
 			recorder !== null &&
 			canViewRecording({
-				viewer,
+				viewer: visibilityViewer,
 				recorder,
 				positions: typedPositions,
 				roles: typedRoles,

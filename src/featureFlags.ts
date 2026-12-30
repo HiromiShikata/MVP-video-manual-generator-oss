@@ -4,3 +4,5 @@ export const WORK_LIST_FEATURE_FLAG = "work-list";
 export const RECORDING_FEATURE_FLAG = "recording";
 export const BRAND_FEATURE_FLAG = "brand";
 export const EMPTY_STATE_FEATURE_FLAG = "empty-state";
+export const USER_EDIT_FEATURE_FLAG = "user-edit";
+export const SKILL_MAP_FEATURE_FLAG = "skill-map";

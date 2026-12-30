@@ -18,6 +18,7 @@ const viewer = (userId: string): User => ({
 	loginEmail: `${userId}@example.com`,
 	roleIds: [],
 	userOrganizationPositions: [],
+	userOrganizations: [],
 	accountStatus: "active",
 });
 
