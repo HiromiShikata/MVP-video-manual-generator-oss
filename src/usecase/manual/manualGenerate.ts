@@ -212,7 +212,7 @@ const readSuppliedTranscripts = async (
 export const manualGenerate =
 	(dependencies: ManualGenerateDependencies) =>
 	async (input: ManualGenerateInput): Promise<ManualGenerateResult> => {
-		const stepScenesEnabled = dependencies.stepScenesEnabled !== false;
+		const stepScenesEnabled = dependencies.stepScenesEnabled === true;
 		const source = await dependencies.sourceReader.readManualSource({
 			workId: input.workId,
 		});

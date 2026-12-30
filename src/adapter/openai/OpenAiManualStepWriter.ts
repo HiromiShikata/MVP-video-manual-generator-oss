@@ -119,7 +119,7 @@ const buildSceneInputParts = (source: ManualSource): OpenAiInputPart[] => [
 export const buildOpenAiManualStepRequestBody = (
 	source: ManualSource,
 	model: string,
-	stepScenesEnabled = true,
+	stepScenesEnabled = false,
 ): string =>
 	JSON.stringify({
 		model,
@@ -184,7 +184,7 @@ export const extractOpenAiOutputText = (responseBody: unknown): string => {
 
 export const parseManualStepDraft = (
 	outputText: string,
-	stepScenesEnabled = true,
+	stepScenesEnabled = false,
 ): ManualStepDraft => {
 	const parsed: unknown = JSON.parse(outputText);
 	if (
