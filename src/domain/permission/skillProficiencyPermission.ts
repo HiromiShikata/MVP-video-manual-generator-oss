@@ -1,3 +1,7 @@
+import {
+	canViewManual,
+	type ManualVisibilityInput,
+} from "../manual/canViewManual";
 import type { Position } from "../position/Position";
 import type { PermissionCode, Role } from "../role/Role";
 import type { User } from "../user/User";
@@ -90,3 +94,8 @@ export const canAnswerManualQuestion = ({
 	viewer.accountStatus === "active" &&
 	(sharerUserIds.includes(viewer.userId) ||
 		hasPermissionCode(viewer, roles, "manageProficiency"));
+
+export const canAskManualQuestion = ({
+	viewer,
+	manualTenantId,
+}: ManualVisibilityInput): boolean => canViewManual({ viewer, manualTenantId });
