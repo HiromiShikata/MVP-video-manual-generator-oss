@@ -94,6 +94,7 @@ describe("manual question answer", () => {
 				answeredByUserId,
 				answerText,
 				answeredAt: at,
+				isAnswererPermitted: true,
 			}),
 		).toEqual({ status: "error", reason });
 	});
@@ -105,6 +106,7 @@ describe("manual question answer", () => {
 				answeredByUserId,
 				answerText: "Right of the save button",
 				answeredAt: at,
+				isAnswererPermitted: true,
 			}),
 		).toEqual({
 			status: "ok",
@@ -124,6 +126,7 @@ describe("manual question answer", () => {
 			answeredByUserId,
 			answerText: "First answer",
 			answeredAt: at,
+			isAnswererPermitted: true,
 		});
 		if (answered.status !== "ok") throw new Error("the fixture must be valid");
 		expect(
@@ -131,7 +134,30 @@ describe("manual question answer", () => {
 				answeredByUserId,
 				answerText: "Second answer",
 				answeredAt: at,
+				isAnswererPermitted: true,
 			}),
 		).toEqual({ status: "error", reason: "alreadyAnswered" });
+	});
+
+	it.each([
+		{
+			title: "rejects an unpermitted answer",
+			isAnswererPermitted: false,
+			expected: { status: "error", reason: "answerNotPermitted" },
+		},
+		{
+			title: "accepts a permitted answer",
+			isAnswererPermitted: true,
+			expected: { status: "ok" },
+		},
+	])("$title", ({ isAnswererPermitted, expected }) => {
+		expect(
+			answerManualQuestion(unansweredQuestion(), {
+				answeredByUserId,
+				answerText: "Right of the save button",
+				answeredAt: at,
+				isAnswererPermitted,
+			}),
+		).toMatchObject(expected);
 	});
 });

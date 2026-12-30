@@ -24,6 +24,7 @@ const baseInput = (
 	assessedUserId: staff,
 	assessorUserId: supervisor,
 	assessmentKind: "supervisorConfirmation",
+	isAssessorPermittedToConfirm: true,
 	skillLevel: 3,
 	commentText: "",
 	assessedAt: "2026-12-30T00:00:00.000Z" as UtcIso8601,
@@ -113,6 +114,32 @@ describe("skill assessment creation", () => {
 		},
 	])("$title", ({ input, expected }) => {
 		expect(createSkillAssessment(input)).toEqual(expected);
+	});
+
+	it.each([
+		{
+			title: "rejects an unpermitted supervisor confirmation by another user",
+			input: baseInput({ isAssessorPermittedToConfirm: false }),
+			expected: { status: "error", reason: "confirmationNotPermitted" },
+		},
+		{
+			title:
+				"accepts a self report by the person without confirmation permission",
+			input: baseInput({
+				assessmentKind: "selfReport",
+				assessedUserId: staff,
+				assessorUserId: staff,
+				isAssessorPermittedToConfirm: false,
+			}),
+			expected: { status: "ok" },
+		},
+		{
+			title: "accepts a permitted supervisor confirmation by another user",
+			input: baseInput({ isAssessorPermittedToConfirm: true }),
+			expected: { status: "ok" },
+		},
+	])("$title", ({ input, expected }) => {
+		expect(createSkillAssessment(input)).toMatchObject(expected);
 	});
 });
 
