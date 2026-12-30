@@ -102,7 +102,6 @@ export interface ManualRepository {
 export interface ManualLookup {
 	findManualById(input: { manualId: ManualId }): Promise<Manual | null>;
 	findManualTenantId(input: { manualId: ManualId }): Promise<TenantId | null>;
-	listManualsByTenantId(input: { tenantId: TenantId }): Promise<Manual[]>;
 	findWorkTenantId?(input: { workId: string }): Promise<TenantId | null>;
 }
 

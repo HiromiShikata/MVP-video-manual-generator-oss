@@ -7,6 +7,7 @@ import {
 } from "../../domain/skill/ManualQuestion";
 import { createManualReading } from "../../domain/skill/ManualReading";
 import type { User } from "../../domain/user/User";
+import type { SkillManualLister } from "./skillPorts";
 import {
 	active,
 	directoryData,
@@ -107,8 +108,9 @@ export const createManualReadingStatusGetUseCase =
 export const createManualReadingStatusListUseCase =
 	(deps: SkillUseCaseDependencies) => async (input: { viewer: User }) => {
 		if (!active(input.viewer)) return { status: "forbidden" as const };
-		const manuals = deps.manualLookup
-			? await deps.manualLookup.listManualsByTenantId({
+		const manualLister = deps.manualLookup as SkillManualLister | undefined;
+		const manuals = manualLister
+			? await manualLister.listManualsByTenantId({
 					tenantId: input.viewer.tenantId,
 				})
 			: [];

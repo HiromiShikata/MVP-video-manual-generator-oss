@@ -1,4 +1,9 @@
+import type { Manual } from "../../domain/manual/Manual";
 import type { TenantId, UserId } from "../../domain/shared/ids";
+
+export interface SkillManualLister {
+	listManualsByTenantId(input: { tenantId: TenantId }): Promise<Manual[]>;
+}
 
 export interface WorkSharingRequestDeliverer {
 	deliver(input: {
