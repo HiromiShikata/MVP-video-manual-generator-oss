@@ -15,3 +15,9 @@ export interface SkillWorkLookup {
 		tenantId: TenantId;
 	}): Promise<Array<{ workId: string; workName: string; analyzedAt: string }>>;
 }
+
+export interface WorkAnalysisWorkReader {
+	listWorksByWorkAnalysisId(input: {
+		workAnalysisId: string;
+	}): Promise<Array<{ workId: string; workName: string }>>;
+}

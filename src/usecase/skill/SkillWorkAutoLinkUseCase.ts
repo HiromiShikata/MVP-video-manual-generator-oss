@@ -1,13 +1,29 @@
 import type { TenantId } from "../../domain/shared/ids";
 import { selectWorkIdsToAutoLink } from "../../domain/skill/skillWorkLinking";
+import type { WorkAnalysisWorkReader } from "./skillPorts";
 import type { SkillUseCaseDependencies } from "./skillSupport";
 
 export const createSkillWorkAutoLinkUseCase =
-	(deps: SkillUseCaseDependencies) =>
+	(
+		deps: SkillUseCaseDependencies & {
+			workAnalysisWorkReader?: WorkAnalysisWorkReader;
+		},
+	) =>
 	async (input: {
 		tenantId: TenantId;
-		newWorks: { workId: string; workName: string }[];
+		newWorks?: { workId: string; workName: string }[];
+		workAnalysisId?: string;
 	}) => {
+		const newWorks =
+			input.newWorks ??
+			(await (async () => {
+				if (input.workAnalysisId === undefined) return [];
+				if (deps.workAnalysisWorkReader === undefined)
+					throw new Error("Work analysis work reader is required");
+				return deps.workAnalysisWorkReader.listWorksByWorkAnalysisId({
+					workAnalysisId: input.workAnalysisId,
+				});
+			})());
 		const skills = await deps.skillRepository.listSkills({
 			tenantId: input.tenantId,
 		});
@@ -20,7 +36,7 @@ export const createSkillWorkAutoLinkUseCase =
 			if (existing.length > 0) continue;
 			const selected = selectWorkIdsToAutoLink({
 				skillName: skill.skillName,
-				works: input.newWorks,
+				works: newWorks,
 				skillWorks: existing,
 				excludedWorkNames: existing
 					.filter((work) => work.linkStatus === "excluded")
