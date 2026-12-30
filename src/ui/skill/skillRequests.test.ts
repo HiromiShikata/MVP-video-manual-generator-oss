@@ -5,8 +5,8 @@ import {
 	askManualQuestion,
 	createSkillWithWorks,
 	fetchManualReadingStatus,
+	fetchManualReadingStatuses,
 	fetchUnansweredManualQuestions,
-	fetchUnansweredSkillSharingRequests,
 	type SkillFetch,
 	SkillRequestError,
 } from "./skillRequests";
@@ -78,11 +78,11 @@ describe("skill requests", () => {
 			body: undefined,
 		},
 		{
-			name: "lists the unanswered skill sharing requests",
+			name: "lists the reading status of every manual",
 			run: (fetchFunction: SkillFetch) =>
-				fetchUnansweredSkillSharingRequests(fetchFunction),
-			response: Response.json({ sharingRequests: [] }),
-			url: "/api/skill-sharing-requests?status=unanswered",
+				fetchManualReadingStatuses(fetchFunction),
+			response: Response.json({ readingStatuses: [] }),
+			url: "/api/manual-reading-statuses",
 			method: "GET",
 			body: undefined,
 		},

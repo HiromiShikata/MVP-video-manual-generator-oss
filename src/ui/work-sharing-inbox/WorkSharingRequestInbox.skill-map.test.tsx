@@ -5,7 +5,7 @@ import { WorkSharingRequestInboxPage } from "./index";
 describe("WorkSharingRequestInboxPage with the skill-map flag on", () => {
 	afterEach(() => vi.restoreAllMocks());
 
-	it("shows the skill sharing requests and questions, and answers a question", async () => {
+	it("shows the unanswered questions and answers one", async () => {
 		const answers: unknown[] = [];
 		let answered = false;
 		vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -13,19 +13,6 @@ describe("WorkSharingRequestInboxPage with the skill-map flag on", () => {
 			if (requestUrl.endsWith("/api/work-sharing-requests"))
 				return Response.json([]);
 			if (requestUrl.endsWith("/api/works")) return Response.json({ rows: [] });
-			if (requestUrl.endsWith("/api/skill-sharing-requests?status=unanswered"))
-				return Response.json({
-					sharingRequests: [
-						{
-							skillSharingRequestId: "sharing-1",
-							skillId: "skill-1",
-							skillName: "勤怠の締め",
-							requesterUserId: "user-1",
-							requesterUserName: "高橋 健太",
-							requestedAt: "2026-12-22T00:00:00Z",
-						},
-					],
-				});
 			if (requestUrl.endsWith("/api/manual-questions?status=unanswered"))
 				return Response.json({
 					questions: answered
@@ -59,7 +46,7 @@ describe("WorkSharingRequestInboxPage with the skill-map flag on", () => {
 		});
 		render(<WorkSharingRequestInboxPage skillMapEnabled />);
 		await waitFor(() =>
-			expect(screen.getByText("勤怠の締め")).toBeInTheDocument(),
+			expect(screen.getByText("3 立替の上限の確認")).toBeInTheDocument(),
 		);
 		expect(screen.getByRole("heading", { name: "依頼" })).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "答える" }));

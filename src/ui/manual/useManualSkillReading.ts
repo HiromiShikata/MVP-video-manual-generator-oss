@@ -1,9 +1,40 @@
 import { useCallback, useEffect, useState } from "react";
 import {
 	fetchManualReadingStatus,
+	fetchManualReadingStatuses,
+	type ManualReadingStatusItemValue,
 	type ManualReadingStatusValue,
 	recordManualReading,
 } from "../skill/skillRequests";
+
+export const useManualReadingStatuses = (enabled: boolean) => {
+	const [statuses, setStatuses] = useState<
+		ManualReadingStatusItemValue[] | null
+	>(null);
+	const [errorMessage, setErrorMessage] = useState<string | null>(null);
+	useEffect(() => {
+		if (!enabled) {
+			setStatuses(null);
+			return;
+		}
+		let active = true;
+		fetchManualReadingStatuses(fetch).then(
+			(value) => {
+				if (active) setStatuses(value);
+			},
+			(error: unknown) => {
+				if (active)
+					setErrorMessage(
+						error instanceof Error ? error.message : "読み込めませんでした",
+					);
+			},
+		);
+		return () => {
+			active = false;
+		};
+	}, [enabled]);
+	return { statuses, errorMessage };
+};
 
 export const useManualReadingStatus = (
 	enabled: boolean,

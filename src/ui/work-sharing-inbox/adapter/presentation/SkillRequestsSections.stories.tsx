@@ -5,7 +5,6 @@ const meta = {
 	title: "Work Sharing Inbox/SkillRequestsSections",
 	component: SkillRequestsSections,
 	args: {
-		onShareSkillRequest: () => undefined,
 		onAnswerQuestion: () => undefined,
 	},
 } satisfies Meta<typeof SkillRequestsSections>;
@@ -13,20 +12,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Empty: Story = { args: { sharingRequests: [], questions: [] } };
+export const Empty: Story = { args: { questions: [] } };
 
 export const Populated: Story = {
 	args: {
-		sharingRequests: [
-			{
-				skillSharingRequestId: "sharing-1",
-				skillId: "skill-1",
-				skillName: "勤怠の締め",
-				requesterUserId: "user-1",
-				requesterUserName: "高橋 健太",
-				requestedAt: "2026-12-22T00:00:00Z",
-			},
-		],
 		questions: [
 			{
 				manualQuestionId: "question-1",

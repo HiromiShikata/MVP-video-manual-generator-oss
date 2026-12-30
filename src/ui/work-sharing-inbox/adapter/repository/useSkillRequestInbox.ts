@@ -2,30 +2,19 @@ import { useCallback, useEffect, useState } from "react";
 import {
 	answerManualQuestion,
 	fetchUnansweredManualQuestions,
-	fetchUnansweredSkillSharingRequests,
 	type ManualQuestionValue,
-	type SkillSharingRequestValue,
 } from "../../../skill/skillRequests";
 
 const messageOf = (error: unknown): string =>
 	error instanceof Error ? error.message : "読み込めませんでした";
 
 export const useSkillRequestInbox = (enabled: boolean) => {
-	const [sharingRequests, setSharingRequests] = useState<
-		SkillSharingRequestValue[]
-	>([]);
 	const [questions, setQuestions] = useState<ManualQuestionValue[]>([]);
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 	const load = useCallback(() => {
 		if (!enabled) return;
-		Promise.all([
-			fetchUnansweredSkillSharingRequests(fetch),
-			fetchUnansweredManualQuestions(fetch),
-		]).then(
-			([requests, unansweredQuestions]) => {
-				setSharingRequests(requests);
-				setQuestions(unansweredQuestions);
-			},
+		fetchUnansweredManualQuestions(fetch).then(
+			(unansweredQuestions) => setQuestions(unansweredQuestions),
 			(error: unknown) => setErrorMessage(messageOf(error)),
 		);
 	}, [enabled]);
@@ -44,5 +33,5 @@ export const useSkillRequestInbox = (enabled: boolean) => {
 		},
 		[load],
 	);
-	return { sharingRequests, questions, errorMessage, answer };
+	return { questions, errorMessage, answer };
 };

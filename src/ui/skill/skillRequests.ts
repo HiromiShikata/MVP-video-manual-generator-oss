@@ -43,15 +43,6 @@ export type ManualQuestionValue = {
 	canAnswer: boolean;
 };
 
-export type SkillSharingRequestValue = {
-	skillSharingRequestId: string;
-	skillId: string;
-	skillName: string;
-	requesterUserId: string;
-	requesterUserName: string;
-	requestedAt: string;
-};
-
 export type SkillSummaryValue = {
 	skillId: string;
 	skillName: string;
@@ -134,16 +125,20 @@ export const fetchUnansweredManualQuestions = async (
 		.questions;
 };
 
-export const fetchUnansweredSkillSharingRequests = async (
+export type ManualReadingStatusItemValue = ManualReadingStatusValue & {
+	manualId: string;
+};
+
+export const fetchManualReadingStatuses = async (
 	fetchFunction: SkillFetch,
-): Promise<SkillSharingRequestValue[]> => {
-	const response = await fetchFunction(
-		"/api/skill-sharing-requests?status=unanswered",
-	);
+): Promise<ManualReadingStatusItemValue[]> => {
+	const response = await fetchFunction("/api/manual-reading-statuses");
 	requireOk(response);
 	return (
-		(await response.json()) as { sharingRequests: SkillSharingRequestValue[] }
-	).sharingRequests;
+		(await response.json()) as {
+			readingStatuses: ManualReadingStatusItemValue[];
+		}
+	).readingStatuses;
 };
 
 export const fetchSkillSummaries = async (

@@ -23,7 +23,10 @@ import {
 } from "./renderManualEditedVideo";
 import { useManualQuestions } from "./useManualQuestions";
 import { useManualDetail, useManualSummaries } from "./useManualRepository";
-import { useManualReadingStatus } from "./useManualSkillReading";
+import {
+	useManualReadingStatus,
+	useManualReadingStatuses,
+} from "./useManualSkillReading";
 import type { VideoEditDraft } from "./VideoEditPanel";
 
 const initialVideoEditDraft: VideoEditDraft = {
@@ -51,6 +54,7 @@ export function ManualPage({
 	skillMapEnabled?: boolean;
 }) {
 	const { summaries } = useManualSummaries();
+	const readingStatuses = useManualReadingStatuses(skillMapEnabled);
 	const [localSelectedManualId, setLocalSelectedManualId] =
 		useState(selectedManualId);
 	useEffect(() => {
@@ -288,12 +292,24 @@ export function ManualPage({
 			<ManualPageHeading
 				hasNoManuals={summaries !== null && summaries.length === 0}
 			/>
+			{readingStatuses.errorMessage ? (
+				<div role="alert" className="px-6 text-sm text-red-700">
+					{readingStatuses.errorMessage}
+				</div>
+			) : null}
 			<div className="grid gap-6 md:grid-cols-[16rem_1fr]">
 				<ManualListPanel
-					items={(summaries ?? []).map((summary) => ({
-						manualId: summary.manualId,
-						workName: summary.workName,
-					}))}
+					items={(summaries ?? []).map((summary) => {
+						const status =
+							readingStatuses.statuses?.find(
+								(item) => item.manualId === summary.manualId,
+							) ?? null;
+						return {
+							manualId: summary.manualId,
+							workName: summary.workName,
+							readingStatus: skillMapEnabled ? status : null,
+						};
+					})}
 					onSelect={(manualId) => {
 						setLocalSelectedManualId(manualId);
 						onSelectManual(manualId);

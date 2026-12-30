@@ -64,6 +64,16 @@ describe("ManualPage with the skill-map flag on", () => {
 				return Response.json([
 					{ manualId: "manual-1", workId: "work-1", workName: "請求書の登録" },
 				]);
+			if (requestUrl.endsWith("/api/manual-reading-statuses"))
+				return Response.json({
+					readingStatuses: [
+						{
+							manualId: "manual-1",
+							currentVersionNumber: 3,
+							viewerReadAt: null,
+						},
+					],
+				});
 			if (requestUrl.endsWith("/api/manuals/manual-1/reading-status"))
 				return Response.json({ currentVersionNumber: 3, viewerReadAt: null });
 			if (requestUrl.endsWith("/api/manuals/manual-1/questions")) {
@@ -83,7 +93,10 @@ describe("ManualPage with the skill-map flag on", () => {
 			throw new Error(`unexpected request ${method} ${requestUrl}`);
 		});
 		render(<ManualPage selectedManualId="manual-1" skillMapEnabled />);
-		await waitFor(() => expect(screen.getByText("未読")).toBeInTheDocument());
+		await waitFor(() =>
+			expect(screen.getByText("版 3・未読")).toBeInTheDocument(),
+		);
+		expect(screen.getByText("未読")).toBeInTheDocument();
 		expect(screen.getByText("どのフォルダを開くか")).toBeInTheDocument();
 
 		fireEvent.click(screen.getByRole("button", { name: "読み終えた" }));

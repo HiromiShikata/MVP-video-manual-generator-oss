@@ -66,11 +66,7 @@ export const WorkSharingRequestInboxPage = ({
 						onAnswerQuestion={(manualQuestionId, answerText) =>
 							void skillRequests.answer(manualQuestionId, answerText)
 						}
-						onShareSkillRequest={(skillSharingRequestId) =>
-							void repository.start(skillSharingRequestId, "voice")
-						}
 						questions={skillRequests.questions}
-						sharingRequests={skillRequests.sharingRequests}
 					/>
 				</div>
 			) : null}
