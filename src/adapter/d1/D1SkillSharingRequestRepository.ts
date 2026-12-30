@@ -55,7 +55,7 @@ export class D1SkillSharingRequestRepository
 		await this.database.batch([
 			this.database
 				.prepare(
-					`INSERT INTO work_sharing_requests (work_sharing_request_id, recipient_user_id, work_id, delivered_at, estimated_required_minutes, request_status)
+					`INSERT OR IGNORE INTO work_sharing_requests (work_sharing_request_id, recipient_user_id, work_id, delivered_at, estimated_required_minutes, request_status)
 					SELECT ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (
 						SELECT 1 FROM skill_sharing_requests s
 						WHERE s.tenant_id = ? AND s.skill_id = ? AND s.recipient_user_id = ?
