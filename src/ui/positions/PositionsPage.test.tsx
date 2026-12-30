@@ -35,4 +35,25 @@ describe("positions page", () => {
 			positionRank: 2,
 		});
 	});
+
+	it("frames the table with a shaded header row when bulk upload is enabled", () => {
+		render(<PositionsPage positions={[{ positionId: "position-1", positionName: "部長", positionRank: 3 }]} bulkUploadEnabled />);
+
+		const table = screen.getByRole("table");
+		expect(table.parentElement).toHaveClass(
+			"rounded-lg",
+			"border",
+			"border-neutral-200",
+			"bg-white",
+		);
+		expect(table.querySelector("thead")).toHaveClass("bg-neutral-50");
+	});
+
+	it("keeps the unframed table when bulk upload is disabled", () => {
+		render(<PositionsPage positions={[{ positionId: "position-1", positionName: "部長", positionRank: 3 }]} />);
+
+		const table = screen.getByRole("table");
+		expect(table.parentElement).not.toHaveClass("rounded-lg");
+		expect(table.querySelector("thead")).not.toHaveClass("bg-neutral-50");
+	});
 });

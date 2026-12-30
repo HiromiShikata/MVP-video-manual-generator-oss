@@ -76,6 +76,14 @@ const selectFile = async (text: string) => {
 };
 
 describe("BulkUploadPanel", () => {
+	it("shows the CSV trigger as an outline button, not a filled one", () => {
+		renderPanel(async () => replyWithRows([], []));
+
+		const trigger = screen.getByRole("button", { name: "CSVで一括登録" });
+		expect(trigger).toHaveClass("border", "border-neutral-400", "bg-white");
+		expect(trigger).not.toHaveClass("bg-neutral-800");
+	});
+
 	it("shows only the trigger until CSVで一括登録 is pressed, then opens a dialog", () => {
 		renderPanel(async () => replyWithRows([], []));
 
