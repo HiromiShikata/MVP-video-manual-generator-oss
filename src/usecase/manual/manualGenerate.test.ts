@@ -125,6 +125,7 @@ const createFakes = (options: FakeOptions = {}) => {
 	const frameReads: number[] = [];
 	const segmentListReads: RecordingId[] = [];
 	const audioReads: RecordingId[] = [];
+	const audioSequenceReads: (number[] | undefined)[] = [];
 	const recordingFrames = options.recordingFrames ?? [
 		frameAt(RECORDING_ID, 10),
 		frameAt(RECORDING_ID, 15),
@@ -242,12 +243,20 @@ const createFakes = (options: FakeOptions = {}) => {
 			},
 		},
 		recordingAudioSource: {
-			readRecordingSegments: async (recordingId: string) => {
+			readRecordingSegments: async (
+				recordingId: string,
+				segmentSequenceNumbers?: number[],
+			) => {
 				audioReads.push(recordingId as RecordingId);
+				audioSequenceReads.push(segmentSequenceNumbers);
 				if (options.audioReadError === true) {
 					throw new Error("audio store unavailable");
 				}
-				return recordingAudioSegments;
+				return segmentSequenceNumbers === undefined
+					? recordingAudioSegments
+					: recordingAudioSegments.filter((segment) =>
+						segmentSequenceNumbers.includes(segment.segmentSequenceNumber),
+					);
 			},
 		} satisfies RecordingAudioSource,
 		recordingSegmentTranscriber: { transcribeRecordingSegment },
@@ -268,6 +277,7 @@ const createFakes = (options: FakeOptions = {}) => {
 		audioReads,
 		consumeDailyOperation,
 		stepWriterCalls,
+		audioSequenceReads,
 		transcribeRecordingSegment,
 		logError,
 	};
@@ -620,6 +630,67 @@ describe("manualGenerate", () => {
 	});
 
 	describe("recording transcripts", () => {
+		it("reads and transcribes only segments overlapping a work occurrence", async () => {
+			const { dependencies, audioSequenceReads, transcribeRecordingSegment } =
+				createFakes({
+					stepScenesEnabled: true,
+					source: {
+						...validSource,
+						occurrences: [
+							{
+								recordingId: RECORDING_ID,
+								startOffsetSeconds: 10.1,
+								endOffsetSeconds: 19.9,
+							},
+						],
+					},
+				});
+
+			await manualGenerate(dependencies)(request);
+
+			expect(audioSequenceReads).toEqual([[2]]);
+			expect(transcribeRecordingSegment).toHaveBeenCalledTimes(1);
+			expect(transcribeRecordingSegment).toHaveBeenCalledWith(
+				expect.objectContaining({ segmentSequenceNumber: 2 }),
+			);
+		});
+
+		it.each([1, 2, 3])(
+			"rejects with the recording id and failed sequence when segment %s transcription throws",
+			async (failedSequenceNumber) => {
+				const { dependencies, writes, transcribeRecordingSegment } = createFakes({
+					stepScenesEnabled: true,
+					transcriptionErrors: [failedSequenceNumber],
+					source: {
+						...validSource,
+						occurrences: [
+							{
+								recordingId: RECORDING_ID,
+								startOffsetSeconds: 5,
+								endOffsetSeconds: 25,
+							},
+						],
+					},
+				});
+
+				const error = await manualGenerate(dependencies)(request).catch(
+					(error: unknown) => error,
+				);
+
+				expect(error).toBeInstanceOf(Error);
+				expect((error as Error).message).toContain(RECORDING_ID);
+				expect((error as Error).message).toContain(
+					`segment ${failedSequenceNumber}`,
+				);
+				expect(
+					transcribeRecordingSegment.mock.calls.map(
+						([segment]) => segment.segmentSequenceNumber,
+					),
+				).toEqual([1, 2, 3]);
+				expect(writes).toEqual([]);
+			},
+		);
+
 		it("passes transcripts for overlapping segments to the step writer", async () => {
 			const { dependencies, stepWriterCalls } = createFakes({
 				stepScenesEnabled: true,
