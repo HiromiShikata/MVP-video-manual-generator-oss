@@ -1,8 +1,8 @@
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 import { productNameFor } from "./brand";
 
 export const useBrandTheme = (brandEnabled: boolean): void => {
-	useEffect(() => {
+	useLayoutEffect(() => {
 		const root = document.documentElement;
 		if (brandEnabled) root.dataset.brand = "on";
 		else delete root.dataset.brand;
