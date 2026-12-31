@@ -1792,3 +1792,274 @@ describe("POST /api/sessions attempt limits", () => {
 		expect(byAddress.isWithinLimit).not.toHaveBeenCalled();
 	});
 });
+
+describe("administration permission rules across user, role and name paths", () => {
+	const registrarRole: Role = {
+		roleId: "registrar",
+		roleKind: "tenantDefined",
+		tenantId: tenantOne,
+		roleName: "Registrar",
+		permissionCodes: ["registerUser"],
+	};
+	const viewerRole: Role = {
+		roleId: "viewer",
+		roleKind: "tenantDefined",
+		tenantId: tenantOne,
+		roleName: "Viewer",
+		permissionCodes: ["viewAcrossOrganizations"],
+	};
+	const superRole: Role = {
+		roleId: "super-user-role",
+		roleKind: "superUser",
+		tenantId: null,
+		roleName: "SuperAdmin",
+		permissionCodes: ["shareKnowledge", "registerUser", "viewAcrossOrganizations"],
+	};
+	const ownerTwoRole: Role = {
+		roleId: "owner-two",
+		roleKind: "tenantAdministrator",
+		tenantId: tenantTwo,
+		roleName: "Owner",
+		permissionCodes: ["shareKnowledge", "registerUser"],
+	};
+	const callers: { label: string; role: Role; tenantId: TenantId }[] = [
+		{ label: "Owner", role: ownerRole, tenantId: tenantOne },
+		{ label: "registrar only", role: registrarRole, tenantId: tenantOne },
+		{ label: "SuperAdmin", role: superRole, tenantId: tenantOne },
+		{ label: "Owner of another tenant", role: ownerTwoRole, tenantId: tenantTwo },
+	];
+	const signedInAs = (caller: { role: Role; tenantId: TenantId }) => {
+		const dependencies = new FakeDependencies();
+		dependencies.roles = [
+			ownerRole,
+			registrarRole,
+			viewerRole,
+			superRole,
+			ownerTwoRole,
+		];
+		dependencies.users = [
+			{
+				...activeUser,
+				userId: "caller" as UserId,
+				tenantId: caller.tenantId,
+				roleIds: [caller.role.roleId as string],
+			},
+			{
+				...activeUser,
+				userId: "target" as UserId,
+				displayName: "Target",
+				loginEmail: "target@example.com",
+				roleIds: [],
+			},
+		];
+		dependencies.sessions.set(
+			createHash("sha256").update("known").digest("hex"),
+			{ userId: "caller" as UserId, expiresAt: "2026-12-24T00:00:00Z" as UtcIso8601 },
+		);
+		return dependencies;
+	};
+	const createUserBody = (roleIds: string[], loginEmail: string) => ({
+		tenantId: tenantOne,
+		displayName: "Bob",
+		loginEmail,
+		password: "password",
+		roleIds,
+		userOrganizationPositions: [],
+	});
+
+	describe("POST /api/users assigning a role", () => {
+		it.each([
+			{ caller: "Owner", roleIds: ["owner"], expected: 201 },
+			{ caller: "registrar only", roleIds: ["owner"], expected: 403 },
+			{ caller: "registrar only", roleIds: ["registrar"], expected: 201 },
+			{ caller: "registrar only", roleIds: ["viewer"], expected: 403 },
+			{ caller: "SuperAdmin", roleIds: ["owner"], expected: 201 },
+			{ caller: "Owner of another tenant", roleIds: ["owner"], expected: 403 },
+		])(
+			"returns $expected for $caller assigning $roleIds",
+			async ({ caller, roleIds, expected }) => {
+				const found = callers.find((candidate) => candidate.label === caller);
+				const dependencies = signedInAs(found as (typeof callers)[number]);
+				const response = await handleRequest(
+					request(
+						"POST",
+						"/api/users",
+						createUserBody(roleIds, `${caller.replace(/\W/g, "")}-${roleIds[0]}@example.com`),
+						"session=known",
+					),
+					dependencies.asDependencies(),
+				);
+				expect(response.status).toBe(expected);
+				expect(dependencies.savedUsers).toHaveLength(expected === 201 ? 1 : 0);
+			},
+		);
+	});
+
+	describe("PATCH /api/users/{userId} assigning a role", () => {
+		it.each([
+			{ caller: "Owner", roleIds: ["owner"], expected: 200 },
+			{ caller: "registrar only", roleIds: ["owner"], expected: 403 },
+			{ caller: "registrar only", roleIds: ["registrar"], expected: 403 },
+			{ caller: "Owner of another tenant", roleIds: ["owner"], expected: 403 },
+		])(
+			"returns $expected for $caller assigning $roleIds",
+			async ({ caller, roleIds, expected }) => {
+				const found = callers.find((candidate) => candidate.label === caller);
+				const dependencies = signedInAs(found as (typeof callers)[number]);
+				const response = await handleRequest(
+					request(
+						"PATCH",
+						"/api/users/target",
+						{ roleIds, userOrganizationPositions: [], userOrganizations: [] },
+						"session=known",
+					),
+					dependencies.asDependencies(),
+					new Set(["user-edit"]),
+				);
+				expect(response.status).toBe(expected);
+				expect(dependencies.updatedUsers).toHaveLength(expected === 200 ? 1 : 0);
+			},
+		);
+	});
+
+	describe("POST /api/users/import assigning a role by name", () => {
+		const csvFor = (roleName: string) =>
+			`displayName,loginEmail,password,roleName,organizationName,positionName\nBob,bulk-${roleName}@example.com,password,${roleName},,`;
+		it.each([
+			{ caller: "Owner", roleName: "Owner", expectedStatus: 201 },
+			{ caller: "registrar only", roleName: "Owner", expectedStatus: 422 },
+			{ caller: "registrar only", roleName: "Registrar", expectedStatus: 201 },
+			{ caller: "registrar only", roleName: "Viewer", expectedStatus: 422 },
+			{ caller: "SuperAdmin", roleName: "Owner", expectedStatus: 201 },
+		])(
+			"returns $expectedStatus for $caller importing role $roleName",
+			async ({ caller, roleName, expectedStatus }) => {
+				const found = callers.find((candidate) => candidate.label === caller);
+				const dependencies = signedInAs(found as (typeof callers)[number]);
+				const response = await handleRequest(
+					request(
+						"POST",
+						"/api/users/import",
+						{
+							csvText: csvFor(roleName),
+							commit: true,
+							...(caller === "SuperAdmin" ? { tenantId: tenantOne } : {}),
+						},
+						"session=known",
+					),
+					dependencies.asDependencies(),
+				);
+				expect(response.status).toBe(expectedStatus);
+				expect(dependencies.savedUserBatches).toHaveLength(
+					expectedStatus === 201 ? 1 : 0,
+				);
+			},
+		);
+	});
+
+	describe("POST /api/roles permissions", () => {
+		it.each([
+			{ caller: "Owner", permissionCodes: ["viewAcrossOrganizations"], expected: 201 },
+			{ caller: "registrar only", permissionCodes: ["registerUser"], expected: 201 },
+			{ caller: "registrar only", permissionCodes: ["viewAcrossOrganizations"], expected: 403 },
+			{ caller: "registrar only", permissionCodes: ["shareKnowledge", "registerUser"], expected: 403 },
+			{ caller: "SuperAdmin", permissionCodes: ["viewAcrossOrganizations"], expected: 201 },
+		])(
+			"returns $expected for $caller creating a role with $permissionCodes",
+			async ({ caller, permissionCodes, expected }) => {
+				const found = callers.find((candidate) => candidate.label === caller);
+				const dependencies = signedInAs(found as (typeof callers)[number]);
+				const response = await handleRequest(
+					request(
+						"POST",
+						"/api/roles",
+						{ tenantId: tenantOne, roleName: "New role", permissionCodes },
+						"session=known",
+					),
+					dependencies.asDependencies(),
+				);
+				expect(response.status).toBe(expected);
+				expect(dependencies.savedRoles).toHaveLength(expected === 201 ? 1 : 0);
+			},
+		);
+	});
+
+	describe("organization and position names", () => {
+		const existingName = "Sales";
+		it.each([
+			{ name: "   ", error: "required", message: "組織名は必須です", status: 400 },
+			{ name: existingName, error: "duplicateInDatabase", message: "同じ組織名が登録済みです", status: 400 },
+			{ name: "a".repeat(101), error: "tooLong", message: "組織名は100字以内で入力してください", status: 400 },
+			{ name: "a".repeat(100), error: undefined, message: undefined, status: 201 },
+		])(
+			"returns $status for an organization named $name",
+			async ({ name, error, message, status }) => {
+				const dependencies = signedInAs(callers[0]);
+				dependencies.organizations = [
+					{ organizationId: "org-1", tenantId: tenantOne, organizationName: existingName },
+				];
+				const response = await handleRequest(
+					request("POST", "/api/organizations", { organizationName: name }, "session=known"),
+					dependencies.asDependencies(),
+				);
+				expect(response.status).toBe(status);
+				if (error === undefined) {
+					expect(dependencies.organizations).toHaveLength(2);
+				} else {
+					expect(await json(response)).toEqual({ error, message });
+					expect(dependencies.organizations).toHaveLength(1);
+				}
+			},
+		);
+		it.each([
+			{ name: "", error: "required", message: "役職名は必須です", status: 400 },
+			{ name: "Manager", error: "duplicateInDatabase", message: "同じ役職名が登録済みです", status: 400 },
+			{ name: "a".repeat(101), error: "tooLong", message: "役職名は100字以内で入力してください", status: 400 },
+		])(
+			"returns $status for a position named $name",
+			async ({ name, error, message, status }) => {
+				const dependencies = signedInAs(callers[0]);
+				dependencies.positions = [
+					{ positionId: "pos-1", tenantId: tenantOne, positionRank: 1, positionName: "Manager" },
+				];
+				const response = await handleRequest(
+					request("POST", "/api/positions", { positionRank: 2, positionName: name }, "session=known"),
+					dependencies.asDependencies(),
+				);
+				expect(response.status).toBe(status);
+				expect(await json(response)).toEqual({ error, message });
+				expect(dependencies.positions).toHaveLength(1);
+			},
+		);
+	});
+
+	describe("user creation messages", () => {
+		it("names the registered email when the email is already used", async () => {
+			const dependencies = signedInAs(callers[0]);
+			const response = await handleRequest(
+				request("POST", "/api/users", createUserBody(["owner"], "target@example.com"), "session=known"),
+				dependencies.asDependencies(),
+			);
+			expect(response.status).toBe(409);
+			expect(await json(response)).toEqual({
+				error: "loginEmailAlreadyUsed",
+				message: "このメールは登録済みです",
+			});
+		});
+
+		it("names the minimum length when the password is too short", async () => {
+			const dependencies = signedInAs(callers[0]);
+			const body = { ...createUserBody(["owner"], "short@example.com"), password: "1234567" };
+			const response = await handleRequest(
+				request("POST", "/api/users", body, "session=known"),
+				dependencies.asDependencies(),
+			);
+			expect(response.status).toBe(400);
+			expect(await json(response)).toEqual({
+				error: "passwordTooShort",
+				message: "パスワードは 8 文字以上で入力してください",
+			});
+			expect(dependencies.savedUsers).toHaveLength(0);
+		});
+	});
+});
