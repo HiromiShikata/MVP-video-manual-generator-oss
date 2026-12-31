@@ -11,22 +11,22 @@ const cases: {
 	{
 		name: "a base flag",
 		featureFlags: "manual",
-		expected: "manual,manual-step-scenes",
+		expected: "manual,manual-step-scenes,manual-regeneration-failure",
 	},
 	{
 		name: "a base flag with its extension",
 		featureFlags: "manual,manual-step-scenes",
-		expected: "manual,manual-step-scenes",
+		expected: "manual,manual-step-scenes,manual-regeneration-failure",
 	},
 	{
 		name: "multiple flags with a base flag",
 		featureFlags: "recording,manual",
-		expected: "recording,manual,manual-step-scenes",
+		expected: "recording,manual,manual-step-scenes,manual-regeneration-failure",
 	},
 	{
 		name: "duplicate base flags",
 		featureFlags: "manual,manual",
-		expected: "manual,manual-step-scenes",
+		expected: "manual,manual-step-scenes,manual-regeneration-failure",
 	},
 ];
 

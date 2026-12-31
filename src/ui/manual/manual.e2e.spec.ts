@@ -33,6 +33,26 @@ test("manual route follows the manual feature flag", async ({ page }) => {
 		.includes("manual-regeneration-failure");
 	const failedWork = manualList.getByRole("region", { name: e2eWorkName });
 	if (failureEnabled) {
+		const featureFlagsUrl = "**/api/feature-flags";
+		await page.route(featureFlagsUrl, async (route) => {
+			const response = await route.fetch();
+			const body: { enabledFeatureFlags: string[] } = await response.json();
+			await route.fulfill({
+				response,
+				json: {
+					...body,
+					enabledFeatureFlags: body.enabledFeatureFlags.filter(
+						(flag) => flag !== "manual-regeneration-failure",
+					),
+				},
+			});
+		});
+		await page.reload();
+		await expect(manualList.getByRole("button").first()).toBeVisible();
+		await expect(failedWork).toHaveCount(0);
+		await expect(manualList.getByText("作成に失敗")).toHaveCount(0);
+		await page.unroute(featureFlagsUrl);
+		await page.reload();
 		await expect(failedWork).toContainText("作成に失敗");
 		await expect(failedWork).toContainText(
 			"手順書を作れなかったため、少し時間をおいて、もう一度作ってください。",

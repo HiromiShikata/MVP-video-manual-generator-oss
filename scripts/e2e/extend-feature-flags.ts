@@ -1,5 +1,6 @@
 const featureFlagExtensions: [string, string][] = [
 	["manual", "manual-step-scenes"],
+	["manual", "manual-regeneration-failure"],
 ];
 
 export const extendFeatureFlags = (
