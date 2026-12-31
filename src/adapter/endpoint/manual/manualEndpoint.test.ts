@@ -1130,6 +1130,15 @@ describe("manual detail reads", () => {
 		fakes.manualGenerationFailureRepository.findLatestManualGenerationFailureOccurredAt.mockResolvedValue(
 			"2026-12-24T00:00:04.000Z",
 		);
+		fakes.manualRepository.listManualFeedbacksByVersion.mockResolvedValue([
+			{
+				manualId,
+				manualVersionNumber: 2,
+				authorUserId: viewerId,
+				submittedAt: "2026-12-24T00:00:05.000Z",
+				feedbackText: "Newer feedback",
+			},
+		]);
 		const response = await handleManualRequest(
 			request(`/api/manuals/${manualId}`),
 			fakes.dependencies,

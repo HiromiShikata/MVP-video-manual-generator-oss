@@ -7,29 +7,25 @@ const versionCreatedAts = [
 	"2026-12-24T00:00:01.000Z",
 	"2026-12-24T00:00:02.000Z",
 ] as UtcIso8601[];
-const feedbackSubmittedAts = ["2026-12-24T00:00:03.000Z"] as UtcIso8601[];
 
 describe("manualRegenerationFailureFind", () => {
 	it.each([
 		{
 			name: "returns the latest failure after every version and feedback",
 			failureAt: "2026-12-24T00:00:04.000Z" as UtcIso8601,
-			feedbackAts: feedbackSubmittedAts,
 			expected: "2026-12-24T00:00:04.000Z" as UtcIso8601,
 		},
 		{
 			name: "returns no failure when it is not later than the latest version",
 			failureAt: "2026-12-24T00:00:02.000Z" as UtcIso8601,
-			feedbackAts: feedbackSubmittedAts,
 			expected: null,
 		},
 		{
-			name: "returns no failure when a newer feedback was submitted",
+			name: "returns the failure when newer feedback was submitted without a newer version",
 			failureAt: "2026-12-24T00:00:04.000Z" as UtcIso8601,
-			feedbackAts: ["2026-12-24T00:00:05.000Z"] as UtcIso8601[],
-			expected: null,
+			expected: "2026-12-24T00:00:04.000Z" as UtcIso8601,
 		},
-	] as const)("$name", async ({ failureAt, feedbackAts, expected }) => {
+	] as const)("$name", async ({ failureAt, expected }) => {
 		const findLatestManualGenerationFailureOccurredAt = vi
 			.fn()
 			.mockResolvedValue(failureAt);
@@ -41,7 +37,6 @@ describe("manualRegenerationFailureFind", () => {
 			manualRegenerationFailureFind({ failureRepository })({
 				workId: "work-1",
 				versionCreatedAts,
-				feedbackSubmittedAts: feedbackAts,
 			}),
 		).resolves.toBe(expected);
 		expect(findLatestManualGenerationFailureOccurredAt).toHaveBeenCalledWith({
@@ -61,7 +56,6 @@ describe("manualRegenerationFailureFind", () => {
 			manualRegenerationFailureFind({ failureRepository })({
 				workId: "work-1",
 				versionCreatedAts,
-				feedbackSubmittedAts,
 			}),
 		).resolves.toBeNull();
 	});
