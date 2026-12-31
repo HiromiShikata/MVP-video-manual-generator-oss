@@ -1069,15 +1069,21 @@ describe("manualGenerate", () => {
 		);
 
 		it("saves a frameless step when its recording is not an occurrence", async () => {
+			const framelessStep = {
+				...defaultStep,
+				instruction: "Use the unavailable recording",
+				sceneRecordingId: OTHER_RECORDING_ID,
+			};
+			const framedStep = {
+				...defaultStep,
+				instruction: "Open the menu at the captured frame",
+				sceneRecordingOffsetSeconds: 15,
+			};
 			const { dependencies, writes, savedDocuments } = createFakes({
-				draft: (() => {
-					const draft = createDraft({
-						...defaultStep,
-						sceneRecordingId: OTHER_RECORDING_ID,
-					});
-					draft.steps.push({ ...defaultStep, sceneRecordingOffsetSeconds: 12 });
-					return draft;
-				})(),
+				draft: {
+					...createDraft(framelessStep),
+					steps: [framelessStep, framedStep],
+				},
 				stepScenesEnabled: true,
 			});
 
@@ -1087,9 +1093,14 @@ describe("manualGenerate", () => {
 			expect(savedDocuments[0]).toMatchObject({
 				steps: [
 					{
-						instruction: defaultStep.instruction,
+						instruction: framelessStep.instruction,
 						sceneRecordingId: null,
 						sceneRecordingOffsetSeconds: null,
+					},
+					{
+						instruction: framedStep.instruction,
+						sceneRecordingId: RECORDING_ID,
+						sceneRecordingOffsetSeconds: framedStep.sceneRecordingOffsetSeconds,
 					},
 				],
 			});
@@ -1103,15 +1114,20 @@ describe("manualGenerate", () => {
 		it.each([{ offset: -1 }, { offset: 9.999 }, { offset: 20.001 }])(
 			"saves a frameless step when its offset is $offset",
 			async ({ offset }) => {
+				const framelessStep = {
+					...defaultStep,
+					instruction: `Use the unavailable frame at ${offset}`,
+					sceneRecordingOffsetSeconds: offset,
+				};
+				const framedStep = {
+					...defaultStep,
+					instruction: "Open the menu at the captured frame",
+				};
 				const { dependencies, writes, savedDocuments } = createFakes({
-					draft: (() => {
-						const draft = createDraft({
-							...defaultStep,
-							sceneRecordingOffsetSeconds: offset,
-						});
-						draft.steps.push(defaultStep);
-						return draft;
-					})(),
+					draft: {
+						...createDraft(framelessStep),
+						steps: [framelessStep, framedStep],
+					},
 					stepScenesEnabled: true,
 				});
 
@@ -1121,9 +1137,15 @@ describe("manualGenerate", () => {
 				expect(savedDocuments[0]).toMatchObject({
 					steps: [
 						{
-							instruction: defaultStep.instruction,
+							instruction: framelessStep.instruction,
 							sceneRecordingId: null,
 							sceneRecordingOffsetSeconds: null,
+						},
+						{
+							instruction: framedStep.instruction,
+							sceneRecordingId: RECORDING_ID,
+							sceneRecordingOffsetSeconds:
+								framedStep.sceneRecordingOffsetSeconds,
 						},
 					],
 				});
@@ -1572,18 +1594,23 @@ describe("manualGenerate step scene frames", () => {
 	});
 
 	it("saves the retry with a frameless step when its frame was not supplied", async () => {
-		const rejectedStep = { ...defaultStep, sceneRecordingOffsetSeconds: 15 };
+		const rejectedStep = {
+			...defaultStep,
+			instruction: "Use the unavailable frame",
+			sceneRecordingOffsetSeconds: 15,
+		};
+		const framedStep = {
+			...defaultStep,
+			instruction: "Open the menu at the supplied frame",
+			sceneRecordingOffsetSeconds: 12,
+		};
 		const { dependencies, writes, savedDocuments, stepWriterCalls } =
 			createFakes({
 				stepScenesEnabled: true,
 				recordingFrames: scenesFrames,
 				drafts: [
 					createDraft(rejectedStep),
-					(() => {
-						const draft = createDraft(rejectedStep);
-						draft.steps.push(defaultStep);
-						return draft;
-					})(),
+					{ ...createDraft(rejectedStep), steps: [rejectedStep, framedStep] },
 				],
 			});
 
@@ -1594,9 +1621,14 @@ describe("manualGenerate step scene frames", () => {
 		expect(savedDocuments[0]).toMatchObject({
 			steps: [
 				{
-					instruction: defaultStep.instruction,
+					instruction: rejectedStep.instruction,
 					sceneRecordingId: null,
 					sceneRecordingOffsetSeconds: null,
+				},
+				{
+					instruction: framedStep.instruction,
+					sceneRecordingId: RECORDING_ID,
+					sceneRecordingOffsetSeconds: framedStep.sceneRecordingOffsetSeconds,
 				},
 			],
 		});
