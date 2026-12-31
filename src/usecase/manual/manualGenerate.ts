@@ -49,6 +49,7 @@ export type ManualGenerateResult =
 				| "noOccurrences"
 				| "dailyLimitReached"
 				| "stepOutsideOccurrence"
+				| "stepSharingFrame"
 				| "noRecordingFrames"
 				| "unexpectedError"
 				| `document_${ManualDocumentErrorReason}`;
@@ -358,6 +359,13 @@ export const manualGenerate =
 					draft.steps.some((step) => !isStepOnSuppliedFrame(step, frames)))
 			)
 				return { status: "error", reason: "stepOutsideOccurrence" };
+			if (
+				stepScenesEnabled &&
+				draft.steps.some((step, index) =>
+					isStepSharingFrame(step, draft.steps.slice(0, index)),
+				)
+			)
+				return { status: "error", reason: "stepSharingFrame" };
 		}
 
 		const initialDocument = createManualDocument({

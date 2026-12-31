@@ -425,7 +425,7 @@ describe("manualGenerate", () => {
 	});
 
 	describe("step occurrence check", () => {
-		it("retries later steps that share a frame with an earlier step and accepts the second draft", async () => {
+		it("retries later steps that share a frame with an earlier step and accepts a second draft without shared frames", async () => {
 			const firstStep = { ...defaultStep, instruction: "Open the menu" };
 			const laterDuplicateStep = {
 				...defaultStep,
@@ -433,8 +433,13 @@ describe("manualGenerate", () => {
 			};
 			const duplicateDraft = createDraft(firstStep);
 			duplicateDraft.steps.push(laterDuplicateStep);
+			const retriedDraft = createDraft(firstStep);
+			retriedDraft.steps.push({
+				...laterDuplicateStep,
+				sceneRecordingOffsetSeconds: 20,
+			});
 			const { dependencies, stepWriterCalls } = createFakes({
-				drafts: [duplicateDraft, duplicateDraft],
+				drafts: [duplicateDraft, retriedDraft],
 				stepScenesEnabled: true,
 			});
 
@@ -443,6 +448,27 @@ describe("manualGenerate", () => {
 			expect(result).toMatchObject({ status: "ok", manualVersionNumber: 1 });
 			expect(stepWriterCalls).toHaveLength(2);
 			expect(stepWriterCalls[1]?.rejectedSteps).toEqual([laterDuplicateStep]);
+		});
+
+		it("returns stepSharingFrame and writes nothing when the one re-ask still shares a frame", async () => {
+			const firstStep = { ...defaultStep, instruction: "Open the menu" };
+			const laterDuplicateStep = {
+				...defaultStep,
+				instruction: "Select the menu item",
+			};
+			const duplicateDraft = createDraft(firstStep);
+			duplicateDraft.steps.push(laterDuplicateStep);
+			const { dependencies, writes, stepWriterCalls } = createFakes({
+				drafts: [duplicateDraft, duplicateDraft],
+				stepScenesEnabled: true,
+			});
+
+			await expect(manualGenerate(dependencies)(request)).resolves.toEqual({
+				status: "error",
+				reason: "stepSharingFrame",
+			});
+			expect(stepWriterCalls).toHaveLength(2);
+			expect(writes).toEqual([]);
 		});
 
 		it("does not retry when supplied-frame steps do not share a frame", async () => {
