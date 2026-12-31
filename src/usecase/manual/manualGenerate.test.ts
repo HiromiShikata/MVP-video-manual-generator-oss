@@ -556,25 +556,43 @@ describe("manualGenerate", () => {
 			expect(stepWriterCalls[1]?.rejectedSteps).toEqual([laterDuplicateStep]);
 		});
 
-		it("returns stepSharingFrame and writes nothing when the one re-ask still shares a frame", async () => {
-			const firstStep = { ...defaultStep, instruction: "Open the menu" };
+		it("keeps the earlier step's frame and drops only the later duplicate after the one re-ask", async () => {
+			const firstStep = {
+				...defaultStep,
+				heading: "Open the menu",
+				instruction: "Open the menu",
+			};
 			const laterDuplicateStep = {
 				...defaultStep,
+				heading: "Select the menu item",
 				instruction: "Select the menu item",
 			};
 			const duplicateDraft = createDraft(firstStep);
 			duplicateDraft.steps.push(laterDuplicateStep);
-			const { dependencies, writes, stepWriterCalls } = createFakes({
+			const { dependencies, savedDocuments, stepWriterCalls } = createFakes({
 				drafts: [duplicateDraft, duplicateDraft],
 				stepScenesEnabled: true,
 			});
 
-			await expect(manualGenerate(dependencies)(request)).resolves.toEqual({
-				status: "error",
-				reason: "stepSharingFrame",
-			});
+			const result = await manualGenerate(dependencies)(request);
+
+			expect(result).toMatchObject({ status: "ok" });
 			expect(stepWriterCalls).toHaveLength(2);
-			expect(writes).toEqual([]);
+			expect(savedDocuments[0]).toMatchObject({
+				steps: [
+					{
+						heading: "Open the menu",
+						sceneRecordingId: RECORDING_ID,
+						sceneRecordingOffsetSeconds: 15,
+					},
+					{
+						heading: "Select the menu item",
+						instruction: "Select the menu item",
+						sceneRecordingId: null,
+						sceneRecordingOffsetSeconds: null,
+					},
+				],
+			});
 		});
 
 		it("does not retry when supplied-frame steps do not share a frame", async () => {
