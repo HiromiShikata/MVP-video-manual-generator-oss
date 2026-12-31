@@ -665,4 +665,56 @@ describe("work list navigation", () => {
 		).toBeInTheDocument();
 		expect(fetchMock).not.toHaveBeenCalledWith("/api/works");
 	});
+
+	it("shows the unanswered request count on a screen other than 依頼", async () => {
+		window.history.replaceState({}, "", "/manuals");
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			if (input === "/api/work-sharing-requests")
+				return new Response(
+					JSON.stringify([
+						{ requestStatus: "unanswered" },
+						{ requestStatus: "unanswered" },
+						{ requestStatus: "shared" },
+					]),
+				);
+			return new Response("[]");
+		});
+		render(<App initialUser={signedInUser} workSharingEnabled={true} />);
+		expect(
+			await screen.findByTestId("unhandled-request-count"),
+		).toHaveTextContent("2");
+		window.history.replaceState({}, "", "/");
+	});
+
+	it("hides the unanswered request count when no request is unanswered", async () => {
+		window.history.replaceState({}, "", "/manuals");
+		const fetchMock = vi
+			.spyOn(globalThis, "fetch")
+			.mockImplementation(async (input) => {
+				if (input === "/api/work-sharing-requests")
+					return new Response(JSON.stringify([{ requestStatus: "shared" }]));
+				return new Response("[]");
+			});
+		render(<App initialUser={signedInUser} workSharingEnabled={true} />);
+		await waitFor(() =>
+			expect(fetchMock).toHaveBeenCalledWith("/api/work-sharing-requests"),
+		);
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(screen.queryByTestId("unhandled-request-count")).toBeNull();
+		window.history.replaceState({}, "", "/");
+	});
+
+	it("does not load the count or show it when the work-sharing flag is off", async () => {
+		window.history.replaceState({}, "", "/manuals");
+		const fetchMock = vi
+			.spyOn(globalThis, "fetch")
+			.mockResolvedValue(
+				new Response(JSON.stringify([{ requestStatus: "unanswered" }])),
+			);
+		render(<App initialUser={signedInUser} workSharingEnabled={false} />);
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(fetchMock).not.toHaveBeenCalledWith("/api/work-sharing-requests");
+		expect(screen.queryByTestId("unhandled-request-count")).toBeNull();
+		window.history.replaceState({}, "", "/");
+	});
 });
