@@ -11,6 +11,7 @@ import { ManualPage } from "./index";
 const detailWithVersions = (
 	versionNumbers: number[],
 	regenerationFailedAt: string | null = null,
+	includeRegenerationFailedAt = true,
 ) => ({
 	manualId: "manual-1",
 	workId: "work-1",
@@ -37,7 +38,7 @@ const detailWithVersions = (
 	},
 	voiceReuseAllowed: false,
 	canChangeVoiceReuse: false,
-	regenerationFailedAt,
+	...(includeRegenerationFailedAt ? { regenerationFailedAt } : {}),
 });
 
 describe("ManualPage feedback and regeneration", () => {
@@ -230,6 +231,60 @@ describe("ManualPage feedback and regeneration", () => {
 		expect(screen.getByRole("alert")).toHaveTextContent(
 			"作り直しに失敗したため、少し時間をおいて、フィードバックをもう一度送信してください。",
 		);
+		expect(screen.queryByText(/作り直しています/)).toBeNull();
+	});
+
+	it("does not show a failure notice when the detail response omits the field", async () => {
+		vi.useFakeTimers();
+		let feedbackSubmitted = false;
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+			const requestUrl = input instanceof Request ? input.url : String(input);
+			const method = init?.method ?? "GET";
+			if (requestUrl.endsWith("/api/manuals") && method === "GET")
+				return Response.json([
+					{ manualId: "manual-1", workId: "work-1", workName: "Monthly" },
+				]);
+			if (requestUrl.endsWith("/feedbacks") && method === "POST") {
+				feedbackSubmitted = true;
+				return Response.json({}, { status: 201 });
+			}
+			return Response.json(
+				detailWithVersions([feedbackSubmitted ? 2 : 1], null, false),
+			);
+		});
+
+		render(<ManualPage />);
+		await act(async () => {
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Monthly" }));
+		await act(async () => {
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+		expect(screen.queryByRole("alert")).toBeNull();
+		fireEvent.change(screen.getByLabelText("フィードバック"), {
+			target: { value: "修正してください" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "送信" }));
+		await act(async () => {
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+		expect(screen.getByText(/作り直しています/)).toBeInTheDocument();
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(5000);
+		});
+		await act(async () => {
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+		expect(screen.queryByRole("alert")).toBeNull();
 		expect(screen.queryByText(/作り直しています/)).toBeNull();
 	});
 });

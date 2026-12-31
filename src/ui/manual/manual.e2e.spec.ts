@@ -26,6 +26,11 @@ test("manual route follows the manual feature flag", async ({ page }) => {
 	await manualList.getByRole("button").first().click();
 	await expect(page.getByRole("heading", { name: "E2E 業務" })).toBeVisible();
 	await expect(page.getByRole("heading", { name: "操作手順" })).toBeVisible();
+	await expect(
+		page.getByText(
+			"作り直しに失敗したため、少し時間をおいて、フィードバックをもう一度送信してください。",
+		),
+	).toHaveCount(0);
 	await expect(page).toHaveURL(/\/manuals\/manual-e2e$/);
 	const stepImage = page.getByRole("img", { name: "操作手順" });
 	await expect(stepImage).toBeVisible();

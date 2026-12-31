@@ -83,7 +83,7 @@ describe("parseEnvironmentName", () => {
 describe("FEATURE_FLAGS deployment declarations", () => {
 	it("enables brand, user-edit, skill-map, settings and empty-state only in staging", () => {
 		const expectedFeatureFlags = "manual,recording,work-list,work-sharing";
-		const expectedStagingFeatureFlags = `${expectedFeatureFlags},brand,user-edit,skill-map,settings,bulk-upload,empty-state`;
+		const expectedStagingFeatureFlags = `${expectedFeatureFlags},brand,user-edit,skill-map,settings,bulk-upload,empty-state,manual-regeneration-failure`;
 
 		expect(declaredWranglerConfig.vars?.FEATURE_FLAGS).toBe(
 			expectedFeatureFlags,
@@ -94,6 +94,12 @@ describe("FEATURE_FLAGS deployment declarations", () => {
 		expect(declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS).toBe(
 			expectedFeatureFlags,
 		);
+		expect(declaredWranglerConfig.vars?.FEATURE_FLAGS).not.toContain(
+			"manual-regeneration-failure",
+		);
+		expect(
+			declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS,
+		).not.toContain("manual-regeneration-failure");
 		expect(
 			declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS,
 		).not.toContain("user-edit");

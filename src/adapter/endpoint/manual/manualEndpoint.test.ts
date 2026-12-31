@@ -79,6 +79,7 @@ type EndpointFakes = {
 	viewerResolver: ReturnType<typeof vi.fn>;
 	manualRepository: ManualRepository & {
 		findManualByWorkId: ReturnType<typeof vi.fn>;
+		listManualFeedbacksByVersion: ReturnType<typeof vi.fn>;
 		listVideoEditInstructionsByVersion: ReturnType<typeof vi.fn>;
 		updateVoiceReuseAllowed: ReturnType<typeof vi.fn>;
 	};
@@ -520,7 +521,6 @@ describe("handleManualRequest", () => {
 			canChangeVoiceReuse: true,
 			sourceRecordingIds: ["recording-1"],
 			videoEditInstructions: [],
-			regenerationFailedAt: null,
 			versions: [
 				{
 					manualVersionNumber: 1,
@@ -537,6 +537,10 @@ describe("handleManualRequest", () => {
 			],
 			document,
 		});
+		expect(
+			fakes.manualGenerationFailureRepository
+				.findLatestManualGenerationFailureOccurredAt,
+		).not.toHaveBeenCalled();
 		expect(body).not.toHaveProperty("generationFailures");
 		expect(body).not.toHaveProperty("objectKey");
 		expect(JSON.stringify(body)).not.toMatch(/\/api\/recordings\//);
@@ -1126,7 +1130,9 @@ describe("manual detail reads", () => {
 	});
 
 	it("returns the latest saved feedback regeneration failure", async () => {
-		const fakes = makeDependencies();
+		const fakes = makeDependencies(viewer, {
+			featureFlags: new Set(["manual-regeneration-failure"]),
+		});
 		fakes.manualGenerationFailureRepository.findLatestManualGenerationFailureOccurredAt.mockResolvedValue(
 			"2026-12-24T00:00:04.000Z",
 		);
