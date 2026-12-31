@@ -171,6 +171,9 @@ export class D1UserRepository implements UserRepository {
 	async updateUserAssignments(input: { user: User }) {
 		const statements = [
 			this.database
+				.prepare("UPDATE users SET account_status = ? WHERE user_id = ?")
+				.bind(input.user.accountStatus, input.user.userId),
+			this.database
 				.prepare("DELETE FROM user_roles WHERE user_id = ?")
 				.bind(input.user.userId),
 			this.database

@@ -25,6 +25,7 @@ export function UserEditDialog({
 }) {
 	const [draft, setDraft] = useState<UpdateUserInput>(() => ({
 		userId: user.userId,
+		accountStatus: user.accountStatus,
 		roleIds: user.roleIds ?? [],
 		userOrganizationPositions: user.userOrganizationPositions ?? [],
 		userOrganizations: user.userOrganizations ?? [],
@@ -72,6 +73,24 @@ export function UserEditDialog({
 				</div>
 			) : null}
 			<div className="grid gap-4">
+				<label className="grid gap-1 text-sm">
+					状態
+					<select
+						aria-label="状態"
+						value={draft.accountStatus}
+						onChange={(event) =>
+							setDraft((current) => ({
+								...current,
+								accountStatus: event.target
+									.value as UpdateUserInput["accountStatus"],
+							}))
+						}
+						className="rounded border border-neutral-300 bg-white p-2"
+					>
+						<option value="active">有効</option>
+						<option value="stopped">停止中</option>
+					</select>
+				</label>
 				<label className="grid gap-1 text-sm">
 					ロール
 					<select

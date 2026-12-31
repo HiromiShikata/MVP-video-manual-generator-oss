@@ -40,6 +40,11 @@ export const sendBulkImport = async (
 	const body = (await response.json().catch(() => ({}))) as BulkImportResponse;
 	return { status: response.status, body };
 };
+const userUpdateRefusalMessages: Record<string, string> = {
+	cannotStopSelf: "自分自身は停止できません",
+	cannotStopLastActiveOwner: "利用中の最後の Owner は停止できません",
+};
+
 export function UsersPageContainer({
 	currentUser,
 	userEditEnabled = false,
@@ -213,14 +218,24 @@ export function UsersPageContainer({
 			method: "PATCH",
 			headers: { "content-type": "application/json" },
 			body: JSON.stringify({
+				accountStatus: input.accountStatus,
 				roleIds: input.roleIds,
 				userOrganizationPositions: input.userOrganizationPositions,
 				userOrganizations: input.userOrganizations,
 			}),
 		});
 		if (!response.ok) {
-			const body = (await response.json()) as { message?: string };
-			return body.message ?? "保存できませんでした";
+			const body = (await response.json()) as {
+				error?: string;
+				message?: string;
+			};
+			return (
+				(body.error === undefined
+					? undefined
+					: userUpdateRefusalMessages[body.error]) ??
+				body.message ??
+				"保存できませんでした"
+			);
 		}
 		await load();
 		return undefined;

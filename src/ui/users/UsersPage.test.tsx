@@ -353,6 +353,7 @@ describe("users page", () => {
 		);
 		expect(onUpdateUser).toHaveBeenCalledWith({
 			userId: "user-1",
+			accountStatus: "active",
 			roleIds: ["role-2"],
 			userOrganizationPositions: [
 				{ organizationId: "organization-1", positionId: "position-1" },
@@ -635,5 +636,138 @@ describe("users page", () => {
 		expect(
 			screen.getByRole("button", { name: "ユーザーを追加" }).parentElement,
 		).toBe(header);
+	});
+});
+
+describe("users page account stop and resume", () => {
+	const organizations = [
+		{ organizationId: "organization-1", organizationName: "営業" },
+	];
+	const positions = [{ positionId: "position-1", positionName: "部長" }];
+	const roles = [{ roleId: "role-1", roleName: "管理者" }];
+	const rowFor = (
+		displayName: string,
+		accountStatus: "active" | "stopped",
+	) => ({
+		userId: `${displayName.toLowerCase()}-id`,
+		displayName,
+		loginEmail: `${displayName.toLowerCase()}@example.com`,
+		organizationNames: ["営業"],
+		positionNames: ["部長"],
+		roleName: "管理者",
+		todayUsageCount: 0,
+		accountStatus,
+		roleIds: ["role-1"],
+		userOrganizationPositions: [
+			{ organizationId: "organization-1", positionId: "position-1" },
+		],
+		userOrganizations: [],
+	});
+	const editButtonFor = (displayName: string) =>
+		within(
+			screen.getByText(displayName).closest("tr") as HTMLElement,
+		).getByRole("button", { name: "編集" });
+
+	it("marks only stopped users with 停止中 when the user-edit flag is on", () => {
+		render(
+			<UsersPage
+				users={[rowFor("Alice", "active"), rowFor("Bob", "stopped")]}
+				userEditEnabled
+				canEditUsers
+			/>,
+		);
+		expect(screen.getByText("停止中")).toBeInTheDocument();
+		expect(screen.getByText("有効")).toBeInTheDocument();
+		expect(screen.getAllByText("停止中")).toHaveLength(1);
+		expect(
+			within(screen.getByText("Bob").closest("tr") as HTMLElement).getByText(
+				"停止中",
+			),
+		).toBeInTheDocument();
+	});
+
+	it("keeps the existing 有効 and 停止 labels while the user-edit flag is off", () => {
+		render(
+			<UsersPage
+				users={[rowFor("Alice", "active"), rowFor("Bob", "stopped")]}
+			/>,
+		);
+		expect(screen.getByText("有効")).toBeInTheDocument();
+		expect(screen.getByText("停止")).toBeInTheDocument();
+		expect(screen.queryByText("停止中")).not.toBeInTheDocument();
+	});
+
+	it("shows the account status select in the edit dialog with the current status", () => {
+		render(
+			<UsersPage
+				users={[rowFor("Alice", "active"), rowFor("Bob", "stopped")]}
+				organizations={organizations}
+				positions={positions}
+				roles={roles}
+				userEditEnabled
+				canEditUsers
+				onUpdateUser={vi.fn(async () => undefined)}
+			/>,
+		);
+		fireEvent.click(editButtonFor("Bob"));
+		const dialog = screen.getByRole("dialog", { name: "Bob" });
+		expect(within(dialog).getByLabelText("状態")).toHaveValue("stopped");
+		expect(within(dialog).getByRole("option", { name: "有効" })).toHaveValue(
+			"active",
+		);
+		expect(within(dialog).getByRole("option", { name: "停止中" })).toHaveValue(
+			"stopped",
+		);
+	});
+
+	it("saves the stopped status chosen in the edit dialog", async () => {
+		const onUpdateUser = vi.fn<
+			(input: UpdateUserInput) => Promise<string | undefined>
+		>(async () => undefined);
+		render(
+			<UsersPage
+				users={[rowFor("Alice", "active")]}
+				organizations={organizations}
+				positions={positions}
+				roles={roles}
+				userEditEnabled
+				canEditUsers
+				onUpdateUser={onUpdateUser}
+			/>,
+		);
+		fireEvent.click(editButtonFor("Alice"));
+		const dialog = screen.getByRole("dialog", { name: "Alice" });
+		fireEvent.change(within(dialog).getByLabelText("状態"), {
+			target: { value: "stopped" },
+		});
+		fireEvent.click(within(dialog).getByRole("button", { name: "保存" }));
+		await waitFor(() =>
+			expect(onUpdateUser).toHaveBeenCalledWith(
+				expect.objectContaining({
+					userId: "alice-id",
+					accountStatus: "stopped",
+				}),
+			),
+		);
+	});
+
+	it("shows the refusal message and keeps the dialog open when the save is refused", async () => {
+		render(
+			<UsersPage
+				users={[rowFor("Alice", "active")]}
+				organizations={organizations}
+				positions={positions}
+				roles={roles}
+				userEditEnabled
+				canEditUsers
+				onUpdateUser={vi.fn(async () => "自分自身は停止できません")}
+			/>,
+		);
+		fireEvent.click(editButtonFor("Alice"));
+		const dialog = screen.getByRole("dialog", { name: "Alice" });
+		fireEvent.click(within(dialog).getByRole("button", { name: "保存" }));
+		expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+			"自分自身は停止できません",
+		);
 	});
 });

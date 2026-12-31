@@ -17,6 +17,7 @@ describe("toUserEditForm", () => {
 			}),
 		).toEqual({
 			userId: "user-1",
+			accountStatus: "active",
 			roleIds: ["role-1"],
 			userOrganizationPositions: [
 				{ organizationId: "organization-1", positionId: "position-1" },
@@ -37,6 +38,7 @@ describe("toUserEditForm", () => {
 			}),
 		).toEqual({
 			userId: "user-2",
+			accountStatus: "stopped",
 			roleIds: [],
 			userOrganizationPositions: [],
 			userOrganizations: [],
