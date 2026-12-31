@@ -556,3 +556,23 @@ describe("display names and step titles in the inquiry responses", () => {
 		);
 	});
 });
+
+describe("inquiry creation by a viewer whose account is stopped", () => {
+	it("returns 403 and saves nothing", async () => {
+		const stopped = makeUser({
+			userId: "stopped-user",
+			accountStatus: "stopped",
+			displayName: "Stopped User",
+		});
+		const { call, inquiryRepository } = endpointWith(stopped, {
+			ids: ["i-stopped"],
+			users: [stopped],
+		});
+		const response = await requireResponse(
+			call(jsonRequest("POST", "/api/inquiries", { inquiryText: "Q" })),
+		);
+		expect(response.status).toBe(403);
+		expect(await response.json()).toEqual({ error: "viewerNotActive" });
+		expect(inquiryRepository.inquiries.has("i-stopped")).toBe(false);
+	});
+});
