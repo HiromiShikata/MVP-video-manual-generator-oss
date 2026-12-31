@@ -56,7 +56,7 @@ export function AppShell({
 				event.preventDefault();
 				onNavigate?.(code, detailId);
 			}}
-			className="block whitespace-nowrap rounded-md px-3 py-2 text-sm hover:bg-sidebar-hover aria-[current=page]:bg-sidebar-active aria-[current=page]:text-sidebar-active-ink"
+			className={`block rounded-md px-3 py-2 text-sm hover:bg-sidebar-hover aria-[current=page]:bg-sidebar-active aria-[current=page]:text-sidebar-active-ink ${skillMapEnabled ? "min-w-0 basis-0 flex-1 whitespace-normal" : "whitespace-nowrap"}`}
 		>
 			{routeLabels[code]}
 		</a>
