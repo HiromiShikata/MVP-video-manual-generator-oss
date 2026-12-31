@@ -33,5 +33,5 @@ export -f put_object
 export bucket state_dir
 while IFS=$'\t' read -r key file; do
 	printf '%s\0%s\0' "$key" "$file"
-done < "$output_dir/manifest.tsv" | xargs -0 -n 2 -P 1 bash -c 'put_object "$0" "$1"'
+done < "$output_dir/manifest.tsv" | xargs -0 -n 2 -P 2 bash -c 'put_object "$0" "$1"'
 echo "skill map sample loaded into $state_dir"
