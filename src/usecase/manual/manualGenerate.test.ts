@@ -805,6 +805,30 @@ describe("manualGenerate", () => {
 			expect(stepWriterCalls[1]?.rejectedSteps).toEqual([laterDuplicateStep]);
 		});
 
+		it("validates and saves only the retried draft after a blank heading triggers a frame retry", async () => {
+			const firstDraft = stepDraft([{ ...openStep, heading: "" }, selectStep]);
+			const retriedDraft = stepDraft([
+				openStep,
+				{ ...selectStep, sceneRecordingOffsetSeconds: 20 },
+			]);
+			const { dependencies, savedDocuments, stepWriterCalls } = createFakes({
+				recordingFrames: [frameAt(RECORDING_ID, 15), frameAt(RECORDING_ID, 20)],
+				drafts: [firstDraft, retriedDraft],
+				stepScenesEnabled: true,
+			});
+
+			const result = await manualGenerate(dependencies)(request);
+
+			expect(result).toMatchObject({ status: "ok" });
+			expect(stepWriterCalls).toHaveLength(2);
+			expect(savedDocuments[0]).toMatchObject({
+				steps: [
+					{ stepNumber: 1, heading: "Open the menu" },
+					{ stepNumber: 2, heading: "Select the item" },
+				],
+			});
+		});
+
 		it("does not retry when supplied-frame steps do not share a frame", async () => {
 			const firstStep = { ...defaultStep, sceneRecordingOffsetSeconds: 10 };
 			const secondStep = { ...defaultStep, sceneRecordingOffsetSeconds: 15 };
