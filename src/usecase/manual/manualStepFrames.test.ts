@@ -241,6 +241,35 @@ describe("mergeAdjacentStepsSharingFrame", () => {
 			},
 		},
 		{
+			label: "a frameless step after a framed step merges into the framed step",
+			steps: [open, stepOn("Continue", "continue", null, null)],
+			expected: {
+				status: "ok",
+				steps: [
+					stepOn("Open・Continue", "open\ncontinue", FIRST_RECORDING_ID, 10),
+				],
+			},
+		},
+		{
+			label: "leading frameless steps merge into the following framed step",
+			steps: [
+				stepOn("Prepare", "prepare", null, null),
+				stepOn("Check", "check", null, null),
+				open,
+			],
+			expected: {
+				status: "ok",
+				steps: [
+					stepOn(
+						"Prepare・Check・Open",
+						"prepare\ncheck\nopen",
+						FIRST_RECORDING_ID,
+						10,
+					),
+				],
+			},
+		},
+		{
 			label:
 				"a step sharing a frame with a step that is not its neighbour fails",
 			steps: [open, confirm, select],

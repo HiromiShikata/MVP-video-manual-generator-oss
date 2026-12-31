@@ -492,6 +492,55 @@ describe("manualGenerate", () => {
 			});
 		});
 
+		it.each([
+			{
+				label: "two adjacent blank headings sharing a frame",
+				steps: [
+					{ ...openStep, heading: "" },
+					{ ...selectStep, heading: "" },
+				],
+			},
+			{
+				label: "a blank heading merged with a non-blank heading",
+				steps: [
+					{ ...openStep, heading: "" },
+					selectStep,
+				],
+			},
+			{
+				label: "a list-number-only heading merged with a non-blank heading",
+				steps: [
+					{ ...openStep, heading: "1." },
+					selectStep,
+				],
+			},
+			{
+				label: "a leading frameless blank heading merged with a framed step",
+				steps: [
+					{ ...noFrameStep, heading: "" },
+					openStep,
+				],
+			},
+		])("fails with emptyHeading for $label", async ({ steps }) => {
+			const { dependencies, writes, savedDocuments, stepWriterCalls } =
+				createFakes({
+					recordingFrames: [
+						frameAt(RECORDING_ID, 15),
+						frameAt(RECORDING_ID, 20),
+					],
+					drafts: [stepDraft(steps), stepDraft(steps)],
+					stepScenesEnabled: true,
+				});
+
+			await expect(manualGenerate(dependencies)(request)).resolves.toEqual({
+				status: "error",
+				reason: "document_emptyHeading",
+			});
+			expect(stepWriterCalls).toHaveLength(2);
+			expect(writes).toEqual([]);
+			expect(savedDocuments).toEqual([]);
+		});
+
 		it("does not move a merged-away step to an unused frame of the recording", async () => {
 			const { dependencies, savedDocuments } = createFakes({
 				recordingFrames: [frameAt(RECORDING_ID, 15), frameAt(RECORDING_ID, 20)],
