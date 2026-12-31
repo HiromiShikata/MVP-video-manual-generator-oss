@@ -90,20 +90,24 @@ describe("manual page staging deviations", () => {
 		);
 
 		const video = screen.getByLabelText("手順の動画");
+		const startInput = screen.getByLabelText("開始");
+		const endInput = screen.getByLabelText("終了");
+		const deleteButton = screen.getByRole("button", { name: "削除" });
+		const instructButton = screen.getByRole("button", { name: "指示する" });
 		Object.defineProperty(video, "duration", {
 			configurable: true,
 			value: 150.05,
 		});
 		video.dispatchEvent(new Event("loadedmetadata"));
 		video.dispatchEvent(new Event("durationchange"));
-		fireEvent.change(screen.getByRole("textbox", { name: "開始" }), {
+		fireEvent.change(startInput, {
 			target: { value: "00:00" },
 		});
-		fireEvent.change(screen.getByRole("textbox", { name: "終了" }), {
+		fireEvent.change(endInput, {
 			target: { value: "00:05" },
 		});
-		fireEvent.click(screen.getByRole("button", { name: "削除" }));
-		fireEvent.click(screen.getByRole("button", { name: "指示する" }));
+		fireEvent.click(deleteButton);
+		fireEvent.click(instructButton);
 
 		await waitFor(() =>
 			expect(fetchMock).toHaveBeenCalledWith(
