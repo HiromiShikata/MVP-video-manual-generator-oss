@@ -428,7 +428,7 @@ describe("manualGenerate", () => {
 	});
 
 	describe("step occurrence check", () => {
-		it("saves a step still sharing an earlier frame after one retry as an image-less step", async () => {
+		it("gives a step still sharing an earlier frame after one retry the unused frame of the recording", async () => {
 			const firstStep = {
 				...defaultStep,
 				heading: "Open the menu",
@@ -462,8 +462,8 @@ describe("manualGenerate", () => {
 					{
 						heading: "Select the menu item",
 						instruction: "Select the menu item",
-						sceneRecordingId: null,
-						sceneRecordingOffsetSeconds: null,
+						sceneRecordingId: RECORDING_ID,
+						sceneRecordingOffsetSeconds: 20,
 					},
 				],
 			});
@@ -610,7 +610,7 @@ describe("manualGenerate", () => {
 			);
 		});
 
-		it("keeps the earlier step's frame and drops only the later duplicate after the one re-ask", async () => {
+		it("keeps the earlier step's frame and gives the later duplicate the unused recording frame after the one re-ask", async () => {
 			const firstStep = {
 				...defaultStep,
 				heading: "Open the menu",
@@ -642,8 +642,8 @@ describe("manualGenerate", () => {
 					{
 						heading: "Select the menu item",
 						instruction: "Select the menu item",
-						sceneRecordingId: null,
-						sceneRecordingOffsetSeconds: null,
+						sceneRecordingId: RECORDING_ID,
+						sceneRecordingOffsetSeconds: 10,
 					},
 				],
 			});
