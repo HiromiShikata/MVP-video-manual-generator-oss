@@ -10,7 +10,7 @@ const skillAssessmentDialogMeta = {
 		personName: "佐藤 結衣",
 		skillName: "請求書の登録",
 		candidateLevel: 3,
-		submitLabel: "確定",
+		submitLabel: "確認する",
 		submitting: false,
 		errorMessage: null,
 		onSubmit: () => {},

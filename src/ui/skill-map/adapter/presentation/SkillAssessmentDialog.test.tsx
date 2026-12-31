@@ -14,7 +14,7 @@ const renderDialog = (
 			personName="佐藤 結衣"
 			skillName="請求書の登録"
 			candidateLevel={3}
-			submitLabel="確定"
+			submitLabel="確認する"
 			onSubmit={onSubmit}
 			onClose={onClose}
 			{...overrides}
@@ -30,7 +30,7 @@ describe("SkillAssessmentDialog", () => {
 		fireEvent.change(screen.getByRole("textbox"), {
 			target: { value: "一人で作業できた" },
 		});
-		fireEvent.click(screen.getByRole("button", { name: "確定" }));
+		fireEvent.click(screen.getByRole("button", { name: "確認する" }));
 
 		expect(onSubmit).toHaveBeenCalledWith(3, "一人で作業できた");
 	});
@@ -39,7 +39,7 @@ describe("SkillAssessmentDialog", () => {
 		const { onSubmit } = renderDialog();
 
 		fireEvent.click(screen.getByRole("radio", { name: /指導できる/ }));
-		fireEvent.click(screen.getByRole("button", { name: "確定" }));
+		fireEvent.click(screen.getByRole("button", { name: "確認する" }));
 
 		expect(onSubmit).toHaveBeenCalledWith(4, "");
 	});
@@ -47,7 +47,7 @@ describe("SkillAssessmentDialog", () => {
 	it("disables submit when no candidate exists and no level is picked", () => {
 		renderDialog({ candidateLevel: null });
 
-		expect(screen.getByRole("button", { name: "確定" })).toBeDisabled();
+		expect(screen.getByRole("button", { name: "確認する" })).toBeDisabled();
 	});
 
 	it("renders nothing when closed", () => {

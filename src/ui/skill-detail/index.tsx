@@ -151,7 +151,7 @@ export function SkillDetailScreen({ skillId }: { skillId: string }) {
 					personName={confirmTarget.userName}
 					skillName={detail.skillName}
 					candidateLevel={confirmTarget.candidateLevel}
-					submitLabel="確定"
+					submitLabel="確認する"
 					submitting={submitting}
 					errorMessage={confirmErrorMessage}
 					onSubmit={(skillLevel, commentText) =>

@@ -129,13 +129,11 @@ function SkillMapTable({
 						</th>
 						{skills.map((skill) => (
 							<th key={skill.skillId} scope="col" className="px-4 py-3">
-								<button
-									type="button"
-									onClick={() => onSelectSkill(skill.skillId)}
+								<SkillDetailLink
+									skill={skill}
+									onSelectSkill={onSelectSkill}
 									className="font-semibold underline-offset-2 hover:underline"
-								>
-									{skill.skillName}
-								</button>
+								/>
 							</th>
 						))}
 					</tr>
@@ -185,6 +183,38 @@ function SkillMapTable({
 	);
 }
 
+function SkillDetailLink({
+	skill,
+	onSelectSkill,
+	className,
+}: {
+	skill: SkillMapPageProps["skills"][number];
+	onSelectSkill: (skillId: string) => void;
+	className: string;
+}) {
+	return (
+		<a
+			href={`/skills/${encodeURIComponent(skill.skillId)}`}
+			onClick={(event) => {
+				if (
+					event.button !== 0 ||
+					event.metaKey ||
+					event.ctrlKey ||
+					event.shiftKey ||
+					event.altKey
+				) {
+					return;
+				}
+				event.preventDefault();
+				onSelectSkill(skill.skillId);
+			}}
+			className={className}
+		>
+			{skill.skillName}
+		</a>
+	);
+}
+
 function SkillMapCards({
 	skills,
 	people,
@@ -195,13 +225,11 @@ function SkillMapCards({
 			{skills.map((skill) => (
 				<Card key={skill.skillId} className="p-4">
 					<div className="flex items-baseline justify-between gap-3 border-b border-neutral-200 pb-2">
-						<button
-							type="button"
-							onClick={() => onSelectSkill(skill.skillId)}
+						<SkillDetailLink
+							skill={skill}
+							onSelectSkill={onSelectSkill}
 							className="min-w-0 break-words text-left font-semibold"
-						>
-							{skill.skillName}
-						</button>
+						/>
 						<span className="whitespace-nowrap text-sm">
 							<span className="text-lg font-semibold">
 								{skill.independentPersonCount}

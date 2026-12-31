@@ -44,13 +44,16 @@ test.describe("skill map with the skill-map flag on @flag-on", () => {
 			.getByRole("row")
 			.filter({ hasText: e2ePersonDisplayName });
 		await personRow.getByRole("button", { name: "習熟度を確認" }).click();
-		await page.getByRole("button", { name: "確定する" }).click();
+		await page.getByRole("button", { name: "確認する" }).click();
 		await expect(page.getByText("確認").first()).toBeVisible();
 		await expect(page.getByRole("table").last()).toContainText(
 			e2ePersonDisplayName,
 		);
 
-		const personContext = await browser.newContext();
+		// The project's owner storage state must not reach the person's session.
+		const personContext = await browser.newContext({
+			storageState: { cookies: [], origins: [] },
+		});
 		const personPage = await personContext.newPage();
 		await personPage.goto("/");
 		await personPage.getByLabel("メールアドレス").fill(e2ePersonLoginEmail);

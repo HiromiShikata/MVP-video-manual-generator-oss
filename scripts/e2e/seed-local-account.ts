@@ -102,6 +102,8 @@ for (const statement of personStatements) {
 }
 
 process.stdout.write(`
+INSERT INTO user_organizations (user_id, organization_id) VALUES ('user-e2e-owner', 'organization-e2e') ON CONFLICT DO NOTHING;
+INSERT INTO user_organizations (user_id, organization_id) VALUES ('user-e2e-person', 'organization-e2e') ON CONFLICT DO NOTHING;
 INSERT INTO skills (skill_id, tenant_id, normalized_skill_name, skill_name, created_by_user_id, created_at)
 VALUES ('${e2eSkillId}', '${tenantId}', '${e2eSkillName}', '${e2eSkillName}', 'user-e2e-owner', '2026-12-20T00:00:00.000Z');
 INSERT INTO skill_works (skill_id, tenant_id, work_id, link_status)

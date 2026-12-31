@@ -117,7 +117,9 @@ describe("SkillMapPage", () => {
 	it("reports the skill the viewer chose", () => {
 		const onSelectSkill = vi.fn();
 		render(<SkillMapPage {...baseProps({ onSelectSkill })} />);
-		fireEvent.click(screen.getAllByRole("button", { name: "請求書の登録" })[0]);
+		const link = screen.getAllByRole("link", { name: "請求書の登録" })[0];
+		expect(link.getAttribute("href")).toBe("/skills/skill-invoice");
+		fireEvent.click(link);
 		expect(onSelectSkill).toHaveBeenCalledWith("skill-invoice");
 	});
 });
