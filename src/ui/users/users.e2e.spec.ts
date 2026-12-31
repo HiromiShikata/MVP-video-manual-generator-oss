@@ -122,3 +122,73 @@ test("ユーザー keeps every user column within 390px and 1280px viewports", a
 		await expectNoVisibleOverflow(page);
 	}
 });
+
+test("ユーザーの利用を止めると、ログインできず、有効に戻すと再びログインできる @flag-on", async ({
+	page,
+	request,
+}) => {
+	test.skip(
+		!userEditFlagOn,
+		"runs only when E2E_FEATURE_FLAGS lists user-edit",
+	);
+
+	await logIn(page);
+	const stopTestUserName = "E2E 利用停止確認";
+	const stopTestLoginEmail = `e2e-stop-${Date.now()}@example.invalid`;
+	const stopTestPassword = "e2e-stop-password-0005";
+	const created = await page.request.post("/api/users", {
+		data: {
+			displayName: stopTestUserName,
+			loginEmail: stopTestLoginEmail,
+			password: stopTestPassword,
+			roleIds: [],
+			userOrganizationPositions: [],
+		},
+	});
+	expect(created.status()).toBe(201);
+
+	await openUsers(page);
+	const main = page.locator("main");
+	const stopTestRow = () =>
+		main.locator("tbody tr").filter({ hasText: stopTestUserName }).first();
+	await stopTestRow().getByRole("button", { name: "編集" }).click();
+	const dialog = page.getByRole("dialog");
+	await dialog.getByLabel("状態", { exact: true }).selectOption("stopped");
+	await dialog.getByRole("button", { name: "保存" }).click();
+	await expect(dialog).toBeHidden();
+	await expect(
+		stopTestRow().getByText("停止中", { exact: true }),
+	).toBeVisible();
+
+	const refusedLogin = await request.post("/api/sessions", {
+		data: { loginEmail: stopTestLoginEmail, password: stopTestPassword },
+	});
+	expect(refusedLogin.status()).toBe(401);
+
+	await stopTestRow().getByRole("button", { name: "編集" }).click();
+	await dialog.getByLabel("状態", { exact: true }).selectOption("active");
+	await dialog.getByRole("button", { name: "保存" }).click();
+	await expect(dialog).toBeHidden();
+	await expect(stopTestRow().getByText("有効", { exact: true })).toBeVisible();
+
+	const resumedLogin = await request.post("/api/sessions", {
+		data: { loginEmail: stopTestLoginEmail, password: stopTestPassword },
+	});
+	expect(resumedLogin.status()).toBe(201);
+});
+
+test("ユーザーの利用の状態を変える操作は機能フラグが無効のとき出ない @flag-off", async ({
+	page,
+}) => {
+	test.skip(
+		userEditFlagOn,
+		"runs only when E2E_FEATURE_FLAGS does not list user-edit",
+	);
+
+	await logIn(page);
+	await openUsers(page);
+	const main = page.locator("main");
+	await expect(main.getByRole("heading", { name: "ユーザー" })).toBeVisible();
+	await expect(main.getByRole("button", { name: "編集" })).toHaveCount(0);
+	await expect(page.getByRole("dialog")).toHaveCount(0);
+});

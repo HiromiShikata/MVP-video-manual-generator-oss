@@ -37,3 +37,15 @@ export const Default = {
 		onClose: () => undefined,
 	},
 };
+
+export const Stopped = {
+	args: {
+		...Default.args,
+		user: {
+			...Default.args.user,
+			userId: "story-stopped-user",
+			displayName: "Story 停止中の利用者",
+			accountStatus: "stopped" as const,
+		},
+	},
+};

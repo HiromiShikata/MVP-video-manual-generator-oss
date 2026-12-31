@@ -15,7 +15,8 @@ import type {
 } from "../domain/shared/ids";
 import { validateTenantUniqueName } from "../domain/shared/TenantUniqueName";
 import type { UtcIso8601 } from "../domain/shared/UtcIso8601";
-import type { User } from "../domain/user/User";
+import { canChangeUserAccountStatus } from "../domain/user/canChangeUserAccountStatus";
+import type { AccountStatus, User } from "../domain/user/User";
 import { USER_EDIT_FEATURE_FLAG } from "../featureFlags";
 import type { ApplicationDependencies } from "./ApplicationDependencies";
 import type { BulkValidationOutcome } from "./bulkImport/bulkImportTypes";
@@ -282,7 +283,10 @@ export const handleRequest = async (
 				(roleId): roleId is string => typeof roleId === "string",
 			) ||
 			!Array.isArray(body.userOrganizationPositions) ||
-			!Array.isArray(body.userOrganizations)
+			!Array.isArray(body.userOrganizations) ||
+			(body.accountStatus !== undefined &&
+				body.accountStatus !== "active" &&
+				body.accountStatus !== "stopped")
 		)
 			return json({ error: "invalidRequest" }, 400);
 		const assignments = body.userOrganizationPositions;
@@ -403,6 +407,41 @@ export const handleRequest = async (
 					requestedKeepsTenantAdministrator))
 		)
 			return json({ error: "forbidden" }, 403);
+		const nextAccountStatus: AccountStatus =
+			body.accountStatus === undefined
+				? user.accountStatus
+				: (body.accountStatus as AccountStatus);
+		const ownerRoleIds = roles
+			.filter((role) => role.roleKind === "tenantAdministrator")
+			.map((role) => role.roleId);
+		const activeOwnerUserIds =
+			nextAccountStatus === "stopped"
+				? (
+						await dependencies.userRepository.listUsers({
+							tenantId: currentUser.tenantId,
+						})
+					)
+						.filter(
+							(candidate) =>
+								candidate.accountStatus === "active" &&
+								candidate.roleIds.some((roleId) =>
+									ownerRoleIds.includes(roleId as string),
+								),
+						)
+						.map((candidate) => candidate.userId)
+				: [];
+		const accountStatusDecision = canChangeUserAccountStatus({
+			actor: { userId: currentUser.userId, tenantId: currentUser.tenantId },
+			target: user,
+			nextStatus: nextAccountStatus,
+			activeOwnerUserIds,
+		});
+		if (!accountStatusDecision.allowed)
+			return accountStatusDecision.reason === "self"
+				? json({ error: "cannotStopSelf" }, 409)
+				: accountStatusDecision.reason === "lastActiveOwner"
+					? json({ error: "cannotStopLastActiveOwner" }, 409)
+					: json({ error: "forbidden" }, 403);
 		const organizationIds = organizations.map(
 			(organization) => organization.organizationId,
 		);
@@ -427,6 +466,7 @@ export const handleRequest = async (
 			return json({ error: "forbidden" }, 403);
 		const updatedUser: User = {
 			...user,
+			accountStatus: nextAccountStatus,
 			roleIds: roleIds as User["roleIds"],
 			userOrganizationPositions: assignments.map((assignment) => ({
 				userId: user.userId,
