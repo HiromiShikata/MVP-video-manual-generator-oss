@@ -7,3 +7,4 @@ export const EMPTY_STATE_FEATURE_FLAG = "empty-state";
 export const SETTINGS_FEATURE_FLAG = "settings";
 export const USER_EDIT_FEATURE_FLAG = "user-edit";
 export const SKILL_MAP_FEATURE_FLAG = "skill-map";
+export const BULK_UPLOAD_FEATURE_FLAG = "bulk-upload";

@@ -1,7 +1,7 @@
 import type { Organization } from "../../domain/organization/Organization";
 import type { OrganizationRepository } from "../../domain/organization/OrganizationRepository";
 import type { TenantId } from "../../domain/shared/ids";
-import type { D1Database } from "./D1Database";
+import { type D1Database, runBatch } from "./D1Database";
 
 const map = (row: Record<string, unknown>): Organization => ({
 	organizationId: row.organization_id as string,
@@ -30,5 +30,21 @@ export class D1OrganizationRepository implements OrganizationRepository {
 				organization.organizationName,
 			)
 			.run();
+	}
+	async saveOrganizations(organizations: Organization[]) {
+		await runBatch(
+			this.database,
+			organizations.map((organization) =>
+				this.database
+					.prepare(
+						"INSERT INTO organizations (organization_id, tenant_id, organization_name) VALUES (?, ?, ?)",
+					)
+					.bind(
+						organization.organizationId,
+						organization.tenantId,
+						organization.organizationName,
+					),
+			),
+		);
 	}
 }

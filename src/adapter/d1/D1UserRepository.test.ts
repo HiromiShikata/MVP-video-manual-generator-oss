@@ -8,6 +8,10 @@ type RecordedStatement = { query: string; values: unknown[] };
 
 class FakeD1Database {
 	readonly statements: RecordedStatement[] = [];
+	readonly batches: RecordedStatement[][] = [];
+	readonly directRuns: RecordedStatement[] = [];
+	batchError: Error | null = null;
+	private readonly records = new Map<D1Statement, RecordedStatement>();
 	constructor(
 		private readonly rowsByQuery: Record<
 			string,
@@ -29,9 +33,23 @@ class FakeD1Database {
 			},
 			first: async <T>() => (this.rowsFor(record)[0] as T | undefined) ?? null,
 			all: async <T>() => ({ results: this.rowsFor(record) as T[] }),
-			run: async () => undefined,
+			run: async () => {
+				this.directRuns.push(record);
+				return undefined;
+			},
 		};
+		this.records.set(statement, record);
 		return statement;
+	}
+	async batch(statements: D1Statement[]): Promise<unknown[]> {
+		const recorded = statements.map((statement) => {
+			const record = this.records.get(statement);
+			if (record === undefined) throw new Error("unknown statement");
+			return record;
+		});
+		this.batches.push(recorded);
+		if (this.batchError !== null) throw this.batchError;
+		return recorded.map(() => undefined);
 	}
 }
 
@@ -299,5 +317,114 @@ describe("D1UserRepository", () => {
 				.filter((statement) => statement.query.includes("user_organizations"))
 				.map((statement) => statement.values),
 		).toContainEqual([user.userId, "org-viewable"]);
+	});
+});
+
+describe("D1UserRepository.saveUsers", () => {
+	const secondUser: User = {
+		...user,
+		userId: "user-2" as UserId,
+		loginEmail: "bob@example.com",
+		displayName: "Bob",
+		roleIds: [],
+		userOrganizationPositions: [],
+	};
+
+	it("writes every entry through one batch call and stores only the password hash", async () => {
+		const database = new FakeD1Database();
+		const repository = new D1UserRepository(database as unknown as D1Database);
+		await repository.saveUsers([
+			{ user, passwordHash: "hash-1" },
+			{ user: secondUser, passwordHash: "hash-2" },
+		]);
+		expect(database.batches).toHaveLength(1);
+		const userInserts = database.batches[0].filter((statement) =>
+			statement.query.startsWith("INSERT INTO users "),
+		);
+		expect(userInserts.map((statement) => statement.values)).toEqual([
+			["user-1", "tenant-1", "Alice", "alice@example.com", "hash-1", "active"],
+			["user-2", "tenant-1", "Bob", "bob@example.com", "hash-2", "active"],
+		]);
+		expect(database.directRuns).toEqual([]);
+	});
+
+	it("writes the role, organization position and organization rows of the entries, inside the batch", async () => {
+		const database = new FakeD1Database();
+		const repository = new D1UserRepository(database as unknown as D1Database);
+		await repository.saveUsers([
+			{
+				user: {
+					...user,
+					userOrganizations: [
+						{ userId: user.userId, organizationId: "org-viewable" },
+					],
+				},
+				passwordHash: "hash-1",
+			},
+		]);
+		expect(database.batches[0].map((statement) => statement.query)).toEqual([
+			"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
+			"INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)",
+			"INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)",
+			"INSERT INTO user_organization_positions (user_id, organization_id, position_id) VALUES (?, ?, ?)",
+			"INSERT INTO user_organizations (user_id, organization_id) VALUES (?, ?)",
+		]);
+		expect(database.directRuns).toEqual([]);
+	});
+
+	it("persists each imported user's organization memberships as user_organizations rows", async () => {
+		const database = new FakeD1Database();
+		const repository = new D1UserRepository(database as unknown as D1Database);
+		await repository.saveUsers([
+			{
+				user: {
+					...user,
+					userOrganizations: [
+						{ userId: user.userId, organizationId: "org-viewable" },
+					],
+				},
+				passwordHash: "hash-1",
+			},
+			{
+				user: {
+					...secondUser,
+					userOrganizations: [
+						{ userId: secondUser.userId, organizationId: "org-a" },
+						{ userId: secondUser.userId, organizationId: "org-b" },
+					],
+				},
+				passwordHash: "hash-2",
+			},
+		]);
+		const membershipInserts = database.batches[0]
+			.filter((statement) =>
+				statement.query.startsWith("INSERT INTO user_organizations "),
+			)
+			.map((statement) => statement.values);
+		expect(membershipInserts).toEqual([
+			["user-1", "org-viewable"],
+			["user-2", "org-a"],
+			["user-2", "org-b"],
+		]);
+	});
+
+	it("writes no rows for an empty array", async () => {
+		const database = new FakeD1Database();
+		const repository = new D1UserRepository(database as unknown as D1Database);
+		await repository.saveUsers([]);
+		const writes = database.batches
+			.flat()
+			.filter((statement) => statement.query.startsWith("INSERT"));
+		expect(writes).toEqual([]);
+		expect(database.directRuns).toEqual([]);
+	});
+
+	it("propagates a rejected batch to the caller", async () => {
+		const database = new FakeD1Database();
+		database.batchError = new Error("UNIQUE constraint failed");
+		const repository = new D1UserRepository(database as unknown as D1Database);
+		await expect(
+			repository.saveUsers([{ user, passwordHash: "hash-1" }]),
+		).rejects.toThrow("UNIQUE constraint failed");
 	});
 });
