@@ -259,6 +259,37 @@ test("@flag-on playback uses one custom toolbar and supports fullscreen", async 
 	}
 });
 
+test("@flag-on playback uses the native video controls with only recording-player removed from the served flags", async ({
+	page,
+}) => {
+	await page.route("**/api/feature-flags", async (route) => {
+		const response = await route.fetch();
+		const served: { enabledFeatureFlags: string[] } = await response.json();
+		await route.fulfill({
+			response,
+			json: {
+				...served,
+				enabledFeatureFlags: served.enabledFeatureFlags.filter(
+					(flag) => flag !== "recording-player",
+				),
+			},
+		});
+	});
+	await login(page);
+	const video = await recordShortClipAndOpen(page);
+	await expect(video).toHaveAttribute("controls");
+	await expect(page.getByRole("toolbar", { name: "動画操作" })).toHaveCount(0);
+	const initialTime = await video.evaluate(
+		(element: HTMLVideoElement) => element.currentTime,
+	);
+	await video.evaluate((element: HTMLVideoElement) => element.play());
+	await expect
+		.poll(() =>
+			video.evaluate((element: HTMLVideoElement) => element.currentTime),
+		)
+		.toBeGreaterThan(initialTime);
+});
+
 test("@flag-on opens a recording directly and keeps every list column visible on a narrow viewport", async ({
 	page,
 }) => {
