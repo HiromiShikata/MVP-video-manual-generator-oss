@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { EmptyListLine } from "../EmptyListLine";
+import { EmptyListLine, useEmptyStateFlag } from "../EmptyListLine";
 import type { TenantOption } from "../users/UsersPage";
 export type PermissionCode =
 	"shareKnowledge" | "registerUser" | "viewAcrossOrganizations";
@@ -35,6 +35,8 @@ export function RolesPage({
 	const [name, setName] = useState("");
 	const [checked, setChecked] = useState<PermissionCode[]>([]);
 	const [tenantId, setTenantId] = useState("");
+	const emptyStateEnabled = useEmptyStateFlag();
+	const showsEmptyState = emptyStateEnabled && loaded && roles.length === 0;
 	return (
 		<section>
 			{errorMessage ? <div role="alert">{errorMessage}</div> : null}
@@ -106,33 +108,33 @@ export function RolesPage({
 					<button type="submit">保存</button>
 				</form>
 			) : null}
-			{loaded && roles.length === 0 ? (
-				<EmptyListLine objectName="ロール" />
-			) : null}
-			<table className="w-full text-left text-sm">
-				<thead>
-					<tr>
-						<th scope="col">ロール名</th>
-						<th scope="col">権限</th>
-					</tr>
-				</thead>
-				<tbody>
-					{roles.map((role) => (
-						<tr key={role.roleId}>
-							<td>{role.roleName}</td>
-							<td>
-								{permissions.map(([label, code]) =>
-									role.permissionCodes.includes(code) ? (
-										<span key={code} className="mr-2">
-											{label}
-										</span>
-									) : null,
-								)}
-							</td>
+			{showsEmptyState ? <EmptyListLine objectName="ロール" /> : null}
+			{showsEmptyState ? null : (
+				<table className="w-full text-left text-sm">
+					<thead>
+						<tr>
+							<th scope="col">ロール名</th>
+							<th scope="col">権限</th>
 						</tr>
-					))}
-				</tbody>
-			</table>
+					</thead>
+					<tbody>
+						{roles.map((role) => (
+							<tr key={role.roleId}>
+								<td>{role.roleName}</td>
+								<td>
+									{permissions.map(([label, code]) =>
+										role.permissionCodes.includes(code) ? (
+											<span key={code} className="mr-2">
+												{label}
+											</span>
+										) : null,
+									)}
+								</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			)}
 		</section>
 	);
 }

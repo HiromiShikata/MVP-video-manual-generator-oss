@@ -98,4 +98,46 @@ describe("empty list state", () => {
 		renderOn(<OrganizationsPage organizations={[]} />, false);
 		expect(screen.queryByText("組織はまだありません")).not.toBeInTheDocument();
 	});
+
+	it("drops the table of each list when it is loaded and empty", () => {
+		const emptyLists: (() => ReactElement)[] = [
+			() => <OrganizationsPage organizations={[]} />,
+			() => <PositionsPage positions={[]} />,
+			() => <RolesPage roles={[]} />,
+			() => <UsersPage users={[]} />,
+		];
+		for (const ui of emptyLists) {
+			const { unmount } = renderOn(ui());
+			expect(screen.queryByRole("table")).not.toBeInTheDocument();
+			unmount();
+		}
+	});
+
+	it("keeps the table of each list while it is not loaded", () => {
+		const notLoaded: (() => ReactElement)[] = [
+			() => <OrganizationsPage organizations={[]} loaded={false} />,
+			() => <PositionsPage positions={[]} loaded={false} />,
+			() => <RolesPage roles={[]} loaded={false} />,
+			() => <UsersPage users={[]} loaded={false} />,
+		];
+		for (const ui of notLoaded) {
+			const { unmount } = renderOn(ui());
+			expect(screen.getByRole("table")).toBeInTheDocument();
+			unmount();
+		}
+	});
+
+	it("keeps the table of each list when the empty-state flag is off", () => {
+		const flagOff: (() => ReactElement)[] = [
+			() => <OrganizationsPage organizations={[]} />,
+			() => <PositionsPage positions={[]} />,
+			() => <RolesPage roles={[]} />,
+			() => <UsersPage users={[]} />,
+		];
+		for (const ui of flagOff) {
+			const { unmount } = renderOn(ui(), false);
+			expect(screen.getByRole("table")).toBeInTheDocument();
+			unmount();
+		}
+	});
 });

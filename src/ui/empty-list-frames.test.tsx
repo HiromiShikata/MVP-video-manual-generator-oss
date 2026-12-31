@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WorkListGetResult } from "../usecase/workList/WorkListGetUseCase";
 import { EmptyStateFlagProvider } from "./EmptyListLine";
@@ -187,5 +187,22 @@ describe("empty recordings frame", () => {
 			}
 			cleanup();
 		}
+	});
+
+	it("with the flag on and a filter that matches nothing, keeps the filters and the table", () => {
+		renderRecordings(true, [recording]);
+		fireEvent.change(screen.getAllByLabelText("期間")[0], {
+			target: { value: "2099-01-01" },
+		});
+
+		expect(screen.queryByText("録画はまだありません")).not.toBeInTheDocument();
+		expect(screen.getAllByLabelText("期間")).toHaveLength(2);
+		expect(
+			screen.getByRole("combobox", { name: "録画した人" }),
+		).toBeInTheDocument();
+		for (const header of recordingTableHeaders)
+			expect(
+				screen.getByRole("columnheader", { name: header }),
+			).toBeInTheDocument();
 	});
 });

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { EmptyListLine } from "../EmptyListLine";
+import { EmptyListLine, useEmptyStateFlag } from "../EmptyListLine";
 import type { TenantOption } from "../users/UsersPage";
 export type PositionRow = {
 	positionId: string;
@@ -27,6 +27,8 @@ export function PositionsPage({
 	const [name, setName] = useState("");
 	const [rank, setRank] = useState("");
 	const [tenantId, setTenantId] = useState("");
+	const emptyStateEnabled = useEmptyStateFlag();
+	const showsEmptyState = emptyStateEnabled && loaded && positions.length === 0;
 	return (
 		<section>
 			{errorMessage ? <div role="alert">{errorMessage}</div> : null}
@@ -91,25 +93,25 @@ export function PositionsPage({
 					<button type="submit">保存</button>
 				</form>
 			) : null}
-			{loaded && positions.length === 0 ? (
-				<EmptyListLine objectName="役職" />
-			) : null}
-			<table className="w-full text-left text-sm">
-				<thead>
-					<tr>
-						<th scope="col">役職名</th>
-						<th scope="col">順位</th>
-					</tr>
-				</thead>
-				<tbody>
-					{positions.map((position) => (
-						<tr key={position.positionId}>
-							<td>{position.positionName}</td>
-							<td>{position.positionRank}</td>
+			{showsEmptyState ? <EmptyListLine objectName="役職" /> : null}
+			{showsEmptyState ? null : (
+				<table className="w-full text-left text-sm">
+					<thead>
+						<tr>
+							<th scope="col">役職名</th>
+							<th scope="col">順位</th>
 						</tr>
-					))}
-				</tbody>
-			</table>
+					</thead>
+					<tbody>
+						{positions.map((position) => (
+							<tr key={position.positionId}>
+								<td>{position.positionName}</td>
+								<td>{position.positionRank}</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			)}
 		</section>
 	);
 }
