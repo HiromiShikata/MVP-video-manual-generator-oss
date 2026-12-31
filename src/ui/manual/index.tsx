@@ -14,6 +14,7 @@ import {
 } from "./ManualDocumentScreen";
 import { ManualListPanel } from "./ManualListPanel";
 import { ManualPageHeading } from "./ManualPageHeading";
+import { ManualRegenerationFailureNotice } from "./ManualRegenerationFailureNotice";
 import { ManualVideoPlayer } from "./ManualVideoPlayer";
 import {
 	ManualRequestError,
@@ -63,11 +64,15 @@ export function ManualPage({
 	const [regenerationBase, setRegenerationBase] = useState<{
 		versionCount: number;
 		remainingReloads: number;
+		regenerationFailedAt: string | null;
 	} | null>(null);
 	useEffect(() => {
 		if (regenerationBase === null || detail === null) return;
 		if (
 			detail.versions.length > regenerationBase.versionCount ||
+			(detail.regenerationFailedAt !== null &&
+				detail.regenerationFailedAt !==
+					regenerationBase.regenerationFailedAt) ||
 			regenerationBase.remainingReloads === 0
 		) {
 			setRegenerationBase(null);
@@ -175,6 +180,7 @@ export function ManualPage({
 				setRegenerationBase({
 					versionCount: detail.versions.length,
 					remainingReloads: 60,
+					regenerationFailedAt: detail.regenerationFailedAt,
 				});
 			reload();
 		} catch (error) {
@@ -262,6 +268,12 @@ export function ManualPage({
 				/>
 				{detail !== null && latestVersion !== null ? (
 					<div className="relative flex flex-col gap-4">
+						{detail.regenerationFailedAt !== null &&
+						(regenerationBase === null ||
+							detail.regenerationFailedAt !==
+								regenerationBase.regenerationFailedAt) ? (
+							<ManualRegenerationFailureNotice />
+						) : null}
 						{regenerationBase !== null ? (
 							<output className="block px-6 text-sm text-neutral-600">
 								フィードバックを入れたマニュアルを作り直しています

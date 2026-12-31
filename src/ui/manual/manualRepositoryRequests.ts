@@ -31,6 +31,7 @@ export type ManualDetailValue = {
 	document: ManualDocument | null;
 	voiceReuseAllowed: boolean;
 	canChangeVoiceReuse: boolean;
+	regenerationFailedAt: string | null;
 };
 
 export const putManualVoiceReuseAllowed = async (

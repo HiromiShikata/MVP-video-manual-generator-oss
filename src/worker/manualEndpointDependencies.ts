@@ -101,6 +101,9 @@ export const createManualEndpointDependencies = (input: {
 		consumeDailyOperation: (operationInput) =>
 			consumeDailyOperation({ usageCountRepository, ...operationInput }),
 		manualGenerate: runManualGeneration,
+		manualGenerationFailureRepository: new D1ManualGenerationFailureRepository(
+			input.database,
+		),
 		runInBackground: input.runInBackground,
 		manualClock,
 		manualVoiceOwnerReader: createD1ManualVoiceOwnerReader(input.database),
