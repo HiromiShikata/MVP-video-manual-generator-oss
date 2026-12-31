@@ -2,6 +2,7 @@ import { selectStepFrameOffset } from "../../../domain/manual/selectStepFrameOff
 import type { ManualId, RecordingId, UserId } from "../../../domain/shared/ids";
 import type { UtcIso8601 } from "../../../domain/shared/UtcIso8601";
 import type { User } from "../../../domain/user/User";
+import { MANUAL_REGENERATION_FAILURE_FEATURE_FLAG } from "../../../featureFlags";
 import { checkManualAccess } from "../../../usecase/manual/manualAccess";
 import { manualEditedVideoSave } from "../../../usecase/manual/manualEditedVideoSave";
 import { manualFeedbackCreate } from "../../../usecase/manual/manualFeedbackCreate";
@@ -249,14 +250,19 @@ const handleManualGet = async (
 					),
 				};
 	const voiceReuseAllowed = manual.voiceReuseAllowed;
-	const regenerationFailedAt = await manualRegenerationFailureFind({
-		failureRepository: deps.manualGenerationFailureRepository,
-	})({
-		workId: manual.workId,
-		versionCreatedAts: versions.map(
-			(version) => version.createdAt,
-		) as UtcIso8601[],
-	});
+	const regenerationFailureEnabled = deps.featureFlags.has(
+		MANUAL_REGENERATION_FAILURE_FEATURE_FLAG,
+	);
+	const regenerationFailedAt = regenerationFailureEnabled
+		? await manualRegenerationFailureFind({
+				failureRepository: deps.manualGenerationFailureRepository,
+			})({
+				workId: manual.workId,
+				versionCreatedAts: versions.map(
+					(version) => version.createdAt,
+				) as UtcIso8601[],
+			})
+		: null;
 	return json({
 		manualId,
 		workId: manual.workId,
@@ -274,7 +280,7 @@ const handleManualGet = async (
 			})),
 		})),
 		document: documentWithImages,
-		regenerationFailedAt,
+		...(regenerationFailureEnabled ? { regenerationFailedAt } : {}),
 	});
 };
 

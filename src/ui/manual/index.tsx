@@ -62,17 +62,22 @@ export function ManualPage({
 		localSelectedManualId,
 	);
 	const [regenerationBase, setRegenerationBase] = useState<{
-		versionCount: number;
+		versionNumber: number;
 		remainingReloads: number;
 		regenerationFailedAt: string | null;
 	} | null>(null);
 	useEffect(() => {
 		if (regenerationBase === null || detail === null) return;
+		const latestVersionNumber = detail.versions.reduce(
+			(latest, version) => Math.max(latest, version.manualVersionNumber),
+			0,
+		);
+		const regenerationFailedAt = detail.regenerationFailedAt ?? null;
 		if (
-			detail.versions.length > regenerationBase.versionCount ||
-			(detail.regenerationFailedAt !== null &&
-				detail.regenerationFailedAt !==
-					regenerationBase.regenerationFailedAt) ||
+			(regenerationBase.remainingReloads < 60 &&
+				latestVersionNumber > regenerationBase.versionNumber) ||
+			(regenerationFailedAt !== null &&
+				regenerationFailedAt !== regenerationBase.regenerationFailedAt) ||
 			regenerationBase.remainingReloads === 0
 		) {
 			setRegenerationBase(null);
@@ -136,6 +141,7 @@ export function ManualPage({
 		recordingLength?.recordingId === sourceRecordingId
 			? recordingLength.durationSeconds
 			: null;
+	const detailRegenerationFailedAt = detail?.regenerationFailedAt ?? null;
 	const onRecordingLengthNeeded = useCallback(() => {
 		if (sourceRecordingId === null) return;
 		if (recordingDurationSeconds !== null) return;
@@ -178,9 +184,9 @@ export function ManualPage({
 			setActionErrorMessage(null);
 			if (detail !== null)
 				setRegenerationBase({
-					versionCount: detail.versions.length,
+					versionNumber: latestVersion.manualVersionNumber,
 					remainingReloads: 60,
-					regenerationFailedAt: detail.regenerationFailedAt,
+					regenerationFailedAt: detail.regenerationFailedAt ?? null,
 				});
 			reload();
 		} catch (error) {
@@ -268,13 +274,16 @@ export function ManualPage({
 				/>
 				{detail !== null && latestVersion !== null ? (
 					<div className="relative flex flex-col gap-4">
-						{detail.regenerationFailedAt !== null &&
+						{detailRegenerationFailedAt !== null &&
 						(regenerationBase === null ||
-							detail.regenerationFailedAt !==
+							detailRegenerationFailedAt !==
 								regenerationBase.regenerationFailedAt) ? (
 							<ManualRegenerationFailureNotice />
 						) : null}
-						{regenerationBase !== null ? (
+						{regenerationBase !== null &&
+						(regenerationBase.remainingReloads === 60 ||
+							latestVersion.manualVersionNumber <=
+								regenerationBase.versionNumber) ? (
 							<output className="block px-6 text-sm text-neutral-600">
 								フィードバックを入れたマニュアルを作り直しています
 							</output>
