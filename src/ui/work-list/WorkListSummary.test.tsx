@@ -20,3 +20,17 @@ describe("WorkListSummary", () => {
 		expect(screen.getByText("2人")).toBeInTheDocument();
 	});
 });
+
+describe("WorkListSummary layout", () => {
+	it("places the three summary cards left-aligned in one row", () => {
+		render(
+			<WorkListSummary
+				analyzedAt="2026-12-30T00:00:00Z"
+				analyzedRecordingDayCount={2}
+				recorderCount={3}
+			/>,
+		);
+		const card = screen.getByText("最終分析").closest("div.rounded-lg");
+		expect(card?.parentElement).toHaveClass("flex", "justify-start");
+	});
+});

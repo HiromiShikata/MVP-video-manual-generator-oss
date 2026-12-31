@@ -43,6 +43,7 @@ import { UserSkillsScreen } from "./user-skills";
 import { UsersPageContainer } from "./users/UsersPageContainer";
 import { WorkListPageContainer } from "./work-list/WorkListPageContainer";
 import { WorkSharingRequestInboxPage } from "./work-sharing-inbox";
+import { loadUnhandledWorkSharingRequestCount } from "./work-sharing-inbox/adapter/repository/unhandledWorkSharingRequestCount";
 
 export function App({
 	initialUser = null,
@@ -61,6 +62,7 @@ export function App({
 }) {
 	const { user, setUser, loaded } = useCurrentUser(initialUser);
 	const { activeRoute, activeDetailId, navigateTo } = useAppRoute();
+	const [unhandledRequestCount, setUnhandledRequestCount] = useState(0);
 	const [loadedFeatureFlags, setLoadedFeatureFlags] = useState<
 		readonly string[] | null
 	>(null);
@@ -94,6 +96,19 @@ export function App({
 	}, [bulkUploadEnabled, manualEnabled, recordingEnabled, workSharingEnabled]);
 	const enabledFeatureFlags = loadedFeatureFlags ?? [];
 	const brandEnabled = enabledFeatureFlags.includes(BRAND_FEATURE_FLAG);
+	const workSharingFeatureEnabled =
+		workSharingEnabled ??
+		enabledFeatureFlags.includes(WORK_SHARING_FEATURE_FLAG);
+	useEffect(() => {
+		if (!loaded || user === null || !workSharingFeatureEnabled) return;
+		let active = true;
+		void loadUnhandledWorkSharingRequestCount().then((count) => {
+			if (active && count !== null) setUnhandledRequestCount(count);
+		});
+		return () => {
+			active = false;
+		};
+	}, [loaded, user, workSharingFeatureEnabled]);
 	useBrandTheme(brandEnabled);
 	const skillMapFeatureEnabled =
 		skillMapEnabled ?? enabledFeatureFlags.includes(SKILL_MAP_FEATURE_FLAG);
@@ -181,6 +196,7 @@ export function App({
 				productName={productNameFor(brandEnabled)}
 				activeDetailId={activeDetailId}
 				skillMapEnabled={skillMapFeatureEnabled}
+				unhandledRequestCount={unhandledRequestCount}
 				onNavigate={(code, detailId) => {
 					navigateTo(code, detailId);
 				}}
@@ -231,6 +247,7 @@ export function App({
 						}
 						dateDisplayZone={skillMapFeatureEnabled ? "device" : "utc"}
 						workNameTitles={skillMapFeatureEnabled}
+						onUnhandledRequestCountChange={setUnhandledRequestCount}
 					/>
 				) : null}
 				{showsWorkList ? <WorkListPageContainer /> : null}

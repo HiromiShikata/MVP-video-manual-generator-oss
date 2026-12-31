@@ -2,6 +2,7 @@ import type { WorkListGetResult } from "../../usecase/workList/WorkListGetUseCas
 import { userFacingErrorMessage } from "../app/userFacingErrorMessage";
 import { EmptyListLine, useEmptyStateFlag } from "../EmptyListLine";
 import { LIST_LOAD_FAILED_MESSAGE } from "../listLoad";
+import { framedTableWrapperClassName } from "../object-table/framedTableClasses";
 import { WorkAnalysisPending } from "../work-analysis-pending/WorkAnalysisPending";
 import { WorkListSummary } from "./WorkListSummary";
 import { WorkListTable } from "./WorkListTable";
@@ -22,7 +23,7 @@ export const WorkListPage = ({
 		emptyStateEnabled && data?.status === "analyzed" && data.rows.length === 0;
 	return (
 		<section className="flex flex-col gap-6">
-			<h1 className="text-xl font-semibold text-neutral-950">業務</h1>
+			<h1 className="text-2xl font-semibold text-neutral-950">業務</h1>
 			{showsEmptyState ? <EmptyListLine objectName="業務" /> : null}
 			{loading ? <p>読み込み中</p> : null}
 			{error ? (
@@ -43,7 +44,7 @@ export const WorkListPage = ({
 						analyzedRecordingDayCount={data.analyzedRecordingDayCount}
 						recorderCount={data.recorderCount}
 					/>
-					<div className="overflow-x-auto">
+					<div className={framedTableWrapperClassName}>
 						<WorkListTable rows={data.rows} />
 					</div>
 				</>

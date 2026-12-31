@@ -89,7 +89,7 @@ export function RecordingDetailPage({
 		navigateToList();
 	};
 	return (
-		<div className="flex min-w-0 max-w-full flex-col gap-4 p-6">
+		<div className="flex min-w-0 max-w-full flex-col gap-4">
 			<nav aria-label="パンくず" className="text-sm text-neutral-500">
 				<a href="/recordings" onClick={handleListNavigation}>
 					録画

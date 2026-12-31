@@ -40,6 +40,52 @@ describe("application shell", () => {
 		).not.toBeInTheDocument();
 	});
 
+	it("shows the organization and position names as 組織名 役職名 without type labels", () => {
+		render(
+			<AppShell
+				currentUser={currentUser}
+				activeRoute="requests"
+				recordingControlSlot={null}
+			>
+				内容
+			</AppShell>,
+		);
+		const identity = screen.getByText("Sales").closest("span.block");
+		expect(identity).toHaveTextContent("Sales Manager");
+		expect(identity?.textContent).not.toContain("組織");
+		expect(identity?.textContent).not.toContain("役職");
+	});
+
+	it("gives every sidebar item its icon", () => {
+		const administrator = {
+			...currentUser,
+			roleKind: "tenantAdministrator" as const,
+		};
+		render(
+			<AppShell
+				currentUser={administrator}
+				activeRoute="requests"
+				recordingControlSlot={null}
+			>
+				内容
+			</AppShell>,
+		);
+		for (const name of [
+			"依頼",
+			"録画",
+			"業務",
+			"マニュアル",
+			"ユーザー",
+			"組織",
+			"役職",
+			"ロール",
+		]) {
+			expect(
+				screen.getByRole("link", { name }).querySelector("svg"),
+			).not.toBeNull();
+		}
+	});
+
 	it("shows the administration group for an administrator or registerUser permission", () => {
 		const administrator = {
 			...currentUser,
@@ -61,5 +107,30 @@ describe("application shell", () => {
 		const usersLink = screen.getByRole("link", { name: "ユーザー" });
 		expect(usersLink).toHaveAttribute("aria-current", "page");
 		expect(usersLink).toHaveAttribute("href", "/users");
+	});
+
+	it("shows the unhandled request count beside 依頼 and hides it at zero", () => {
+		const { rerender } = render(
+			<AppShell
+				currentUser={currentUser}
+				activeRoute="requests"
+				recordingControlSlot={null}
+				unhandledRequestCount={3}
+			>
+				内容
+			</AppShell>,
+		);
+		expect(screen.getByRole("link", { name: /依頼/ })).toHaveTextContent("3");
+		rerender(
+			<AppShell
+				currentUser={currentUser}
+				activeRoute="requests"
+				recordingControlSlot={null}
+				unhandledRequestCount={0}
+			>
+				内容
+			</AppShell>,
+		);
+		expect(screen.queryByTestId("unhandled-request-count")).toBeNull();
 	});
 });
