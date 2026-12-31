@@ -237,6 +237,84 @@ describe("App recording routes", () => {
 		);
 	});
 
+	it("passes recording-player from the served feature flags to recording detail", async () => {
+		let servedFlags = ["recording", "recording-player"];
+		vi.spyOn(URL, "createObjectURL").mockReturnValue(
+			"blob:http://localhost/recording",
+		);
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			if (input === "/api/feature-flags")
+				return new Response(
+					JSON.stringify({
+						enabledFeatureFlags: servedFlags,
+					}),
+					{ status: 200 },
+				);
+			if (input === "/api/recordings")
+				return new Response(
+					JSON.stringify({
+						recordings: [
+							{
+								recordingId: "recording-10",
+								recorderUserId: "Alice",
+								startedAt: "2026-12-23T01:00:00Z",
+								stoppedAt: "2026-12-23T02:00:00Z",
+								recordingStatus: "saved",
+							},
+						],
+					}),
+					{ status: 200 },
+				);
+			if (input === "/api/recordings/recording-10")
+				return new Response(
+					JSON.stringify({
+						recording: {
+							recordingId: "recording-10",
+							recorderUserId: "Alice",
+							startedAt: "2026-12-23T01:00:00Z",
+							stoppedAt: "2026-12-23T02:00:00Z",
+							recordingStatus: "saved",
+						},
+						segments: [],
+					}),
+					{ status: 200 },
+				);
+			if (input === "/api/recordings/recording-10/video")
+				return new Response(new Uint8Array([0x1a]), {
+					status: 200,
+					headers: { "content-type": "video/webm" },
+				});
+			return new Response(JSON.stringify([]), { status: 200 });
+		});
+
+		render(<App initialUser={currentUser} />);
+		await waitFor(() =>
+			expect(screen.getByRole("link", { name: "録画" })).toBeInTheDocument(),
+		);
+		fireEvent.click(screen.getByRole("link", { name: "録画" }));
+		fireEvent.click(await screen.findByRole("link", { name: /recording-10/ }));
+		await waitFor(() =>
+			expect(
+				screen.getByRole("toolbar", { name: "動画操作" }),
+			).toBeInTheDocument(),
+		);
+
+		cleanup();
+		servedFlags = ["recording"];
+		render(<App initialUser={currentUser} />);
+		await waitFor(() =>
+			expect(screen.getByRole("link", { name: "録画" })).toBeInTheDocument(),
+		);
+		fireEvent.click(screen.getByRole("link", { name: "録画" }));
+		fireEvent.click(await screen.findByRole("link", { name: /recording-10/ }));
+		await waitFor(() =>
+			expect(document.querySelector("video")).toHaveAttribute("controls"),
+		);
+		expect(
+			screen.queryByRole("toolbar", { name: "動画操作" }),
+		).not.toBeInTheDocument();
+	});
+
 	it("keeps recording detail in the URL across navigation, direct open, reload, and back", async () => {
 		const recordingId = "recording/9";
 		const fetchMock = vi

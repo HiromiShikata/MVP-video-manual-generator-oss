@@ -44,6 +44,23 @@ describe("RecordingDetailPageContainer", () => {
 		);
 	});
 
+	it("passes recording-player to the detail page", async () => {
+		vi.spyOn(globalThis, "fetch").mockResolvedValue(
+			new Response(JSON.stringify(detail), { status: 200 }),
+		);
+		render(
+			<RecordingDetailPageContainer
+				recordingId="recording-7"
+				recordingPlayerEnabled
+			/>,
+		);
+		await waitFor(() =>
+			expect(
+				screen.getByRole("toolbar", { name: "動画操作" }),
+			).toBeInTheDocument(),
+		);
+	});
+
 	it("explains a lost connection in Japanese", async () => {
 		vi.spyOn(globalThis, "fetch").mockRejectedValue(
 			new TypeError("Failed to fetch"),

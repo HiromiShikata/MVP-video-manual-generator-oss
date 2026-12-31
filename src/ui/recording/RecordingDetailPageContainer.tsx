@@ -12,9 +12,11 @@ import {
 export function RecordingDetailPageContainer({
 	recordingId,
 	onNavigateToList,
+	recordingPlayerEnabled = false,
 }: {
 	recordingId: string;
 	onNavigateToList?: () => void;
+	recordingPlayerEnabled?: boolean;
 }) {
 	const [detail, setDetail] = useState<{
 		recording: RecordingApiValue;
@@ -157,6 +159,7 @@ export function RecordingDetailPageContainer({
 			}))}
 			videoSource={videoSource}
 			videoUnavailable={videoUnavailable}
+			recordingPlayerEnabled={recordingPlayerEnabled}
 		/>
 	);
 }

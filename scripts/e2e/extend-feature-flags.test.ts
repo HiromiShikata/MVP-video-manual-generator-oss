@@ -19,9 +19,15 @@ const cases: {
 		expected: "manual,manual-step-scenes,manual-regeneration-failure",
 	},
 	{
+		name: "the recording flag",
+		featureFlags: "recording",
+		expected: "recording,recording-player",
+	},
+	{
 		name: "multiple flags with a base flag",
 		featureFlags: "recording,manual",
-		expected: "recording,manual,manual-step-scenes,manual-regeneration-failure",
+		expected:
+			"recording,recording-player,manual,manual-step-scenes,manual-regeneration-failure",
 	},
 	{
 		name: "duplicate base flags",

@@ -7,6 +7,7 @@ import {
 	MANUAL_REGENERATION_FAILURE_FEATURE_FLAG,
 	MANUAL_STEP_SCENES_FEATURE_FLAG,
 	RECORDING_FEATURE_FLAG,
+	RECORDING_PLAYER_FEATURE_FLAG,
 	SETTINGS_FEATURE_FLAG,
 	SKILL_MAP_FEATURE_FLAG,
 	USER_EDIT_FEATURE_FLAG,
@@ -244,6 +245,9 @@ export function App({
 					<RecordingDetailPageContainer
 						key={activeDetailId}
 						recordingId={activeDetailId}
+						recordingPlayerEnabled={enabledFeatureFlags.includes(
+							RECORDING_PLAYER_FEATURE_FLAG,
+						)}
 						onNavigateToList={() => navigateTo("recordings")}
 					/>
 				) : null}
