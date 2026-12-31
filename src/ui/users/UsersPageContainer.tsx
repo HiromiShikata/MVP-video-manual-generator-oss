@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { CurrentUser } from "../currentUser";
+import { useEmptyStateFlag } from "../EmptyListLine";
+import { LIST_LOAD_FAILED_MESSAGE, requireOkResponseWhen } from "../listLoad";
 import { toUserEditForm } from "./toUserEditForm";
 import { toUserRows, type UserResponseItem } from "./toUserRows";
 import {
@@ -25,111 +27,125 @@ export function UsersPageContainer({
 	const [roles, setRoles] = useState<RoleOption[]>([]);
 	const [tenants, setTenants] = useState<TenantOption[] | undefined>(undefined);
 	const [errorMessage, setErrorMessage] = useState<string>();
+	const [loaded, setLoaded] = useState(false);
+	const emptyStateEnabled = useEmptyStateFlag();
 	const canEditUsers =
 		currentUser.roleKind === "tenantAdministrator" ||
 		currentUser.permissionCodes.includes("registerUser");
 	const load = useCallback(async () => {
-		const [userResponse, organizationResponse, positionResponse, roleResponse] =
-			await Promise.all([
-				fetch("/api/users"),
-				fetch("/api/organizations"),
-				fetch("/api/positions"),
-				fetch("/api/roles"),
+		const checkResponse = requireOkResponseWhen(emptyStateEnabled);
+		try {
+			const [
+				userResponse,
+				organizationResponse,
+				positionResponse,
+				roleResponse,
+			] = await Promise.all([
+				fetch("/api/users").then(checkResponse),
+				fetch("/api/organizations").then(checkResponse),
+				fetch("/api/positions").then(checkResponse),
+				fetch("/api/roles").then(checkResponse),
 			]);
-		if (currentUser.roleKind === "superUser") {
-			const tenantResponse = await fetch("/api/tenants");
-			const tenantBody = (await tenantResponse.json()) as {
-				tenants: TenantOption[];
+			if (currentUser.roleKind === "superUser") {
+				const tenantResponse = checkResponse(await fetch("/api/tenants"));
+				const tenantBody = (await tenantResponse.json()) as {
+					tenants: TenantOption[];
+				};
+				setTenants(tenantBody.tenants);
+			}
+			const userBody = (await userResponse.json()) as {
+				users: Array<
+					Omit<
+						UserResponseItem,
+						"roleIds" | "userOrganizationPositions" | "userOrganizations"
+					> & {
+						roleIds?: string[];
+						userOrganizationPositions?: {
+							organizationId: string;
+							positionId: string;
+						}[];
+						userOrganizations?: { organizationId: string }[];
+					}
+				>;
+				todayUsageCounts?: {
+					userId: string;
+					countedOperationCount: number;
+				}[];
 			};
-			setTenants(tenantBody.tenants);
-		}
-		const userBody = (await userResponse.json()) as {
-			users: Array<
-				Omit<
-					UserResponseItem,
-					"roleIds" | "userOrganizationPositions" | "userOrganizations"
-				> & {
-					roleIds?: string[];
-					userOrganizationPositions?: {
-						organizationId: string;
-						positionId: string;
-					}[];
-					userOrganizations?: { organizationId: string }[];
-				}
-			>;
-			todayUsageCounts?: {
-				userId: string;
-				countedOperationCount: number;
-			}[];
-		};
-		const organizationBody = (await organizationResponse.json()) as {
-			organizations: OrganizationOption[];
-		};
-		const positionBody = (await positionResponse.json()) as {
-			positions: Array<{
-				positionId?: string;
-				positionRank: number;
-				positionName?: string;
-			}>;
-		};
-		const roleBody = (await roleResponse.json()) as { roles: RoleOption[] };
-		const users: UserResponseItem[] = userBody.users.map((user) => ({
-			...user,
-			roleIds: user.roleIds ?? [],
-			userOrganizationPositions: user.userOrganizationPositions ?? [],
-			userOrganizations: user.userOrganizations ?? [],
-		}));
-		setOrganizations(organizationBody.organizations);
-		setPositions(
-			positionBody.positions
-				.filter(
+			const organizationBody = (await organizationResponse.json()) as {
+				organizations: OrganizationOption[];
+			};
+			const positionBody = (await positionResponse.json()) as {
+				positions: Array<{
+					positionId?: string;
+					positionRank: number;
+					positionName?: string;
+				}>;
+			};
+			const roleBody = (await roleResponse.json()) as { roles: RoleOption[] };
+			const users: UserResponseItem[] = userBody.users.map((user) => ({
+				...user,
+				roleIds: user.roleIds ?? [],
+				userOrganizationPositions: user.userOrganizationPositions ?? [],
+				userOrganizations: user.userOrganizations ?? [],
+			}));
+			setOrganizations(organizationBody.organizations);
+			setPositions(
+				positionBody.positions
+					.filter(
+						(
+							position,
+						): position is {
+							positionId: string;
+							positionRank: number;
+							positionName?: string;
+						} => typeof position.positionId === "string",
+					)
+					.map((position) => ({
+						positionId: position.positionId,
+						positionName:
+							position.positionName ?? String(position.positionRank),
+					})),
+			);
+			setRoles(
+				roleBody.roles.filter(
+					(role): role is RoleOption => typeof role.roleId === "string",
+				),
+			);
+			const userRows = toUserRows({
+				users,
+				organizations: organizationBody.organizations,
+				positions: positionBody.positions.filter(
 					(
 						position,
 					): position is {
 						positionId: string;
 						positionRank: number;
-						positionName?: string;
-					} => typeof position.positionId === "string",
-				)
-				.map((position) => ({
-					positionId: position.positionId,
-					positionName: position.positionName ?? String(position.positionRank),
+						positionName: string;
+					} =>
+						typeof position.positionId === "string" &&
+						typeof position.positionName === "string",
+				),
+				roles: roleBody.roles.filter(
+					(role): role is RoleOption => typeof role.roleId === "string",
+				),
+				todayUsageCounts: userBody.todayUsageCounts ?? [],
+			});
+			const userEditFormsByLoginEmail = new Map(
+				users.map((user) => [user.loginEmail, toUserEditForm(user)]),
+			);
+			setUsers(
+				userRows.map((userRow) => ({
+					...userRow,
+					...userEditFormsByLoginEmail.get(userRow.loginEmail),
 				})),
-		);
-		setRoles(
-			roleBody.roles.filter(
-				(role): role is RoleOption => typeof role.roleId === "string",
-			),
-		);
-		const userRows = toUserRows({
-			users,
-			organizations: organizationBody.organizations,
-			positions: positionBody.positions.filter(
-				(
-					position,
-				): position is {
-					positionId: string;
-					positionRank: number;
-					positionName: string;
-				} =>
-					typeof position.positionId === "string" &&
-					typeof position.positionName === "string",
-			),
-			roles: roleBody.roles.filter(
-				(role): role is RoleOption => typeof role.roleId === "string",
-			),
-			todayUsageCounts: userBody.todayUsageCounts ?? [],
-		});
-		const userEditFormsByLoginEmail = new Map(
-			users.map((user) => [user.loginEmail, toUserEditForm(user)]),
-		);
-		setUsers(
-			userRows.map((userRow) => ({
-				...userRow,
-				...userEditFormsByLoginEmail.get(userRow.loginEmail),
-			})),
-		);
-	}, [currentUser.roleKind]);
+			);
+			setLoaded(true);
+		} catch (error) {
+			if (!emptyStateEnabled) throw error;
+			setErrorMessage(LIST_LOAD_FAILED_MESSAGE);
+		}
+	}, [currentUser.roleKind, emptyStateEnabled]);
 	useEffect(() => {
 		void load();
 	}, [load]);
@@ -183,6 +199,7 @@ export function UsersPageContainer({
 	return (
 		<UsersPage
 			users={users}
+			loaded={loaded}
 			organizations={organizations}
 			positions={positions}
 			roles={roles}

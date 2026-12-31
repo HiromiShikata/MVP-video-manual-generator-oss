@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { EmptyListLine, useEmptyStateFlag } from "../EmptyListLine";
 import type { TenantOption } from "../users/UsersPage";
 export type PermissionCode =
 	| "shareKnowledge"
@@ -24,6 +25,7 @@ const skillMapPermissions: [string, PermissionCode][] = [
 ];
 export function RolesPage({
 	roles,
+	loaded = true,
 	tenants,
 	errorMessage,
 	onCreateRole,
@@ -31,6 +33,7 @@ export function RolesPage({
 }: {
 	skillMapEnabled?: boolean;
 	roles: RoleRow[];
+	loaded?: boolean;
 	tenants?: TenantOption[];
 	errorMessage?: string;
 	onCreateRole?: (input: {
@@ -46,6 +49,8 @@ export function RolesPage({
 		? [...permissions, ...skillMapPermissions]
 		: permissions;
 	const [tenantId, setTenantId] = useState("");
+	const emptyStateEnabled = useEmptyStateFlag();
+	const showsEmptyState = emptyStateEnabled && loaded && roles.length === 0;
 	return (
 		<section>
 			{errorMessage ? <div role="alert">{errorMessage}</div> : null}
@@ -117,76 +122,83 @@ export function RolesPage({
 					<button type="submit">保存</button>
 				</form>
 			) : null}
-			<table
-				className={
-					skillMapEnabled
-						? "w-full border border-neutral-300 text-left text-sm"
-						: "w-full text-left text-sm"
-				}
-			>
-				<thead
+			{showsEmptyState ? <EmptyListLine objectName="ロール" /> : null}
+			{showsEmptyState ? null : (
+				<table
 					className={
-						skillMapEnabled ? "bg-neutral-100 text-neutral-600" : undefined
+						skillMapEnabled
+							? "w-full border border-neutral-300 text-left text-sm"
+							: "w-full text-left text-sm"
 					}
 				>
-					<tr>
-						<th
-							className={skillMapEnabled ? "px-4 py-3 font-normal" : undefined}
-							scope="col"
-						>
-							ロール名
-						</th>
-						<th
-							className={skillMapEnabled ? "px-4 py-3 font-normal" : undefined}
-							scope="col"
-						>
-							権限
-						</th>
-					</tr>
-				</thead>
-				<tbody>
-					{roles.map((role) => (
-						<tr
-							className={
-								skillMapEnabled ? "border-t border-neutral-200" : undefined
-							}
-							key={role.roleId}
-						>
-							<td
+					<thead
+						className={
+							skillMapEnabled ? "bg-neutral-100 text-neutral-600" : undefined
+						}
+					>
+						<tr>
+							<th
 								className={
-									skillMapEnabled ? "whitespace-nowrap px-4 py-3" : undefined
+									skillMapEnabled ? "px-4 py-3 font-normal" : undefined
 								}
+								scope="col"
 							>
-								{role.roleName}
-							</td>
-							<td className={skillMapEnabled ? "px-4 py-3" : undefined}>
-								{skillMapEnabled ? (
-									<div className="flex flex-wrap gap-2">
-										{visiblePermissions.map(([label, code]) =>
+								ロール名
+							</th>
+							<th
+								className={
+									skillMapEnabled ? "px-4 py-3 font-normal" : undefined
+								}
+								scope="col"
+							>
+								権限
+							</th>
+						</tr>
+					</thead>
+					<tbody>
+						{roles.map((role) => (
+							<tr
+								className={
+									skillMapEnabled ? "border-t border-neutral-200" : undefined
+								}
+								key={role.roleId}
+							>
+								<td
+									className={
+										skillMapEnabled ? "whitespace-nowrap px-4 py-3" : undefined
+									}
+								>
+									{role.roleName}
+								</td>
+								<td className={skillMapEnabled ? "px-4 py-3" : undefined}>
+									{skillMapEnabled ? (
+										<div className="flex flex-wrap gap-2">
+											{visiblePermissions.map(([label, code]) =>
+												role.permissionCodes.includes(code) ? (
+													<span
+														className="whitespace-nowrap rounded border border-neutral-300 px-2 py-1"
+														key={code}
+													>
+														{label}
+													</span>
+												) : null,
+											)}
+										</div>
+									) : (
+										visiblePermissions.map(([label, code]) =>
 											role.permissionCodes.includes(code) ? (
-												<span
-													className="whitespace-nowrap rounded border border-neutral-300 px-2 py-1"
-													key={code}
-												>
+												<span className="mr-2" key={code}>
 													{label}
 												</span>
 											) : null,
-										)}
-									</div>
-								) : (
-									visiblePermissions.map(([label, code]) =>
-										role.permissionCodes.includes(code) ? (
-											<span className="mr-2" key={code}>
-												{label}
-											</span>
-										) : null,
-									)
-								)}
-							</td>
-						</tr>
-					))}
-				</tbody>
-			</table>
+										)
+									)}
+								</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			)}
 		</section>
 	);
 }

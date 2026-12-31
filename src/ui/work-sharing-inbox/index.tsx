@@ -47,6 +47,7 @@ export const WorkSharingRequestInboxPage = ({
 			) : null}
 			<WorkSharingRequestInboxScreen
 				items={repository.items}
+				loaded={repository.loaded}
 				selectedDetail={repository.selectedDetail}
 				unreadWorkSharingRequestIds={repository.items
 					.filter((item) => item.requestStatus === "unanswered")
