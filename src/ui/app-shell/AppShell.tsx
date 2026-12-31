@@ -56,7 +56,7 @@ export function AppShell({
 				event.preventDefault();
 				onNavigate?.(code, detailId);
 			}}
-			className={`block rounded-md px-3 py-2 text-sm hover:bg-sidebar-hover aria-[current=page]:bg-sidebar-active aria-[current=page]:text-sidebar-active-ink ${skillMapEnabled ? "min-w-0 basis-0 flex-1 whitespace-normal" : "whitespace-nowrap"}`}
+			className="block whitespace-nowrap rounded-md px-3 py-2 text-sm hover:bg-sidebar-hover aria-[current=page]:bg-sidebar-active aria-[current=page]:text-sidebar-active-ink"
 		>
 			{routeLabels[code]}
 		</a>
@@ -119,11 +119,7 @@ export function AppShell({
 				<aside className="w-full border-b border-sidebar-line bg-sidebar p-4 text-sidebar-ink md:w-64 md:shrink-0 md:border-b-0 md:border-r md:border-sidebar-line">
 					<nav
 						aria-label="メインメニュー"
-						className={
-							skillMapEnabled
-								? "flex flex-nowrap gap-1 overflow-x-auto md:block md:space-y-1"
-								: "flex flex-wrap gap-1 md:block md:space-y-1"
-						}
+						className="flex flex-wrap gap-1 md:block md:space-y-1"
 					>
 						{primaryRouteCodes.map((code) => link(code))}
 						{skillMapEnabled ? link("skills") : null}
