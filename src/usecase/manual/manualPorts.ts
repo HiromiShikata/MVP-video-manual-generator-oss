@@ -49,6 +49,13 @@ export interface ManualGenerationFailureRepository {
 	saveManualGenerationFailure(failure: ManualGenerationFailure): Promise<void>;
 }
 
+export interface ManualGenerationFailureLookup {
+	findLatestManualGenerationFailureOccurredAt(input: {
+		workId: string;
+		trigger: ManualGenerationTrigger;
+	}): Promise<UtcIso8601 | null>;
+}
+
 export type ManualStepDraft = {
 	prerequisites: string[];
 	completionCriteria: string;

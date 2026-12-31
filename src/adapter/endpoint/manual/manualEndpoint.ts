@@ -1,5 +1,6 @@
 import { selectStepFrameOffset } from "../../../domain/manual/selectStepFrameOffset";
 import type { ManualId, RecordingId, UserId } from "../../../domain/shared/ids";
+import type { UtcIso8601 } from "../../../domain/shared/UtcIso8601";
 import type { User } from "../../../domain/user/User";
 import { checkManualAccess } from "../../../usecase/manual/manualAccess";
 import { manualEditedVideoSave } from "../../../usecase/manual/manualEditedVideoSave";
@@ -10,6 +11,7 @@ import type {
 	ConsumeDailyOperation,
 	ManualClock,
 	ManualDocumentStore,
+	ManualGenerationFailureLookup,
 	ManualLookup,
 	ManualRecordingIndex,
 	ManualRepository,
@@ -17,6 +19,7 @@ import type {
 	ManualVideoReader,
 	ManualVideoStore,
 } from "../../../usecase/manual/manualPorts";
+import { manualRegenerationFailureFind } from "../../../usecase/manual/manualRegenerationFailureFind";
 import { videoEditInstructionCreate } from "../../../usecase/manual/videoEditInstructionCreate";
 
 export type ManualGenerateRunner = (
@@ -41,6 +44,7 @@ export type ManualEndpointDependencies = {
 	manualRecordingIndex: ManualRecordingIndex;
 	consumeDailyOperation: ConsumeDailyOperation;
 	manualGenerate: ManualGenerateRunner;
+	manualGenerationFailureRepository: ManualGenerationFailureLookup;
 	runInBackground: (task: Promise<unknown>) => void;
 	manualClock: ManualClock;
 	manualVoiceOwnerReader: {
@@ -245,6 +249,17 @@ const handleManualGet = async (
 					),
 				};
 	const voiceReuseAllowed = manual.voiceReuseAllowed;
+	const regenerationFailedAt = await manualRegenerationFailureFind({
+		failureRepository: deps.manualGenerationFailureRepository,
+	})({
+		workId: manual.workId,
+		versionCreatedAts: versions.map(
+			(version) => version.createdAt,
+		) as UtcIso8601[],
+		feedbackSubmittedAts: feedbacksByVersion
+			.flat()
+			.map((feedback) => feedback.submittedAt) as UtcIso8601[],
+	});
 	return json({
 		manualId,
 		workId: manual.workId,
@@ -262,6 +277,7 @@ const handleManualGet = async (
 			})),
 		})),
 		document: documentWithImages,
+		regenerationFailedAt,
 	});
 };
 
