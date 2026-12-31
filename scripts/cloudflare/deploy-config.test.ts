@@ -81,10 +81,10 @@ describe("parseEnvironmentName", () => {
 });
 
 describe("FEATURE_FLAGS deployment declarations", () => {
-	it("enables the released flags in staging and production, and brand, user-edit, skill-map, settings, bulk-upload and empty-state in staging only", () => {
-		const expectedFeatureFlags =
-			"manual,recording,work-list,work-sharing,manual-step-scenes";
-		const expectedStagingFeatureFlags = `${expectedFeatureFlags},brand,user-edit,skill-map,settings,bulk-upload,empty-state`;
+	it("enables the released flags at top level, manual-step-scenes in staging and production, and brand, user-edit, skill-map, settings, bulk-upload and empty-state in staging only", () => {
+		const expectedFeatureFlags = "manual,recording,work-list,work-sharing";
+		const expectedStagingFeatureFlags = `${expectedFeatureFlags},manual-step-scenes,brand,user-edit,skill-map,settings,bulk-upload,empty-state`;
+		const expectedProductionFeatureFlags = `${expectedFeatureFlags},manual-step-scenes`;
 
 		expect(declaredWranglerConfig.vars?.FEATURE_FLAGS).toBe(
 			expectedFeatureFlags,
@@ -93,7 +93,7 @@ describe("FEATURE_FLAGS deployment declarations", () => {
 			expectedStagingFeatureFlags,
 		);
 		expect(declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS).toBe(
-			expectedFeatureFlags,
+			expectedProductionFeatureFlags,
 		);
 	});
 

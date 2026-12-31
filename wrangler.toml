@@ -3,7 +3,7 @@ main = "src/worker/index.ts"
 compatibility_date = "2025-02-01"
 
 [vars]
-FEATURE_FLAGS = "manual,recording,work-list,work-sharing,manual-step-scenes"
+FEATURE_FLAGS = "manual,recording,work-list,work-sharing"
 
 [assets]
 directory = "./dist"
