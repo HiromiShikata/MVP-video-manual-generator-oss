@@ -110,7 +110,7 @@ export function RecordingVideoPlayer({
 					tabIndex={-1}
 					aria-label="再生"
 					onClick={handlePlayToggle}
-					className="[grid-area:1/1] place-self-center flex size-16 items-center justify-center rounded-full bg-neutral-700/80 text-white shadow-lg"
+					className="[grid-area:1/1] place-self-center max-sm:size-12 max-sm:self-start max-sm:mt-6 flex size-16 items-center justify-center rounded-full bg-neutral-700/80 text-white shadow-lg"
 				>
 					<Play fill="currentColor" size={28} />
 				</button>
