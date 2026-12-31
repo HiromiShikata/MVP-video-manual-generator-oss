@@ -97,3 +97,51 @@ test("manual route follows the manual feature flag", async ({ page }) => {
 	await expect(page).toHaveURL(/\/manuals$/);
 	await expect(page.getByRole("heading", { name: "E2E 業務" })).toHaveCount(0);
 });
+
+test("manual step headings follow the manual-step-scenes feature flag", async ({
+	page,
+}) => {
+	let serverFeatureFlags: string[] | undefined;
+	await page.route("**/api/feature-flags", async (route) => {
+		const response = await route.fetch();
+		const body = (await response.json()) as {
+			enabledFeatureFlags: string[];
+		};
+		serverFeatureFlags = body.enabledFeatureFlags;
+		if (
+			!serverFeatureFlags.includes("manual") ||
+			!serverFeatureFlags.includes("manual-step-scenes")
+		) {
+			await route.fulfill({ response });
+			return;
+		}
+		await route.fulfill({
+			response,
+			json: {
+				...body,
+				enabledFeatureFlags: body.enabledFeatureFlags.filter(
+					(flag) => flag !== "manual-step-scenes",
+				),
+			},
+		});
+	});
+
+	await page.goto("/");
+	test.skip(
+		!serverFeatureFlags?.includes("manual") ||
+			!serverFeatureFlags.includes("manual-step-scenes"),
+		"manual and manual-step-scenes must be enabled on the server",
+	);
+	expect(serverFeatureFlags).toContain("manual-step-scenes");
+	await expect(page.getByRole("banner")).toContainText(e2eTenantName);
+	await expect(page.getByRole("banner")).toContainText(e2eDisplayName);
+	await page.getByRole("link", { name: "マニュアル" }).click();
+	const manualList = page.getByRole("navigation", { name: "マニュアル一覧" });
+	await expect(manualList).toBeVisible();
+	await manualList.getByRole("button").first().click();
+	await expect(page.getByRole("heading", { name: "E2E 業務" })).toBeVisible();
+	await expect(page.getByRole("heading", { name: "電源を入れる" })).toHaveCount(
+		0,
+	);
+	await expect(page.getByRole("heading", { name: "操作手順" })).toBeVisible();
+});
