@@ -305,6 +305,16 @@ export function ManualPage({
 					{readingStatuses.errorMessage}
 				</div>
 			) : null}
+			{readingState.errorMessage ? (
+				<div role="alert" className="px-6 text-sm text-red-700">
+					{readingState.errorMessage}
+				</div>
+			) : null}
+			{manualQuestions.errorMessage ? (
+				<div role="alert" className="px-6 text-sm text-red-700">
+					{manualQuestions.errorMessage}
+				</div>
+			) : null}
 			<div
 				className={
 					skillMapEnabled

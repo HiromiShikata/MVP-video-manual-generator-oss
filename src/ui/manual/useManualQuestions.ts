@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
 	answerManualQuestion,
 	askManualQuestion,
@@ -11,13 +11,29 @@ export const useManualQuestions = (
 	manualId: string | null,
 ) => {
 	const [questions, setQuestions] = useState<ManualQuestionValue[]>([]);
+	const [errorMessage, setErrorMessage] = useState<string | null>(null);
+	const loadRequestIdRef = useRef(0);
 	const load = useCallback(() => {
+		const loadRequestId = loadRequestIdRef.current + 1;
+		loadRequestIdRef.current = loadRequestId;
 		if (!enabled || manualId === null) {
 			setQuestions([]);
+			setErrorMessage(null);
 			return;
 		}
-		fetchManualQuestions(fetch, manualId).then(setQuestions, () =>
-			setQuestions([]),
+		fetchManualQuestions(fetch, manualId).then(
+			(value) => {
+				if (loadRequestIdRef.current !== loadRequestId) return;
+				setQuestions(value);
+				setErrorMessage(null);
+			},
+			(error: unknown) => {
+				if (loadRequestIdRef.current !== loadRequestId) return;
+				setQuestions([]);
+				setErrorMessage(
+					error instanceof Error ? error.message : "読み込めませんでした",
+				);
+			},
 		);
 	}, [enabled, manualId]);
 	useEffect(() => {
@@ -43,5 +59,5 @@ export const useManualQuestions = (
 		},
 		[reload],
 	);
-	return { questions, ask, answer };
+	return { questions, errorMessage, ask, answer };
 };

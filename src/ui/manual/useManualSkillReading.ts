@@ -56,18 +56,28 @@ export const useManualReadingStatus = (
 	latestVersionNumber: number | null,
 ) => {
 	const [status, setStatus] = useState<ManualReadingStatusValue | null>(null);
+	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 	useEffect(() => {
 		if (!enabled || manualId === null || latestVersionNumber === null) {
 			setStatus(null);
+			setErrorMessage(null);
 			return;
 		}
 		let active = true;
 		fetchManualReadingStatus(fetch, manualId).then(
 			(value) => {
-				if (active) setStatus(value);
+				if (active) {
+					setStatus(value);
+					setErrorMessage(null);
+				}
 			},
-			() => {
-				if (active) setStatus(null);
+			(error: unknown) => {
+				if (active) {
+					setStatus(null);
+					setErrorMessage(
+						error instanceof Error ? error.message : "読み込めませんでした",
+					);
+				}
 			},
 		);
 		return () => {
@@ -89,5 +99,5 @@ export const useManualReadingStatus = (
 		},
 		[manualId],
 	);
-	return { status, markRead };
+	return { status, errorMessage, markRead };
 };
