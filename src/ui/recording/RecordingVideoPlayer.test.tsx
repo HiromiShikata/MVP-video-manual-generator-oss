@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RecordingVideoPlayer } from "./RecordingVideoPlayer";
 
@@ -86,7 +86,7 @@ describe("RecordingVideoPlayer", () => {
 			screen.getByRole("button", { name: "一時停止" }),
 		).toBeInTheDocument();
 		expect(screen.getByText("01:12:40 / 77:58:12")).toBeInTheDocument();
-		expect(screen.getByTestId("video-center-play")).not.toBeInTheDocument();
+		expect(screen.queryByTestId("video-center-play")).not.toBeInTheDocument();
 
 		setMediaState(video, { paused: true });
 		fireEvent.pause(video);
@@ -153,7 +153,9 @@ describe("RecordingVideoPlayer", () => {
 			configurable: true,
 			value: player,
 		});
-		document.dispatchEvent(new Event("fullscreenchange"));
+		act(() => {
+			document.dispatchEvent(new Event("fullscreenchange"));
+		});
 		expect(
 			screen.getByRole("button", { name: "全画面を終了" }),
 		).toBeInTheDocument();
@@ -164,7 +166,7 @@ describe("RecordingVideoPlayer", () => {
 	it("disables seeking and shows an unknown length without a duration", () => {
 		render(<RecordingVideoPlayer source="/recording.webm" />);
 
-		expect(screen.getByText("--:--:--")).toBeInTheDocument();
+		expect(screen.getByText("00:00:00 / --:--:--")).toBeInTheDocument();
 		expect(screen.getByRole("slider", { name: "再生位置" })).toBeDisabled();
 	});
 });
