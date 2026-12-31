@@ -101,6 +101,37 @@ describe("createWorkNote", () => {
 		},
 	);
 
+	it.each([
+		{ name: "one character", noteText: "a", accepted: true },
+		{ name: "10000 characters", noteText: "a".repeat(10000), accepted: true },
+		{ name: "10001 characters", noteText: "a".repeat(10001), accepted: false },
+		{
+			name: "10000 Japanese characters",
+			noteText: "あ".repeat(10000),
+			accepted: true,
+		},
+		{
+			name: "10001 Japanese characters",
+			noteText: "あ".repeat(10001),
+			accepted: false,
+		},
+	])("checks the length of $name after trimming", ({ noteText, accepted }) => {
+		const result = createWorkNote({
+			workNoteId: "note-1" as WorkNoteId,
+			workId: "work-1",
+			tenantId,
+			authorUserId: "user-1" as UserId,
+			inputKind: "text",
+			noteText: ` ${noteText} `,
+			createdAt,
+		});
+		if (accepted) {
+			expect(result.status).toBe("ok");
+		} else {
+			expect(result).toEqual({ status: "error", reason: "noteTextTooLong" });
+		}
+	});
+
 	it.each(["", "   ", "\n"])("rejects blank note text %j", (noteText) => {
 		expect(
 			createWorkNote({

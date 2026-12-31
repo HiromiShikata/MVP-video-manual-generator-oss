@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import type { Role } from "../role/Role";
 import type {
 	ManualDraftId,
 	TenantId,
@@ -30,14 +29,6 @@ const makeUser = (
 	...overrides,
 });
 
-const sharerRole: Role = {
-	roleId: "role-share" as Role["roleId"],
-	roleKind: "tenantDefined",
-	tenantId,
-	roleName: "sharer",
-	permissionCodes: ["shareKnowledge"],
-};
-
 const draft = (publishedAt: UtcIso8601 | null): ManualDraft => ({
 	manualDraftId: "draft-1" as ManualDraftId,
 	workId: "work-1",
@@ -67,10 +58,10 @@ describe("canViewManualDraft", () => {
 			expected: true,
 		},
 		{
-			name: "a sharer of the company sees an unpublished draft",
+			name: "a sharer of the company does not see an unpublished draft of another user",
 			viewer: makeUser("sharer", ["role-share"]),
 			publishedAt: null,
-			expected: true,
+			expected: false,
 		},
 		{
 			name: "a member without shareKnowledge does not see an unpublished draft",
@@ -101,7 +92,6 @@ describe("canViewManualDraft", () => {
 			canViewManualDraft({
 				viewer,
 				draft: draft(publishedAt),
-				roles: [sharerRole],
 			}),
 		).toBe(expected);
 	});

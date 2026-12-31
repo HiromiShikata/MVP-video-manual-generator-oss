@@ -19,7 +19,9 @@ export interface WorkNote {
 
 export type WorkNoteCreationResult =
 	| { status: "ok"; workNote: WorkNote }
-	| { status: "error"; reason: "emptyNoteText" };
+	| { status: "error"; reason: "emptyNoteText" | "noteTextTooLong" };
+
+export const WORK_NOTE_TEXT_MAX_LENGTH = 10000;
 
 export const createWorkNote = (input: {
 	workNoteId: WorkNoteId;
@@ -32,6 +34,8 @@ export const createWorkNote = (input: {
 }): WorkNoteCreationResult => {
 	const noteText = input.noteText.trim();
 	if (noteText === "") return { status: "error", reason: "emptyNoteText" };
+	if (Array.from(noteText).length > WORK_NOTE_TEXT_MAX_LENGTH)
+		return { status: "error", reason: "noteTextTooLong" };
 	return {
 		status: "ok",
 		workNote: {

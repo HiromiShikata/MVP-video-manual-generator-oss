@@ -117,6 +117,7 @@ describe("summarizeManualUsages", () => {
 				distinctUserCount: 0,
 				usageCount: 0,
 				mostFrequentStuckStepNumber: null,
+				mostFrequentStuckCount: 0,
 			},
 		},
 		{
@@ -129,6 +130,7 @@ describe("summarizeManualUsages", () => {
 				distinctUserCount: 2,
 				usageCount: 2,
 				mostFrequentStuckStepNumber: null,
+				mostFrequentStuckCount: 0,
 			},
 		},
 		{
@@ -143,6 +145,7 @@ describe("summarizeManualUsages", () => {
 				distinctUserCount: 3,
 				usageCount: 4,
 				mostFrequentStuckStepNumber: 3,
+				mostFrequentStuckCount: 2,
 			},
 		},
 		{
@@ -155,6 +158,7 @@ describe("summarizeManualUsages", () => {
 				distinctUserCount: 2,
 				usageCount: 2,
 				mostFrequentStuckStepNumber: 2,
+				mostFrequentStuckCount: 1,
 			},
 		},
 		{
@@ -166,6 +170,7 @@ describe("summarizeManualUsages", () => {
 				distinctUserCount: 0,
 				usageCount: 0,
 				mostFrequentStuckStepNumber: null,
+				mostFrequentStuckCount: 0,
 			},
 		},
 	])("$name", ({ usages, expected }) => {
@@ -196,6 +201,7 @@ describe("summarizeManualUsages", () => {
 			distinctUserCount: 3,
 			usageCount: 4,
 			mostFrequentStuckStepNumber: 2,
+			mostFrequentStuckCount: 1,
 		});
 	});
 });

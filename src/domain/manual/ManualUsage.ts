@@ -81,6 +81,7 @@ export interface ManualUsageSummary {
 	distinctUserCount: number;
 	usageCount: number;
 	mostFrequentStuckStepNumber: number | null;
+	mostFrequentStuckCount: number;
 }
 
 export const summarizeManualUsages = (input: {
@@ -120,5 +121,6 @@ export const summarizeManualUsages = (input: {
 		distinctUserCount: new Set(usages.map((usage) => usage.userId)).size,
 		usageCount: usages.length,
 		mostFrequentStuckStepNumber,
+		mostFrequentStuckCount: highestStuckCount,
 	};
 };
