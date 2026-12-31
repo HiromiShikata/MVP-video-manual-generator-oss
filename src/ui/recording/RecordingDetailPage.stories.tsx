@@ -24,6 +24,7 @@ export const WithRecordedLength: RecordingDetailPageStory = {
 		recording: { ...recording, durationSeconds: 16380 },
 		date: "2026-12-22",
 		person: "利用者 C",
+		playbackControlsEnabled: true,
 	},
 };
 

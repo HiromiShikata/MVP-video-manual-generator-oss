@@ -12,9 +12,11 @@ import {
 export function RecordingDetailPageContainer({
 	recordingId,
 	onNavigateToList,
+	playbackControlsEnabled,
 }: {
 	recordingId: string;
 	onNavigateToList?: () => void;
+	playbackControlsEnabled?: boolean;
 }) {
 	const [detail, setDetail] = useState<{
 		recording: RecordingApiValue;
@@ -111,6 +113,7 @@ export function RecordingDetailPageContainer({
 				""
 			}
 			onNavigateToList={onNavigateToList}
+			playbackControlsEnabled={playbackControlsEnabled}
 			workOccurrences={detail.workOccurrences.map((occurrence) => ({
 				workOccurrenceId: `${occurrence.workId}:${occurrence.startOffsetSeconds}`,
 				title: occurrence.workName,

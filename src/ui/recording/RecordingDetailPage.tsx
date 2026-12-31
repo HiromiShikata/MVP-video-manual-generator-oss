@@ -27,6 +27,7 @@ type RecordingDetailPageProperties = {
 	workOccurrences?: WorkOccurrence[];
 	videoSource?: string;
 	videoUnavailable?: boolean;
+	playbackControlsEnabled?: boolean;
 	dayStartMinuteOfDay?: number;
 	dayEndMinuteOfDay?: number;
 	onNavigateToList?: () => void;
@@ -39,6 +40,7 @@ export function RecordingDetailPage({
 	workOccurrences = [],
 	videoSource,
 	videoUnavailable = false,
+	playbackControlsEnabled = false,
 	dayStartMinuteOfDay = 9 * 60,
 	dayEndMinuteOfDay = 17 * 60,
 	onNavigateToList,
@@ -127,7 +129,7 @@ export function RecordingDetailPage({
 							</video>
 						)}
 					</div>
-					{durationSeconds === undefined ? null : (
+					{durationSeconds === undefined || !playbackControlsEnabled ? null : (
 						<div className="flex min-w-0 items-center gap-3 text-sm text-neutral-700">
 							<input
 								type="range"
