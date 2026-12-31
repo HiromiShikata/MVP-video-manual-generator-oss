@@ -36,6 +36,44 @@ export const canViewSkillProficiencyOf = ({
 	viewer.tenantId === target.tenantId &&
 	canViewRecording({ viewer, recorder: target, positions, roles });
 
+export const canViewSkillOrganization = ({
+	viewer,
+	organizationId,
+	people,
+	positions,
+	roles,
+}: {
+	viewer: User;
+	organizationId: string;
+	people: User[];
+	positions: Position[];
+	roles: Role[];
+}): boolean =>
+	viewer.userOrganizations?.some(
+		(membership) => membership.organizationId === organizationId,
+	) === true ||
+	viewer.userOrganizationPositions.some(
+		(position) => position.organizationId === organizationId,
+	) ||
+	people.some(
+		(person) =>
+			person.userId !== viewer.userId &&
+			canViewSkillProficiencyOf({
+				viewer,
+				target: {
+					...person,
+					userOrganizationPositions: person.userOrganizationPositions.filter(
+						(position) => position.organizationId === organizationId,
+					),
+					userOrganizations: (person.userOrganizations ?? []).filter(
+						(membership) => membership.organizationId === organizationId,
+					),
+				},
+				positions,
+				roles,
+			}),
+	);
+
 export const canRegisterSkill = ({
 	viewer,
 	roles,

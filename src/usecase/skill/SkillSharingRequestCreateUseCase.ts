@@ -3,11 +3,10 @@ import {
 	parseSkillSharingRequestId,
 	parseUserId,
 } from "../../domain/shared/ids";
-import type { WorkSharingRequest } from "../../domain/sharing/WorkSharingRequest";
+import { createWorkSharingRequest } from "../../domain/sharing/WorkSharingRequest";
 import { createSkillSharingRequest } from "../../domain/skill/SkillSharingRequest";
 import type { User } from "../../domain/user/User";
 import { planDailyWorkSharingRequests } from "../../domain/workAnalysis/planDailyWorkSharingRequests";
-import type { WorkSharingRequestDeliverer } from "./skillPorts";
 import {
 	active,
 	directoryData,
@@ -16,11 +15,7 @@ import {
 } from "./skillSupport";
 
 export const createSkillSharingRequestCreateUseCase =
-	(
-		deps: SkillUseCaseDependencies & {
-			workSharingRequestDeliverer?: WorkSharingRequestDeliverer;
-		},
-	) =>
+	(deps: SkillUseCaseDependencies) =>
 	async (input: { viewer: User; skillId: string; recipientUserId: string }) => {
 		if (!active(input.viewer)) return { status: "forbidden" as const };
 		const skillId = parseSkillId(input.skillId);
@@ -102,7 +97,7 @@ export const createSkillSharingRequestCreateUseCase =
 				leftOrder.index - rightOrder.index
 			);
 		});
-		if (works.length === 0 || deps.workSharingRequestDeliverer === undefined)
+		if (works.length === 0)
 			return { status: "badRequest" as const, reason: "noLinkedWork" };
 		const selectedWork = works[works.length - 1];
 		const workSummary = workDates.find(
@@ -138,26 +133,27 @@ export const createSkillSharingRequestCreateUseCase =
 		})[0];
 		if (estimate === undefined)
 			return { status: "badRequest" as const, reason: "noLinkedWork" };
-		const delivered = await deps.workSharingRequestDeliverer.deliver({
-			tenantId: input.viewer.tenantId,
-			requesterUserId: input.viewer.userId,
+		const workSharingRequestId = deps.newId();
+		const deliveredAt = deps.now();
+		const workSharingRequest = createWorkSharingRequest({
+			workSharingRequestId,
 			recipientUserId: recipient.userId,
 			workId: selectedWork.workId,
+			deliveredAt,
 			estimatedRequiredMinutes: estimate.estimatedRequiredMinutes,
+			recipientRecordedOnPreviousDayUserIds: [recipient.userId],
 		});
+		if (workSharingRequest.status === "error")
+			return {
+				status: "badRequest" as const,
+				reason: workSharingRequest.reason,
+			};
 		const stored =
 			await deps.skillSharingRequestRepository?.storeSkillSharingRequestWithWorkSharingRequest(
 				{
 					tenantId: input.viewer.tenantId,
 					request: created.request,
-					workSharingRequest: {
-						workSharingRequestId: delivered.workSharingRequestId,
-						recipientUserId: recipient.userId,
-						workId: selectedWork.workId,
-						deliveredAt: deps.now(),
-						estimatedRequiredMinutes: estimate.estimatedRequiredMinutes,
-						requestStatus: "unanswered",
-					} satisfies WorkSharingRequest,
+					workSharingRequest: workSharingRequest.request,
 				},
 			);
 		if (stored?.status === "duplicateUnansweredRequest")
@@ -165,6 +161,5 @@ export const createSkillSharingRequestCreateUseCase =
 		return {
 			status: "ok" as const,
 			skillSharingRequestId: created.request.skillSharingRequestId,
-			workSharingRequestId: delivered.workSharingRequestId,
 		};
 	};

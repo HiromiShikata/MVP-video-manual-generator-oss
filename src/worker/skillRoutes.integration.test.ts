@@ -440,27 +440,27 @@ describe("skill sharing request route", () => {
 		expect(response.status).toBe(201);
 		const body = (await response.json()) as {
 			skillSharingRequestId: string;
-			workSharingRequestId: string;
 		};
 		expect(body.skillSharingRequestId).toBeTruthy();
-		expect(body.workSharingRequestId).toBeTruthy();
+		const skillRequest = await proxy.env.DB.prepare(
+			"SELECT work_sharing_request_id FROM skill_sharing_requests WHERE skill_sharing_request_id = ?",
+		)
+			.bind(body.skillSharingRequestId)
+			.first<{ work_sharing_request_id: string }>();
+		const workSharingRequestId = skillRequest?.work_sharing_request_id;
+		expect(workSharingRequestId).toBeTruthy();
 		const workRequest = await proxy.env.DB.prepare(
 			"SELECT work_sharing_request_id, recipient_user_id, work_id, request_status FROM work_sharing_requests WHERE work_sharing_request_id = ?",
 		)
-			.bind(body.workSharingRequestId)
+			.bind(workSharingRequestId)
 			.first();
 		expect(workRequest).toMatchObject({
 			recipient_user_id: "user-2",
 			work_id: "work-new",
 			request_status: "unanswered",
 		});
-		const skillRequest = await proxy.env.DB.prepare(
-			"SELECT work_sharing_request_id FROM skill_sharing_requests WHERE skill_sharing_request_id = ?",
-		)
-			.bind(body.skillSharingRequestId)
-			.first();
 		expect(skillRequest).toEqual({
-			work_sharing_request_id: body.workSharingRequestId,
+			work_sharing_request_id: workSharingRequestId,
 		});
 
 		const duplicate = await worker.fetch(
