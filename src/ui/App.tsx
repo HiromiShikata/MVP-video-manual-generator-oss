@@ -12,6 +12,7 @@ import {
 	WORK_LIST_FEATURE_FLAG,
 	WORK_SHARING_FEATURE_FLAG,
 } from "../featureFlags";
+import { apiFetch } from "./app/apiFetch";
 import { useAppRoute } from "./app/useAppRoute";
 import { useCurrentUser } from "./app/useCurrentUser";
 import { AppShell } from "./app-shell/AppShell";
@@ -72,7 +73,7 @@ export function App({
 		let active = true;
 		const loadFeatureFlags = async () => {
 			try {
-				const response = await fetch("/api/feature-flags");
+				const response = await apiFetch("/api/feature-flags");
 				if (!response.ok)
 					throw new Error(`Feature flags request failed: ${response.status}`);
 				const body = (await response.json()) as {

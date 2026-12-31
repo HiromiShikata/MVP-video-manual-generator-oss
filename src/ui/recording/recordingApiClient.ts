@@ -1,3 +1,4 @@
+import { ApiRequestError, apiFetch } from "../app/apiFetch";
 export type RecordingApiValue = {
 	recordingId: string;
 	startedAt: string;
@@ -39,7 +40,7 @@ const requestJson = async <T>(
 	mapUploadRejection = false,
 ): Promise<T> => {
 	const response =
-		init === undefined ? await fetch(input) : await fetch(input, init);
+		init === undefined ? await apiFetch(input) : await apiFetch(input, init);
 	if (!response.ok) {
 		if (
 			mapUploadRejection &&
@@ -49,7 +50,7 @@ const requestJson = async <T>(
 			response.status !== 429
 		)
 			throw new RecordingUploadRejectedError(response.status);
-		throw new Error(`Recording request failed with status ${response.status}`);
+		throw new ApiRequestError(response.status);
 	}
 	return response.json() as Promise<T>;
 };

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { frameIntervalMillisecondsFor } from "../../domain/recording/recordingEncoding";
+import { ApiRequestError } from "../app/apiFetch";
+import { userFacingErrorMessage } from "../app/userFacingErrorMessage";
 import { RecordingControl } from "./RecordingControl";
 import {
 	RecordingUploadRejectedError,
@@ -98,9 +100,7 @@ export function RecordingControlContainer({
 			.catch((error: unknown) => {
 				if (!active) return;
 				setErrorMessage(
-					error instanceof Error
-						? error.message
-						: "録画の状態を確認できませんでした",
+					userFacingErrorMessage(error, "録画の状態を確認できませんでした"),
 				);
 			});
 		return () => {
@@ -233,7 +233,7 @@ export function RecordingControlContainer({
 			})
 			.catch((error: unknown) =>
 				setErrorMessage(
-					error instanceof Error ? error.message : "録画の復旧に失敗しました",
+					userFacingErrorMessage(error, "録画の復旧に失敗しました"),
 				),
 			);
 		return () => {
@@ -262,7 +262,7 @@ export function RecordingControlContainer({
 			window.dispatchEvent(new Event("recording-updated"));
 		} catch (error) {
 			setErrorMessage(
-				error instanceof Error ? error.message : "録画を開始できませんでした",
+				userFacingErrorMessage(error, "録画を開始できませんでした"),
 			);
 		}
 	};
@@ -279,9 +279,15 @@ export function RecordingControlContainer({
 			await recordingApiClient.list();
 			window.dispatchEvent(new Event("recording-updated"));
 		} catch (error) {
-			setErrorMessage(
-				error instanceof Error ? error.message : "録画を保存できませんでした",
-			);
+			if (error instanceof ApiRequestError && error.status === 409) {
+				setOpenRecording(undefined);
+				setStartedAtIso(undefined);
+				setElapsedSeconds(0);
+				setErrorMessage("録画が短すぎたため保存できませんでした");
+			} else
+				setErrorMessage(
+					userFacingErrorMessage(error, "録画を保存できませんでした"),
+				);
 		} finally {
 			setSaving(false);
 		}

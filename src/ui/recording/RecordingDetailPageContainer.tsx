@@ -1,5 +1,7 @@
 import type { MouseEvent } from "react";
 import { useEffect, useState } from "react";
+import { ApiRequestError, apiFetch } from "../app/apiFetch";
+import { userFacingErrorMessage } from "../app/userFacingErrorMessage";
 import { RecordingDetailPage } from "./RecordingDetailPage";
 import {
 	type RecordingApiSegment,
@@ -32,7 +34,7 @@ export function RecordingDetailPageContainer({
 					setVideoUnavailable(true);
 					return;
 				}
-				const videoResponsePromise = fetch(
+				const videoResponsePromise = apiFetch(
 					`/api/recordings/${encodeURIComponent(recordingId)}/video`,
 				);
 				const loadedOccurrences = await recordingApiClient
@@ -60,11 +62,9 @@ export function RecordingDetailPageContainer({
 			})
 			.catch((error: unknown) =>
 				setErrorMessage(
-					error instanceof Error && error.message.includes("status 404")
+					error instanceof ApiRequestError && error.status === 404
 						? "録画が見つかりません"
-						: error instanceof Error
-							? error.message
-							: "録画の詳細を読み込めませんでした",
+						: userFacingErrorMessage(error, "録画の詳細を読み込めませんでした"),
 				),
 			);
 		return () => {

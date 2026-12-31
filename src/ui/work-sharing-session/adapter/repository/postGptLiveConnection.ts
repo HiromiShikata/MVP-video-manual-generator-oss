@@ -1,9 +1,10 @@
+import { apiFetch } from "../../../app/apiFetch";
 export const gptLiveConnectionPath = (workSharingSessionId: string): string =>
 	`/api/work-sharing-sessions/${encodeURIComponent(workSharingSessionId)}/gpt-live-connection`;
 
 export const postGptLiveConnection = async (
 	input: { workSharingSessionId: string; offerSdp: string },
-	fetchFunction: typeof fetch = fetch,
+	fetchFunction: typeof fetch = apiFetch,
 ): Promise<{ answerSdp: string }> => {
 	const response = await fetchFunction(
 		gptLiveConnectionPath(input.workSharingSessionId),
