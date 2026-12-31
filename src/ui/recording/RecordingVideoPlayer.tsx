@@ -86,14 +86,13 @@ export function RecordingVideoPlayer({
 	return (
 		<div
 			ref={playerReference}
-			className="relative aspect-video w-full overflow-hidden rounded-lg bg-neutral-950 [&:fullscreen]:h-screen [&:fullscreen]:w-screen [&:fullscreen]:rounded-none [&:fullscreen>video]:h-full [&:fullscreen>video]:w-full"
+			className="grid grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] aspect-video w-full overflow-hidden rounded-lg bg-neutral-950 [&:fullscreen]:h-screen [&:fullscreen]:w-screen [&:fullscreen]:rounded-none [&:fullscreen>video]:h-full [&:fullscreen>video]:w-full"
 		>
 			<video
-				key={source}
 				ref={videoReference}
 				preload="metadata"
 				src={source}
-				className="h-full w-full object-contain"
+				className="[grid-area:1/1] h-full w-full object-contain"
 				onPlay={() => setIsPlaying(true)}
 				onPause={() => setIsPlaying(false)}
 				onTimeUpdate={(event) =>
@@ -111,7 +110,7 @@ export function RecordingVideoPlayer({
 					tabIndex={-1}
 					aria-label="再生"
 					onClick={handlePlayToggle}
-					className="absolute left-1/2 top-1/2 flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-neutral-950 shadow-lg"
+					className="[grid-area:1/1] place-self-center flex size-16 items-center justify-center rounded-full bg-neutral-700/80 text-white shadow-lg"
 				>
 					<Play fill="currentColor" size={28} />
 				</button>
@@ -119,7 +118,7 @@ export function RecordingVideoPlayer({
 			<div
 				role="toolbar"
 				aria-label="動画操作"
-				className="absolute inset-x-0 bottom-0 flex min-w-0 items-center gap-2 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-3 pb-3 pt-8 text-white"
+				className="[grid-area:1/1] self-end flex min-w-0 items-center gap-2 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-3 pb-3 pt-8 text-white"
 			>
 				<button
 					type="button"
@@ -148,9 +147,9 @@ export function RecordingVideoPlayer({
 					disabled={durationSeconds === undefined}
 					onChange={(event) => handleSeek(event.target.value)}
 					style={{
-						background: `linear-gradient(to right, white ${progress}%, #737373 ${progress}%)`,
+						background: `linear-gradient(to right, white ${progress}%, #737373 ${progress}%) center / 100% 4px no-repeat`,
 					}}
-					className="min-w-0 flex-1 accent-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+					className="min-w-0 flex-1 appearance-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-white [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:size-0 [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-white [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:size-0 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white hover:[&::-moz-range-thumb]:size-3 focus-visible:[&::-moz-range-thumb]:size-3 hover:[&::-webkit-slider-thumb]:size-3 focus-visible:[&::-webkit-slider-thumb]:size-3 h-4"
 				/>
 				<span className="shrink-0 whitespace-nowrap text-xs tabular-nums">{`${currentTimeText} / ${durationText}`}</span>
 				<button
