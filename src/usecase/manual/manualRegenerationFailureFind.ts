@@ -1,18 +1,15 @@
 import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
-import type {
-	ManualGenerationFailureLookup,
-	ManualGenerationFailureRepository,
-} from "./manualPorts";
+import type { ManualGenerationFailureLookup } from "./manualPorts";
 
 export const manualRegenerationFailureFind =
-	(deps: { failureRepository: ManualGenerationFailureRepository }) =>
+	(deps: { failureRepository: ManualGenerationFailureLookup }) =>
 	async (input: {
 		workId: string;
 		versionCreatedAts: UtcIso8601[];
 		feedbackSubmittedAts: UtcIso8601[];
 	}): Promise<UtcIso8601 | null> => {
 		const failureOccurredAt =
-			await (deps.failureRepository as ManualGenerationFailureLookup).findLatestManualGenerationFailureOccurredAt({
+			await deps.failureRepository.findLatestManualGenerationFailureOccurredAt({
 				workId: input.workId,
 				trigger: "feedback",
 			});
