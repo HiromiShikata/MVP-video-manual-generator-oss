@@ -1,5 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
-import { e2eDisplayName, e2eLoginPassword } from "../../e2e/loginFixture";
+import {
+	e2eDisplayName,
+	e2eLoginEmail,
+	e2eLoginPassword,
+} from "../../e2e/loginFixture";
 
 const saveAndWait = async (
 	page: Page,
@@ -66,4 +70,31 @@ test("@flag-on opens settings from the header", async ({ page }) => {
 	await displayName.fill("E2E 利用者");
 	await saveAndWait(page, "保存", 0, "/api/settings/display-name");
 	await expect(page.getByRole("banner")).toContainText("E2E 利用者");
+});
+
+test.describe("@flag-on signed-out settings", () => {
+	test.use({ storageState: { cookies: [], origins: [] } });
+
+	test("signs out from settings and remains signed out after reload", async ({
+		page,
+	}) => {
+		await page.goto("/");
+		await page.getByLabel("メールアドレス").fill(e2eLoginEmail);
+		await page.getByLabel("パスワード").fill(e2eLoginPassword);
+		await page.getByRole("button", { name: "ログイン" }).click();
+		await expect(page.getByRole("banner")).toContainText(e2eDisplayName);
+
+		await page.getByRole("link", { name: "設定" }).click();
+		await expect(page.getByRole("heading", { name: "設定" })).toBeVisible();
+		await page.getByRole("button", { name: "ログアウト" }).click();
+
+		await expect(page.getByLabel("メールアドレス")).toBeVisible();
+		await expect(page.getByLabel("パスワード")).toBeVisible();
+		await expect(page.getByRole("button", { name: "ログイン" })).toBeVisible();
+
+		await page.reload();
+		await expect(page.getByLabel("メールアドレス")).toBeVisible();
+		await expect(page.getByLabel("パスワード")).toBeVisible();
+		await expect(page.getByRole("button", { name: "ログイン" })).toBeVisible();
+	});
 });
