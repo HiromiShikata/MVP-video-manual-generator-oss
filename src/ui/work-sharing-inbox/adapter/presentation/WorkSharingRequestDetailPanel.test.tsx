@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorkSharingRequestDetail } from "../../domain/WorkSharingRequestInbox";
 import { WorkSharingRequestDetailPanel } from "./WorkSharingRequestDetailPanel";
 import { approvedDesignRequestDetail } from "./WorkSharingRequestInboxScreen.fixtures";
@@ -154,4 +154,45 @@ describe("WorkSharingRequestDetailPanel", () => {
 			expect(screen.getByText(expectedShareOfWork)).toBeTruthy();
 		},
 	);
+});
+
+describe("WorkSharingRequestDetailPanel delivery time zone", () => {
+	const originalTimeZone = process.env.TZ;
+	beforeEach(() => {
+		process.env.TZ = "Asia/Tokyo";
+	});
+	afterEach(() => {
+		process.env.TZ = originalTimeZone;
+		cleanup();
+	});
+
+	it.each([
+		{
+			name: "the default utc zone",
+			dateDisplayZone: undefined,
+			expected: "2026-12-29 02:00",
+		},
+		{
+			name: "the viewer device zone",
+			dateDisplayZone: "device" as const,
+			expected: "2026-12-29 11:00",
+		},
+	])("shows the delivery time in $name", ({ dateDisplayZone, expected }) => {
+		render(
+			<WorkSharingRequestDetailPanel
+				detail={{
+					...approvedDesignRequestDetail,
+					deliveredAt: "2026-12-29T02:00:00.000Z",
+				}}
+				replyText=""
+				onReplyTextChange={() => undefined}
+				onStartVoiceSharing={() => undefined}
+				onStartChatSharing={() => undefined}
+				onSendReply={() => undefined}
+				dateDisplayZone={dateDisplayZone}
+			/>,
+		);
+
+		expect(screen.getByText(expected)).toBeInTheDocument();
+	});
 });

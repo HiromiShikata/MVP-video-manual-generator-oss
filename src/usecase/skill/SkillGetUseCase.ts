@@ -133,6 +133,7 @@ export const createSkillGetUseCase =
 			person.organizationName =
 				organizationNames.get(person.organizationId) ?? "";
 		const assessmentHistory = snapshot.assessments
+			.filter((assessment) => assessment.skillId === skill.skillId)
 			.filter((assessment) =>
 				visiblePeople.some(
 					(person) => person.userId === assessment.assessedUserId,

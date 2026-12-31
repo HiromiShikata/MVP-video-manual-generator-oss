@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { userCsvColumns } from "../../application/bulkImport/userCsv";
+import { AdministrationPermissionLine } from "../administration/AdministrationPermissionLine";
+import { canManageAdministration } from "../administration/canManageAdministration";
 import { apiFetch } from "../app/apiFetch";
 import {
 	type BulkImportReply,
@@ -9,8 +11,10 @@ import {
 import { bulkDisplayColumns } from "../bulk-upload/bulkDisplayColumns";
 import { canManageBulkUpload } from "../bulk-upload/canManageBulkUpload";
 import type { CurrentUser } from "../currentUser";
-import { useEmptyStateFlag } from "../EmptyListLine";
-import { LIST_LOAD_FAILED_MESSAGE, requireOkResponseWhen } from "../listLoad";
+import {
+	ADMINISTRATION_LOAD_FAILED_MESSAGE,
+	requireOkResponse,
+} from "../listLoad";
 import { toUserEditForm } from "./toUserEditForm";
 import { toUserRows, type UserResponseItem } from "./toUserRows";
 import {
@@ -52,12 +56,12 @@ export function UsersPageContainer({
 	const [tenants, setTenants] = useState<TenantOption[] | undefined>(undefined);
 	const [errorMessage, setErrorMessage] = useState<string>();
 	const [loaded, setLoaded] = useState(false);
-	const emptyStateEnabled = useEmptyStateFlag();
+	const permitted = canManageAdministration(currentUser);
 	const canEditUsers =
 		currentUser.roleKind === "tenantAdministrator" ||
 		currentUser.permissionCodes.includes("registerUser");
 	const load = useCallback(async () => {
-		const checkResponse = requireOkResponseWhen(emptyStateEnabled);
+		if (!permitted) return;
 		try {
 			const [
 				userResponse,
@@ -65,13 +69,15 @@ export function UsersPageContainer({
 				positionResponse,
 				roleResponse,
 			] = await Promise.all([
-				apiFetch("/api/users").then(checkResponse),
-				apiFetch("/api/organizations").then(checkResponse),
-				apiFetch("/api/positions").then(checkResponse),
-				apiFetch("/api/roles").then(checkResponse),
+				apiFetch("/api/users").then(requireOkResponse),
+				apiFetch("/api/organizations").then(requireOkResponse),
+				apiFetch("/api/positions").then(requireOkResponse),
+				apiFetch("/api/roles").then(requireOkResponse),
 			]);
 			if (currentUser.roleKind === "superUser") {
-				const tenantResponse = checkResponse(await apiFetch("/api/tenants"));
+				const tenantResponse = requireOkResponse(
+					await apiFetch("/api/tenants"),
+				);
 				const tenantBody = (await tenantResponse.json()) as {
 					tenants: TenantOption[];
 				};
@@ -165,11 +171,10 @@ export function UsersPageContainer({
 				})),
 			);
 			setLoaded(true);
-		} catch (error) {
-			if (!emptyStateEnabled) throw error;
-			setErrorMessage(LIST_LOAD_FAILED_MESSAGE);
+		} catch {
+			setErrorMessage(ADMINISTRATION_LOAD_FAILED_MESSAGE);
 		}
-	}, [currentUser.roleKind, emptyStateEnabled]);
+	}, [currentUser.roleKind, permitted]);
 	useEffect(() => {
 		void load();
 	}, [load]);
@@ -222,6 +227,7 @@ export function UsersPageContainer({
 	};
 	const importTenantId =
 		currentUser.roleKind === "superUser" ? currentUser.tenantId : undefined;
+	if (!permitted) return <AdministrationPermissionLine />;
 	return (
 		<UsersPage
 			headerActions={

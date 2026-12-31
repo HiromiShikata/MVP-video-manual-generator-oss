@@ -1,15 +1,20 @@
 import { useState } from "react";
 import { WorkSharingSessionPage } from "../work-sharing-session";
 import type { SharingSessionMode } from "../work-sharing-session/domain/WorkSharingSessionScreen";
+import type { DateDisplayZone } from "./adapter/presentation/format";
 import { WorkSharingRequestInboxScreen } from "./adapter/presentation/WorkSharingRequestInboxScreen";
 import { useWorkSharingRequestInbox } from "./adapter/repository/useWorkSharingRequestInbox";
 
 export const WorkSharingRequestInboxPage = ({
 	selectedWorkSharingRequestId = null,
 	onSelectWorkSharingRequest = () => {},
+	dateDisplayZone = "utc",
+	workNameTitles = false,
 }: {
 	selectedWorkSharingRequestId?: string | null;
 	onSelectWorkSharingRequest?: (workSharingRequestId: string) => void;
+	dateDisplayZone?: DateDisplayZone;
+	workNameTitles?: boolean;
 }) => {
 	const [session, setSession] = useState<{
 		id: string;
@@ -20,6 +25,7 @@ export const WorkSharingRequestInboxPage = ({
 	const repository = useWorkSharingRequestInbox(
 		selectedWorkSharingRequestId,
 		(id, mode, title, ended) => setSession({ id, mode, title, ended }),
+		workNameTitles,
 	);
 	const onSelectRequest = (workSharingRequestId: string) => {
 		onSelectWorkSharingRequest(workSharingRequestId);
@@ -52,6 +58,7 @@ export const WorkSharingRequestInboxPage = ({
 				onStartVoiceSharing={(id) => void repository.start(id, "voice")}
 				onStartChatSharing={(id) => void repository.start(id, "chat")}
 				onSendReply={(id, text) => void repository.sendReply(id, text)}
+				dateDisplayZone={dateDisplayZone}
 			/>
 		</>
 	);
