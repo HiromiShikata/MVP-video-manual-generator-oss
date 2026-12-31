@@ -199,6 +199,7 @@ export const inquiryGet = async (
 
 export type InquiryCreateResult =
 	| { status: "created"; inquiry: Inquiry; names: InquiryNames }
+	| { status: "viewerNotActive" }
 	| { status: "emptyInquiryText" }
 	| { status: "inquiryTextTooLong" };
 
@@ -206,6 +207,8 @@ export const inquiryCreate = async (
 	deps: InquiryUseCaseDependencies,
 	input: { viewer: User; inquiryText: string },
 ): Promise<InquiryCreateResult> => {
+	if (input.viewer.accountStatus !== "active")
+		return { status: "viewerNotActive" };
 	const inquiryText = input.inquiryText.trim();
 	if (inquiryText === "") return { status: "emptyInquiryText" };
 	if (inquiryText.length > INQUIRY_TEXT_MAXIMUM_CHARACTERS)

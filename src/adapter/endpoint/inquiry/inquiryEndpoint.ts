@@ -169,6 +169,8 @@ export const handleInquiryRequest = async (
 		const inquiryText = await readInquiryText(request);
 		if (inquiryText === null) return json({ error: "invalidBody" }, 400);
 		const result = await inquiryCreate(deps.useCase, { viewer, inquiryText });
+		if (result.status === "viewerNotActive")
+			return json({ error: "viewerNotActive" }, 403);
 		if (result.status === "emptyInquiryText")
 			return json({ error: "emptyInquiryText" }, 400);
 		if (result.status === "inquiryTextTooLong")
