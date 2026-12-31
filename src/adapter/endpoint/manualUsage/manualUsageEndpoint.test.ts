@@ -198,6 +198,24 @@ describe("handleManualUsageRequest", () => {
 			usageUserCount: 0,
 			usageCount: 0,
 			mostFrequentStuckStepNumber: null,
+			mostFrequentStuckCount: 0,
+		});
+	});
+
+	it("returns the most frequent stuck step and how many times it got stuck", async () => {
+		for (const stuckStepNumber of [2, 3, 2]) {
+			await handleManualUsageRequest(
+				postUsage({ usageResult: "stuck", stuckStepNumber }),
+				dependencies(viewerA),
+			);
+		}
+		const response = await handleManualUsageRequest(
+			new Request(`https://example.test/api/manuals/${manualId}/usage-summary`),
+			dependencies(viewerA),
+		);
+		expect(await response?.json()).toMatchObject({
+			mostFrequentStuckStepNumber: 2,
+			mostFrequentStuckCount: 2,
 		});
 	});
 

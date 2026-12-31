@@ -297,6 +297,7 @@ describe("createManualUsageSummaryGetUseCase", () => {
 			usageUserCount: 2,
 			usageCount: 4,
 			mostFrequentStuckStepNumber: 2,
+			mostFrequentStuckCount: 2,
 		});
 	});
 

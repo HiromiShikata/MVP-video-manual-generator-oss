@@ -3,6 +3,7 @@ import type { ManualId, UserId } from "../../../domain/shared/ids";
 import type { User } from "../../../domain/user/User";
 import {
 	InMemoryInquiryRepository,
+	type InMemoryManualStore,
 	makeDependencies,
 	makeUser,
 	ScriptedInquiryReplyDraftWriter,
@@ -11,8 +12,12 @@ import {
 } from "../../../usecase/inquiry/inquiryTestDoubles";
 import { handleInquiryRequest, isInquiryPath } from "./inquiryEndpoint";
 
-const alice = makeUser({ userId: "alice" });
-const aliceWithShare = makeUser({ userId: "alice", roleIds: [shareRoleId] });
+const alice = makeUser({ userId: "alice", displayName: "Test Asker" });
+const aliceWithShare = makeUser({
+	userId: "alice",
+	roleIds: [shareRoleId],
+	displayName: "Test Asker",
+});
 
 const jsonRequest = (method: string, path: string, body?: unknown) =>
 	new Request(`http://localhost${path}`, {
@@ -387,6 +392,7 @@ describe("handleInquiryRequest", () => {
 				manualName: "Register closing",
 				manualVersionNumber: 1,
 				stepNumber: 1,
+				stepTitle: "Open.",
 			},
 		]);
 	});
@@ -416,5 +422,137 @@ describe("handleInquiryRequest", () => {
 		);
 		expect(response?.status).toBe(409);
 		expect(await response?.json()).toEqual({ error: "noEvidence" });
+	});
+});
+
+describe("display names and step titles in the inquiry responses", () => {
+	const asker = makeUser({ userId: "asker", displayName: "Test Asker" });
+	const approver = makeUser({
+		userId: "approver",
+		roleIds: [shareRoleId],
+		displayName: "Test Approver",
+	});
+
+	const seedPublishedStep = async (manualStore: InMemoryManualStore) => {
+		manualStore.names.set("m1" as ManualId, "Register closing");
+		manualStore.versions.push({
+			manualId: "m1" as ManualId,
+			manualVersionNumber: 1,
+			createdAt: "2026-12-31T01:00:00.000Z" as never,
+			artifactKinds: ["document"],
+			tenantId,
+		});
+		await manualStore.saveManualDocument({
+			manualId: "m1" as ManualId,
+			manualVersionNumber: 1,
+			document: {
+				manualId: "m1" as ManualId,
+				manualVersionNumber: 1,
+				prerequisites: [],
+				completionCriteria: "done",
+				steps: [
+					{
+						stepNumber: 1,
+						instruction: "Open the drawer.",
+						sceneRecordingId: "r" as never,
+						sceneRecordingOffsetSeconds: 0,
+					},
+				],
+			},
+		});
+	};
+
+	it("returns the asker's display name on create, list and detail", async () => {
+		const { call } = endpointWith(asker, {
+			ids: ["i-named"],
+			users: [asker, approver],
+		});
+		const created = await requireResponse(
+			call(jsonRequest("POST", "/api/inquiries", { inquiryText: "Q" })),
+		);
+		expect((await created.json()).inquiry.askedByDisplayName).toBe(
+			"Test Asker",
+		);
+		const listed = await (
+			await requireResponse(call(jsonRequest("GET", "/api/inquiries")))
+		).json();
+		expect(listed.inquiries[0].askedByDisplayName).toBe("Test Asker");
+		const detail = await (
+			await requireResponse(call(jsonRequest("GET", "/api/inquiries/i-named")))
+		).json();
+		expect(Object.keys(detail).sort()).toEqual(["inquiry", "replyDrafts"]);
+		expect(detail.inquiry.askedByDisplayName).toBe("Test Asker");
+	});
+
+	it("returns the step title of each cited step of an AI draft", async () => {
+		const writer = new ScriptedInquiryReplyDraftWriter({
+			hasEvidence: true,
+			replyText: "Open the drawer first.",
+			citedManualSteps: [
+				{ manualId: "m1" as ManualId, manualVersionNumber: 1, stepNumber: 1 },
+			],
+		});
+		const { call, manualStore } = endpointWith(asker, {
+			writer,
+			ids: ["i-title", "d-title"],
+			users: [asker, approver],
+		});
+		await seedPublishedStep(manualStore);
+		await call(jsonRequest("POST", "/api/inquiries", { inquiryText: "Q" }));
+		const body = await (
+			await requireResponse(
+				call(jsonRequest("POST", "/api/inquiries/i-title/reply-drafts")),
+			)
+		).json();
+		expect(body.replyDraft.citedManualSteps[0].stepTitle).toBe(
+			"Open the drawer.",
+		);
+		expect(body.replyDraft.approvedByDisplayName).toBeNull();
+	});
+
+	it("returns the approver's display name after approval and null before", async () => {
+		const { call, manualStore, inquiryRepository } = endpointWith(approver, {
+			users: [asker, approver],
+		});
+		await seedPublishedStep(manualStore);
+		inquiryRepository.drafts.set("d1", {
+			inquiryReplyDraftId: "d1" as never,
+			inquiryId: "i1" as never,
+			tenantId,
+			author: { kind: "ai" },
+			replyText: "Open the drawer first.",
+			createdAt: "2026-12-31T01:00:00.000Z" as never,
+			citedManualSteps: [
+				{
+					tenantId,
+					manualId: "m1" as ManualId,
+					manualVersionNumber: 1,
+					stepNumber: 1,
+				},
+			],
+			approvedByUserId: null,
+		});
+		inquiryRepository.inquiries.set("i1", {
+			inquiryId: "i1" as never,
+			tenantId,
+			inquiryText: "Q",
+			askedByUserId: "approver" as UserId,
+			askedAt: "2026-12-31T01:00:00.000Z" as never,
+			status: "aiDraftCreated",
+		});
+		const before = await (
+			await requireResponse(call(jsonRequest("GET", "/api/inquiries/i1")))
+		).json();
+		expect(before.replyDrafts[0].approvedByDisplayName).toBeNull();
+
+		const approved = await requireResponse(
+			call(jsonRequest("POST", "/api/inquiry-reply-drafts/d1/approve")),
+		);
+		expect(approved.status).toBe(200);
+		const body = await approved.json();
+		expect(body.replyDraft.approvedByDisplayName).toBe("Test Approver");
+		expect(body.replyDraft.citedManualSteps[0].stepTitle).toBe(
+			"Open the drawer.",
+		);
 	});
 });

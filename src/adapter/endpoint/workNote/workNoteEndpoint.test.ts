@@ -224,6 +224,41 @@ describe("GET and POST /api/work-notes", () => {
 		expect(stores.workNotes).toEqual([]);
 	});
 
+	it("returns 400 for a note longer than 10,000 characters and saves nothing", async () => {
+		const { stores, dependencies } = endpoint();
+		const response = await handleWorkNoteRequest(
+			new Request("http://localhost/api/work-notes", {
+				method: "POST",
+				body: JSON.stringify({
+					newWorkName: "x",
+					inputKind: "text",
+					noteText: "a".repeat(10001),
+				}),
+			}),
+			dependencies,
+		);
+		expect(response?.status).toBe(400);
+		expect(await json(response)).toEqual({ error: "noteTextTooLong" });
+		expect(stores.workNotes).toEqual([]);
+	});
+
+	it("accepts a note of exactly 10,000 characters", async () => {
+		const { stores, dependencies } = endpoint();
+		const response = await handleWorkNoteRequest(
+			new Request("http://localhost/api/work-notes", {
+				method: "POST",
+				body: JSON.stringify({
+					newWorkName: "x",
+					inputKind: "text",
+					noteText: "a".repeat(10000),
+				}),
+			}),
+			dependencies,
+		);
+		expect(response?.status).toBe(201);
+		expect(stores.workNotes).toHaveLength(1);
+	});
+
 	it("returns 404 when the work id has no work visible to the viewer", async () => {
 		const { dependencies } = endpoint({
 			stores: { workNotes: [note("n", "w", reader)] },
