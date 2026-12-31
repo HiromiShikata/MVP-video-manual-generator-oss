@@ -247,7 +247,8 @@ describe("ManualPage", () => {
 			const fetchMock = vi
 				.spyOn(globalThis, "fetch")
 				.mockImplementation(async (input, init) => {
-					const requestUrl = input instanceof Request ? input.url : String(input);
+					const requestUrl =
+						input instanceof Request ? input.url : String(input);
 					if (requestUrl.endsWith("/api/manuals"))
 						return Response.json(monthlyReportSummary);
 					if (requestUrl.endsWith("/feedbacks") && init?.method === "POST")
