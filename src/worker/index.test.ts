@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "./index";
 
 const workListRequest = vi.hoisted(() => vi.fn().mockResolvedValue(null));
@@ -500,5 +500,45 @@ describe("attempt limit bindings", () => {
 			true,
 		);
 		expect(limit).toHaveBeenCalledWith({ key: "user:1" });
+	});
+});
+
+describe("worker inquiry routes gated by the work-note flag", () => {
+	beforeEach(() => {
+		workListRequest.mockResolvedValue(null);
+	});
+	const viewer = { userId: "user-1", tenantId: "tenant-1" } as never;
+	const inquiryRequest = () =>
+		new Request("https://example.test/api/inquiries?limit=1", {
+			method: "GET",
+		});
+
+	it("returns 404 for inquiry paths while work-note is off", async () => {
+		const response = await worker.fetch(inquiryRequest(), {
+			FEATURE_FLAGS: "",
+			DB: {} as never,
+			RECORDINGS: {} as never,
+			viewerResolver: async () => viewer,
+		} as never);
+		expect(response.status).toBe(404);
+	});
+
+	it("returns 404 for inquiry paths when no recordings bucket is bound", async () => {
+		const response = await worker.fetch(inquiryRequest(), {
+			FEATURE_FLAGS: "work-note",
+			DB: {} as never,
+			viewerResolver: async () => viewer,
+		} as never);
+		expect(response.status).toBe(404);
+	});
+
+	it("passes an inquiry path to the inquiry endpoint while work-note is on", async () => {
+		const response = await worker.fetch(inquiryRequest(), {
+			FEATURE_FLAGS: "work-note",
+			DB: {} as never,
+			RECORDINGS: {} as never,
+			viewerResolver: async () => null,
+		} as never);
+		expect(response.status).toBe(401);
 	});
 });

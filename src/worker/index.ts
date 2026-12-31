@@ -16,6 +16,10 @@ import { D1WorkListRepository } from "../adapter/d1/D1WorkListRepository";
 import { D1WorkSharingRequestDetailReader } from "../adapter/d1/D1WorkSharingRequestDetailReader";
 import { D1WorkSharingRequestRepository } from "../adapter/d1/D1WorkSharingRequestRepository";
 import { D1WorkSharingSessionRepository } from "../adapter/d1/D1WorkSharingSessionRepository";
+import {
+	handleInquiryRequest,
+	isInquiryPath,
+} from "../adapter/endpoint/inquiry/inquiryEndpoint";
 import { handleManualRequest } from "../adapter/endpoint/manual/manualEndpoint";
 import {
 	handleManualUsageRequest,
@@ -51,6 +55,7 @@ import {
 import { runDailyWorkAnalysis } from "./dailyWorkAnalysis";
 import type { WorkerEnvironment } from "./environment";
 import { isFeatureFlagEnabled, parseFeatureFlags } from "./featureFlags";
+import { createInquiryUseCaseDependencies } from "./inquiryDependencies";
 import { createManualEndpointDependencies } from "./manualEndpointDependencies";
 import {
 	loginAttemptRateLimitersFrom,
@@ -297,6 +302,31 @@ const worker = {
 					: undefined,
 			});
 			if (skillResponse !== null) return skillResponse;
+		}
+
+		if (
+			isInquiryPath(requestUrl.pathname) &&
+			(environment.DB === undefined ||
+				environment.RECORDINGS === undefined ||
+				!isFeatureFlagEnabled(featureFlags, WORK_NOTE_FEATURE_FLAG))
+		)
+			return Response.json({ error: "notFound" }, { status: 404 });
+		if (
+			environment.DB !== undefined &&
+			environment.RECORDINGS !== undefined &&
+			isInquiryPath(requestUrl.pathname)
+		) {
+			const inquiryResponse = await handleInquiryRequest(request, {
+				viewerResolver:
+					environment.viewerResolver ?? createD1ViewerResolver(environment.DB),
+				useCase: createInquiryUseCaseDependencies({
+					DB: environment.DB,
+					RECORDINGS: environment.RECORDINGS,
+					OPENAI_API_KEY: environment.OPENAI_API_KEY,
+					OPENAI_BASE_URL: environment.OPENAI_BASE_URL,
+				}),
+			});
+			if (inquiryResponse !== null) return inquiryResponse;
 		}
 
 		if (!requestUrl.pathname.startsWith("/api/")) {
