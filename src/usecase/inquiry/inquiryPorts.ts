@@ -15,9 +15,16 @@ import type {
 export interface InquiryCandidateManualStep {
 	tenantId: TenantId;
 	manualId: ManualId;
+	manualName: string;
 	manualVersionNumber: number;
 	stepNumber: number;
 	instruction: string;
+}
+
+export interface InquiryManualNameReader {
+	listManualNamesByTenant(input: {
+		tenantId: TenantId;
+	}): Promise<{ manualId: ManualId; manualName: string }[]>;
 }
 
 export interface InquiryReplyDraftWriterCitation {
@@ -48,6 +55,7 @@ export interface InquiryUseCaseDependencies {
 	roleRepository: Pick<RoleRepository, "listRoles">;
 	manualRepository: Pick<ManualRepository, "listManualVersionsByTenantId">;
 	manualDocumentStore: ManualDocumentStore;
+	manualNameReader: InquiryManualNameReader;
 	usageCountRepository: UsageCountRepository;
 	inquiryReplyDraftWriter: InquiryReplyDraftWriter;
 	newId: () => string;

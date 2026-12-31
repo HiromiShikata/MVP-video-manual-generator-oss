@@ -13,8 +13,8 @@ import type {
 	UserId,
 } from "../../domain/shared/ids";
 import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
+import type { D1Database } from "./D1Database";
 import { D1InquiryRepository } from "./D1InquiryRepository";
-import type { D1Like } from "./D1Like";
 
 const HOOK_TIMEOUT_MILLISECONDS = 120_000;
 
@@ -25,7 +25,7 @@ const migrationFiles = [
 	"0018_inquiry.sql",
 ];
 
-type Proxy = PlatformProxy<{ DB: D1Like }>;
+type Proxy = PlatformProxy<{ DB: D1Database }>;
 let proxy: Proxy;
 
 const tenant = "tenant-inquiry-1" as TenantId;
@@ -34,7 +34,7 @@ const user = "user-inquiry-1" as UserId;
 const askedAt = "2026-12-31T01:00:00.000Z" as UtcIso8601;
 
 beforeAll(async () => {
-	proxy = await getPlatformProxy<{ DB: D1Like }>({
+	proxy = await getPlatformProxy<{ DB: D1Database }>({
 		environment: "staging",
 		persist: { path: persistDirectory },
 	});

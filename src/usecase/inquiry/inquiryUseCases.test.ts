@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Inquiry } from "../../domain/inquiry/Inquiry";
-import type { InquiryReplyDraft } from "../../domain/inquiry/InquiryReplyDraft";
+import type {
+	InquiryReplyDraft,
+	InquiryReplyDraftManualStep,
+} from "../../domain/inquiry/InquiryReplyDraft";
 import type {
 	InquiryId,
 	InquiryReplyDraftId,
@@ -25,6 +28,7 @@ import {
 	inquiryCreate,
 	inquiryGet,
 	inquiryList,
+	inquiryPersonReplyDraftCreate,
 	inquiryReplyDraftApprove,
 	inquiryReplyDraftCreate,
 } from "./inquiryUseCases";
@@ -71,6 +75,7 @@ const addPublishedManual = async (
 		artifactKinds: input.artifactKinds ?? ["document"],
 		tenantId: input.tenant ?? tenantId,
 	});
+	store.names.set(input.manualId as ManualId, `Manual ${input.manualId}`);
 	await store.saveManualDocument({
 		manualId: input.manualId as ManualId,
 		manualVersionNumber: input.manualVersionNumber,
@@ -430,10 +435,70 @@ describe("inquiryReplyDraftCreate", () => {
 	});
 });
 
+describe("inquiryPersonReplyDraftCreate", () => {
+	it("saves a reply written by the person without calling the writer or counting", async () => {
+		const repository = new InMemoryInquiryRepository();
+		repository.inquiries.set("i1", inquiryOf({ inquiryId: "i1" }));
+		const writer = new ScriptedInquiryReplyDraftWriter({ hasEvidence: false });
+		const usage = new InMemoryUsageCountRepository();
+		const { dependencies } = makeDependencies({
+			inquiryRepository: repository,
+			users: [alice],
+			writer,
+			usageCountRepository: usage,
+			ids: ["person-draft-1"],
+		});
+		const result = await inquiryPersonReplyDraftCreate(dependencies, {
+			viewer: alice,
+			inquiryId: "i1" as InquiryId,
+			replyText: "  Please call the front desk.  ",
+		});
+		expect(result.status).toBe("created");
+		expect(repository.drafts.get("person-draft-1")).toEqual({
+			inquiryReplyDraftId: "person-draft-1",
+			inquiryId: "i1",
+			tenantId,
+			author: { kind: "person", userId: "alice" },
+			replyText: "Please call the front desk.",
+			createdAt: now,
+			citedManualSteps: [],
+			approvedByUserId: null,
+		});
+		expect(writer.calls).toBe(0);
+		expect(usage.counts.size).toBe(0);
+		expect(repository.inquiries.get("i1")?.status).toBe("needsPersonReply");
+	});
+
+	it("rejects an empty reply written by the person", async () => {
+		const repository = new InMemoryInquiryRepository();
+		repository.inquiries.set("i1", inquiryOf({ inquiryId: "i1" }));
+		const { dependencies } = makeDependencies({
+			inquiryRepository: repository,
+			users: [alice],
+		});
+		expect(
+			await inquiryPersonReplyDraftCreate(dependencies, {
+				viewer: alice,
+				inquiryId: "i1" as InquiryId,
+				replyText: " ",
+			}),
+		).toEqual({ status: "emptyReplyText" });
+		expect(repository.drafts.size).toBe(0);
+	});
+});
+
 describe("inquiryReplyDraftApprove", () => {
 	const seedDraft = (
 		repository: InMemoryInquiryRepository,
 		approvedByUserId: UserId | null = null,
+		citedManualSteps: InquiryReplyDraftManualStep[] = [
+			{
+				tenantId,
+				manualId: "m1" as ManualId,
+				manualVersionNumber: 1,
+				stepNumber: 1,
+			},
+		],
 	) => {
 		repository.inquiries.set(
 			"i1",
@@ -446,10 +511,26 @@ describe("inquiryReplyDraftApprove", () => {
 			author: { kind: "ai" },
 			replyText: "Press close.",
 			createdAt: now,
-			citedManualSteps: [],
+			citedManualSteps,
 			approvedByUserId,
 		});
 	};
+
+	it("refuses to approve an AI draft that cites no manual step", async () => {
+		const repository = new InMemoryInquiryRepository();
+		seedDraft(repository, null, []);
+		const { dependencies } = makeDependencies({
+			inquiryRepository: repository,
+			users: [aliceWithShare],
+		});
+		expect(
+			await inquiryReplyDraftApprove(dependencies, {
+				viewer: aliceWithShare,
+				inquiryReplyDraftId: "d1" as InquiryReplyDraftId,
+			}),
+		).toEqual({ status: "noEvidence" });
+		expect(repository.drafts.get("d1")?.approvedByUserId).toBeNull();
+	});
 
 	it("forbids approval by a viewer without shareKnowledge", async () => {
 		const repository = new InMemoryInquiryRepository();

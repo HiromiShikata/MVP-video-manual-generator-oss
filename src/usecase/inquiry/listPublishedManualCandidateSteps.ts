@@ -5,13 +5,17 @@ import type {
 	ManualDocumentStore,
 	ManualRepository,
 } from "../manual/manualPorts";
-import type { InquiryCandidateManualStep } from "./inquiryPorts";
+import type {
+	InquiryCandidateManualStep,
+	InquiryManualNameReader,
+} from "./inquiryPorts";
 
 export const listPublishedManualCandidateSteps = async (input: {
 	viewer: User;
 	tenantId: TenantId;
 	manualRepository: Pick<ManualRepository, "listManualVersionsByTenantId">;
 	manualDocumentStore: ManualDocumentStore;
+	manualNameReader: InquiryManualNameReader;
 }): Promise<InquiryCandidateManualStep[]> => {
 	if (!canViewManual({ viewer: input.viewer, manualTenantId: input.tenantId }))
 		return [];
@@ -19,8 +23,17 @@ export const listPublishedManualCandidateSteps = async (input: {
 		(await input.manualRepository.listManualVersionsByTenantId?.({
 			tenantId: input.tenantId,
 		})) ?? [];
+	const manualNames = new Map(
+		(
+			await input.manualNameReader.listManualNamesByTenant({
+				tenantId: input.tenantId,
+			})
+		).map((entry) => [entry.manualId, entry.manualName]),
+	);
 	const steps: InquiryCandidateManualStep[] = [];
 	for (const version of versions) {
+		const manualName = manualNames.get(version.manualId);
+		if (manualName === undefined) continue;
 		if (!version.artifactKinds.includes("document")) continue;
 		const document = await input.manualDocumentStore.findManualDocument({
 			manualId: version.manualId,
@@ -31,6 +44,7 @@ export const listPublishedManualCandidateSteps = async (input: {
 			steps.push({
 				tenantId: input.tenantId,
 				manualId: version.manualId,
+				manualName,
 				manualVersionNumber: version.manualVersionNumber,
 				stepNumber: step.stepNumber,
 				instruction: step.instruction,

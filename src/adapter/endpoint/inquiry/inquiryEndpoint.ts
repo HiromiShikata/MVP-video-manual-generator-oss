@@ -3,6 +3,7 @@ import type { InquiryReplyDraft } from "../../../domain/inquiry/InquiryReplyDraf
 import type {
 	InquiryId,
 	InquiryReplyDraftId,
+	ManualId,
 } from "../../../domain/shared/ids";
 import type { User } from "../../../domain/user/User";
 import type { InquiryUseCaseDependencies } from "../../../usecase/inquiry/inquiryPorts";
@@ -10,6 +11,7 @@ import {
 	inquiryCreate,
 	inquiryGet,
 	inquiryList,
+	inquiryPersonReplyDraftCreate,
 	inquiryReplyDraftApprove,
 	inquiryReplyDraftCreate,
 } from "../../../usecase/inquiry/inquiryUseCases";
@@ -33,7 +35,10 @@ const inquiryResponse = (inquiry: Inquiry) => ({
 	status: inquiry.status,
 });
 
-const replyDraftResponse = (draft: InquiryReplyDraft) => ({
+const replyDraftResponse = (
+	draft: InquiryReplyDraft,
+	manualNamesById: ReadonlyMap<ManualId, string>,
+) => ({
 	inquiryReplyDraftId: draft.inquiryReplyDraftId,
 	inquiryId: draft.inquiryId,
 	author: draft.author,
@@ -41,6 +46,7 @@ const replyDraftResponse = (draft: InquiryReplyDraft) => ({
 	createdAt: draft.createdAt,
 	citedManualSteps: draft.citedManualSteps.map((step) => ({
 		manualId: step.manualId,
+		manualName: manualNamesById.get(step.manualId) ?? null,
 		manualVersionNumber: step.manualVersionNumber,
 		stepNumber: step.stepNumber,
 	})),
@@ -80,6 +86,30 @@ const readInquiryText = async (request: Request): Promise<string | null> => {
 	)
 		return null;
 	return body.inquiryText;
+};
+
+type ReplyDraftRequestBody =
+	{ kind: "ai" } | { kind: "person"; replyText: string };
+
+const readReplyDraftRequestBody = async (
+	request: Request,
+): Promise<ReplyDraftRequestBody | null> => {
+	const text = await request.text();
+	if (text.trim() === "") return { kind: "ai" };
+	let body: unknown;
+	try {
+		body = JSON.parse(text);
+	} catch {
+		return null;
+	}
+	if (
+		typeof body !== "object" ||
+		body === null ||
+		!("replyText" in body) ||
+		typeof body.replyText !== "string"
+	)
+		return null;
+	return { kind: "person", replyText: body.replyText };
 };
 
 const INQUIRY_PATH = /^\/api\/inquiries\/?$/;
@@ -147,21 +177,55 @@ export const handleInquiryRequest = async (
 		if (result.status === "notFound") return json({ error: "notFound" }, 404);
 		return json({
 			inquiry: inquiryResponse(result.inquiry),
-			replyDrafts: result.replyDrafts.map(replyDraftResponse),
+			replyDrafts: result.replyDrafts.map((draft) =>
+				replyDraftResponse(draft, result.manualNamesById),
+			),
 		});
 	}
 
 	if (replyDraftsMatch !== null && request.method === "POST") {
+		const requestBody = await readReplyDraftRequestBody(request);
+		if (requestBody === null) return json({ error: "invalidBody" }, 400);
+		const inquiryId = decodeURIComponent(replyDraftsMatch[1]) as InquiryId;
+		if (requestBody.kind === "person") {
+			const result = await inquiryPersonReplyDraftCreate(deps.useCase, {
+				viewer,
+				inquiryId,
+				replyText: requestBody.replyText,
+			});
+			switch (result.status) {
+				case "created":
+					return json(
+						{
+							inquiry: inquiryResponse(result.inquiry),
+							replyDraft: replyDraftResponse(
+								result.draft,
+								result.manualNamesById,
+							),
+						},
+						201,
+					);
+				case "notFound":
+					return json({ error: "notFound" }, 404);
+				case "emptyReplyText":
+					return json({ error: "emptyReplyText" }, 400);
+				case "replyTextTooLong":
+					return json({ error: "replyTextTooLong" }, 400);
+			}
+		}
 		const result = await inquiryReplyDraftCreate(deps.useCase, {
 			viewer,
-			inquiryId: decodeURIComponent(replyDraftsMatch[1]) as InquiryId,
+			inquiryId,
 		});
 		switch (result.status) {
 			case "created":
 				return json(
 					{
 						inquiry: inquiryResponse(result.inquiry),
-						replyDraft: replyDraftResponse(result.draft),
+						replyDraft: replyDraftResponse(
+							result.draft,
+							result.manualNamesById,
+						),
 					},
 					201,
 				);
@@ -177,6 +241,8 @@ export const handleInquiryRequest = async (
 					{ error: "dailyLimitReached", availableAt: result.availableAt },
 					429,
 				);
+			case "emptyReplyText":
+				return json({ error: "emptyReplyText" }, 400);
 			case "aiOutputRejected":
 				return json({ error: "aiOutputRejected", reason: result.reason }, 502);
 		}
@@ -193,12 +259,14 @@ export const handleInquiryRequest = async (
 			case "approved":
 				return json({
 					inquiry: inquiryResponse(result.inquiry),
-					replyDraft: replyDraftResponse(result.draft),
+					replyDraft: replyDraftResponse(result.draft, result.manualNamesById),
 				});
 			case "notFound":
 				return json({ error: "notFound" }, 404);
 			case "forbidden":
 				return json({ error: "forbidden" }, 403);
+			case "noEvidence":
+				return json({ error: "noEvidence" }, 409);
 		}
 	}
 

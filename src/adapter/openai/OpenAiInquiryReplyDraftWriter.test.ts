@@ -14,6 +14,7 @@ const candidateSteps = [
 	{
 		tenantId: "tenant-a" as never,
 		manualId: "m1" as ManualId,
+		manualName: "Register closing",
 		manualVersionNumber: 1,
 		stepNumber: 1,
 		instruction: "Open the menu.",
@@ -50,6 +51,7 @@ describe("OpenAiInquiryReplyDraftWriter", () => {
 				{ manualId: "m1", manualVersionNumber: 1, stepNumber: 1 },
 			],
 		});
+		expect((sentBody as { store: boolean }).store).toBe(false);
 		const prompt = (sentBody as { input: string }).input;
 		expect(prompt).toContain(
 			"manualId: m1, manualVersionNumber: 1, stepNumber: 1: Open the menu.",

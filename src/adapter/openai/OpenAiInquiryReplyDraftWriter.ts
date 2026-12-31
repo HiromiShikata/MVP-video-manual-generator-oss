@@ -125,6 +125,7 @@ export class OpenAiInquiryReplyDraftWriter implements InquiryReplyDraftWriter {
 				model: inquiryReplyDraftModel,
 				instructions: inquiryReplyDraftInstructions,
 				input: buildPrompt(input),
+				store: false,
 			}),
 		});
 		if (!response.ok)

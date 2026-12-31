@@ -13,7 +13,7 @@ import type {
 	UserId,
 } from "../../domain/shared/ids";
 import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
-import type { D1Like } from "./D1Like";
+import { type D1Database, type D1Statement, runBatch } from "./D1Database";
 
 type InquiryRow = {
 	inquiry_id: string;
@@ -67,7 +67,7 @@ const mapManualStep = (
 });
 
 export class D1InquiryRepository implements InquiryRepository {
-	constructor(private readonly db: D1Like) {}
+	constructor(private readonly db: D1Database) {}
 
 	async listInquiriesByTenant(input: {
 		tenantId: TenantId;
@@ -141,35 +141,36 @@ export class D1InquiryRepository implements InquiryRepository {
 		draft: InquiryReplyDraft;
 	}): Promise<void> {
 		const { draft } = input;
-		await this.db
-			.prepare(
-				"INSERT INTO inquiry_reply_drafts (inquiry_reply_draft_id, inquiry_id, tenant_id, author_kind, author_user_id, reply_text, created_at, approved_by_user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (inquiry_reply_draft_id) DO UPDATE SET approved_by_user_id = excluded.approved_by_user_id",
-			)
-			.bind(
-				draft.inquiryReplyDraftId,
-				draft.inquiryId,
-				draft.tenantId,
-				draft.author.kind,
-				draft.author.kind === "person" ? draft.author.userId : null,
-				draft.replyText,
-				draft.createdAt,
-				draft.approvedByUserId,
-			)
-			.run();
-		for (const step of draft.citedManualSteps) {
-			await this.db
+		const statements: D1Statement[] = [
+			this.db
 				.prepare(
-					"INSERT INTO inquiry_reply_draft_manual_steps (inquiry_reply_draft_id, tenant_id, manual_id, manual_version_number, step_number) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+					"INSERT INTO inquiry_reply_drafts (inquiry_reply_draft_id, inquiry_id, tenant_id, author_kind, author_user_id, reply_text, created_at, approved_by_user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (inquiry_reply_draft_id) DO UPDATE SET approved_by_user_id = excluded.approved_by_user_id",
 				)
 				.bind(
 					draft.inquiryReplyDraftId,
-					step.tenantId,
-					step.manualId,
-					step.manualVersionNumber,
-					step.stepNumber,
-				)
-				.run();
-		}
+					draft.inquiryId,
+					draft.tenantId,
+					draft.author.kind,
+					draft.author.kind === "person" ? draft.author.userId : null,
+					draft.replyText,
+					draft.createdAt,
+					draft.approvedByUserId,
+				),
+			...draft.citedManualSteps.map((step) =>
+				this.db
+					.prepare(
+						"INSERT INTO inquiry_reply_draft_manual_steps (inquiry_reply_draft_id, tenant_id, manual_id, manual_version_number, step_number) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+					)
+					.bind(
+						draft.inquiryReplyDraftId,
+						step.tenantId,
+						step.manualId,
+						step.manualVersionNumber,
+						step.stepNumber,
+					),
+			),
+		];
+		await runBatch(this.db, statements);
 	}
 
 	private async mapDraft(
@@ -194,5 +195,29 @@ export class D1InquiryRepository implements InquiryRepository {
 					? null
 					: (row.approved_by_user_id as UserId),
 		};
+	}
+}
+
+type ManualNameRow = {
+	manual_id: string;
+	work_name: string;
+};
+
+export class D1InquiryManualNameReader {
+	constructor(private readonly db: D1Database) {}
+
+	async listManualNamesByTenant(input: {
+		tenantId: TenantId;
+	}): Promise<{ manualId: ManualId; manualName: string }[]> {
+		const result = await this.db
+			.prepare(
+				"SELECT m.manual_id, w.work_name FROM manuals m INNER JOIN works w ON w.work_id = m.work_id INNER JOIN work_analyses wa ON wa.work_analysis_id = w.work_analysis_id WHERE wa.tenant_id = ?",
+			)
+			.bind(input.tenantId)
+			.all<ManualNameRow>();
+		return result.results.map((row) => ({
+			manualId: row.manual_id as ManualId,
+			manualName: row.work_name,
+		}));
 	}
 }

@@ -23,6 +23,7 @@ import type {
 	ManualRepository,
 } from "../manual/manualPorts";
 import type {
+	InquiryManualNameReader,
 	InquiryReplyDraftWriter,
 	InquiryReplyDraftWriterOutput,
 	InquiryUseCaseDependencies,
@@ -161,14 +162,26 @@ export class InMemoryUsageCountRepository implements UsageCountRepository {
 export class InMemoryManualStore
 	implements
 		Pick<ManualRepository, "listManualVersionsByTenantId">,
-		ManualDocumentStore
+		ManualDocumentStore,
+		InquiryManualNameReader
 {
 	versions: (ManualVersion & { tenantId: TenantId })[] = [];
 	documents = new Map<string, ManualDocument>();
+	names = new Map<ManualId, string>();
 	async listManualVersionsByTenantId(input: { tenantId: TenantId }) {
 		return this.versions.filter(
 			(version) => version.tenantId === input.tenantId,
 		);
+	}
+	async listManualNamesByTenant(input: { tenantId: TenantId }) {
+		return this.versions
+			.filter((version) => version.tenantId === input.tenantId)
+			.flatMap((version) => {
+				const manualName = this.names.get(version.manualId);
+				return manualName === undefined
+					? []
+					: [{ manualId: version.manualId, manualName }];
+			});
 	}
 	async saveManualDocument(input: {
 		manualId: ManualId;
@@ -228,6 +241,7 @@ export const makeDependencies = (overrides: {
 		roleRepository: new InMemoryRoleRepository(overrides.roles),
 		manualRepository: manualStore,
 		manualDocumentStore: manualStore,
+		manualNameReader: manualStore,
 		usageCountRepository,
 		inquiryReplyDraftWriter: writer,
 		newId: () => ids.shift() ?? `id-${Math.random().toString(36).slice(2)}`,

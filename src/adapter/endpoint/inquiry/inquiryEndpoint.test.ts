@@ -165,6 +165,7 @@ describe("handleInquiryRequest", () => {
 
 	it("returns 429 with availableAt when the daily limit is reached", async () => {
 		const { call, usageCountRepository, manualStore } = endpointWith(alice);
+		manualStore.names.set("m1" as ManualId, "Register closing");
 		manualStore.versions.push({
 			manualId: "m1" as ManualId,
 			manualVersionNumber: 1,
@@ -226,6 +227,7 @@ describe("handleInquiryRequest", () => {
 			],
 		});
 		const { call, manualStore } = endpointWith(alice, { writer });
+		manualStore.names.set("m1" as ManualId, "Register closing");
 		manualStore.versions.push({
 			manualId: "m1" as ManualId,
 			manualVersionNumber: 1,
@@ -277,7 +279,14 @@ describe("handleInquiryRequest", () => {
 			author: { kind: "ai" },
 			replyText: "Press close.",
 			createdAt: "2026-12-31T01:00:00.000Z" as never,
-			citedManualSteps: [],
+			citedManualSteps: [
+				{
+					tenantId,
+					manualId: "m1" as ManualId,
+					manualVersionNumber: 1,
+					stepNumber: 1,
+				},
+			],
 			approvedByUserId: null,
 		});
 		inquiryRepository.inquiries.set("i1", {
@@ -292,5 +301,120 @@ describe("handleInquiryRequest", () => {
 			(await call(jsonRequest("POST", "/api/inquiry-reply-drafts/d1/approve")))
 				?.status,
 		).toBe(403);
+	});
+
+	it("saves a reply the person writes when the body carries replyText, without AI", async () => {
+		const writer = new ScriptedInquiryReplyDraftWriter({ hasEvidence: false });
+		const { call, usageCountRepository } = endpointWith(alice, {
+			writer,
+			ids: ["i-new", "d-person"],
+		});
+		await call(jsonRequest("POST", "/api/inquiries", { inquiryText: "Q" }));
+		const response = await call(
+			jsonRequest("POST", "/api/inquiries/i-new/reply-drafts", {
+				replyText: "Call the front desk.",
+			}),
+		);
+		expect(response?.status).toBe(201);
+		const body = await response?.json();
+		expect(body.replyDraft).toMatchObject({
+			inquiryReplyDraftId: "d-person",
+			author: { kind: "person", userId: "alice" },
+			replyText: "Call the front desk.",
+			citedManualSteps: [],
+		});
+		expect(usageCountRepository.counts.size).toBe(0);
+	});
+
+	it("rejects a reply-draft body that is not valid JSON with 400", async () => {
+		const { call } = endpointWith(alice);
+		const response = await call(
+			new Request("http://localhost/api/inquiries/i1/reply-drafts", {
+				method: "POST",
+				body: "{",
+			}),
+		);
+		expect(response?.status).toBe(400);
+	});
+
+	it("returns the manual name with each cited step of an AI draft", async () => {
+		const writer = new ScriptedInquiryReplyDraftWriter({
+			hasEvidence: true,
+			replyText: "Press close.",
+			citedManualSteps: [
+				{ manualId: "m1" as ManualId, manualVersionNumber: 1, stepNumber: 1 },
+			],
+		});
+		const { call, manualStore } = endpointWith(alice, {
+			writer,
+			ids: ["i-new", "d-ai"],
+		});
+		manualStore.names.set("m1" as ManualId, "Register closing");
+		manualStore.versions.push({
+			manualId: "m1" as ManualId,
+			manualVersionNumber: 1,
+			createdAt: "2026-12-31T01:00:00.000Z" as never,
+			artifactKinds: ["document"],
+			tenantId,
+		});
+		await manualStore.saveManualDocument({
+			manualId: "m1" as ManualId,
+			manualVersionNumber: 1,
+			document: {
+				manualId: "m1" as ManualId,
+				manualVersionNumber: 1,
+				prerequisites: [],
+				completionCriteria: "done",
+				steps: [
+					{
+						stepNumber: 1,
+						instruction: "Open.",
+						sceneRecordingId: "r" as never,
+						sceneRecordingOffsetSeconds: 0,
+					},
+				],
+			},
+		});
+		await call(jsonRequest("POST", "/api/inquiries", { inquiryText: "Q" }));
+		const response = await call(
+			jsonRequest("POST", "/api/inquiries/i-new/reply-drafts"),
+		);
+		expect(response?.status).toBe(201);
+		const body = await response?.json();
+		expect(body.replyDraft.citedManualSteps).toEqual([
+			{
+				manualId: "m1",
+				manualName: "Register closing",
+				manualVersionNumber: 1,
+				stepNumber: 1,
+			},
+		]);
+	});
+
+	it("returns 409 when approval is asked for an AI draft with no cited step", async () => {
+		const { call, inquiryRepository } = endpointWith(aliceWithShare);
+		inquiryRepository.drafts.set("d-empty", {
+			inquiryReplyDraftId: "d-empty" as never,
+			inquiryId: "i-empty" as never,
+			tenantId,
+			author: { kind: "ai" },
+			replyText: "Press close.",
+			createdAt: "2026-12-31T01:00:00.000Z" as never,
+			citedManualSteps: [],
+			approvedByUserId: null,
+		});
+		inquiryRepository.inquiries.set("i-empty", {
+			inquiryId: "i-empty" as never,
+			tenantId,
+			inquiryText: "Q",
+			askedByUserId: "alice" as UserId,
+			askedAt: "2026-12-31T01:00:00.000Z" as never,
+			status: "aiDraftCreated",
+		});
+		const response = await call(
+			jsonRequest("POST", "/api/inquiry-reply-drafts/d-empty/approve"),
+		);
+		expect(response?.status).toBe(409);
+		expect(await response?.json()).toEqual({ error: "noEvidence" });
 	});
 });

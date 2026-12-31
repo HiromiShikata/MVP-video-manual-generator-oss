@@ -7,10 +7,13 @@ import type {
 import {
 	approveInquiryReplyDraft,
 	createAiInquiryReplyDraft,
+	createPersonInquiryReplyDraft,
 } from "../../domain/inquiry/InquiryReplyDraftRules";
 import type {
 	InquiryId,
 	InquiryReplyDraftId,
+	ManualId,
+	TenantId,
 	UserId,
 } from "../../domain/shared/ids";
 import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
@@ -26,6 +29,9 @@ import type {
 import { listPublishedManualCandidateSteps } from "./listPublishedManualCandidateSteps";
 
 export const INQUIRY_TEXT_MAXIMUM_CHARACTERS = 2000;
+export const REPLY_TEXT_MAXIMUM_CHARACTERS = 4000;
+
+export type ManualNamesById = ReadonlyMap<ManualId, string>;
 
 const loadVisibilityContext = async (
 	deps: InquiryUseCaseDependencies,
@@ -61,6 +67,16 @@ const isInquiryVisible = (
 	);
 };
 
+const loadManualNames = async (
+	deps: InquiryUseCaseDependencies,
+	tenantId: TenantId,
+): Promise<ManualNamesById> =>
+	new Map(
+		(await deps.manualNameReader.listManualNamesByTenant({ tenantId })).map(
+			(entry) => [entry.manualId, entry.manualName],
+		),
+	);
+
 export type InquiryListResult = { inquiries: Inquiry[]; total: number };
 
 export const inquiryList = async (
@@ -83,7 +99,12 @@ export const inquiryList = async (
 };
 
 export type InquiryGetResult =
-	| { status: "ok"; inquiry: Inquiry; replyDrafts: InquiryReplyDraft[] }
+	| {
+			status: "ok";
+			inquiry: Inquiry;
+			replyDrafts: InquiryReplyDraft[];
+			manualNamesById: ManualNamesById;
+	  }
 	| { status: "notFound" };
 
 export const inquiryGet = async (
@@ -98,12 +119,14 @@ export const inquiryGet = async (
 	const context = await loadVisibilityContext(deps, input.viewer);
 	if (!isInquiryVisible(input.viewer, inquiry, context))
 		return { status: "notFound" };
-	const replyDrafts =
-		await deps.inquiryRepository.listInquiryReplyDraftsByInquiry({
+	const [replyDrafts, manualNamesById] = await Promise.all([
+		deps.inquiryRepository.listInquiryReplyDraftsByInquiry({
 			tenantId: input.viewer.tenantId,
 			inquiryId: inquiry.inquiryId,
-		});
-	return { status: "ok", inquiry, replyDrafts };
+		}),
+		loadManualNames(deps, input.viewer.tenantId),
+	]);
+	return { status: "ok", inquiry, replyDrafts, manualNamesById };
 };
 
 export type InquiryCreateResult =
@@ -132,36 +155,51 @@ export const inquiryCreate = async (
 };
 
 export type InquiryReplyDraftCreateResult =
-	| { status: "created"; inquiry: Inquiry; draft: InquiryReplyDraft }
+	| {
+			status: "created";
+			inquiry: Inquiry;
+			draft: InquiryReplyDraft;
+			manualNamesById: ManualNamesById;
+	  }
 	| { status: "needsPersonReply"; inquiry: Inquiry }
 	| { status: "notFound" }
 	| { status: "limitReached"; availableAt: UtcIso8601 }
+	| { status: "emptyReplyText" }
 	| {
 			status: "aiOutputRejected";
 			reason: "citationNotProvided" | "emptyReplyText";
 	  };
 
+const findVisibleInquiry = async (
+	deps: InquiryUseCaseDependencies,
+	viewer: User,
+	inquiryId: InquiryId,
+): Promise<Inquiry | null> => {
+	const inquiry = await deps.inquiryRepository.findInquiryById({
+		tenantId: viewer.tenantId,
+		inquiryId,
+	});
+	if (inquiry === null) return null;
+	const context = await loadVisibilityContext(deps, viewer);
+	return isInquiryVisible(viewer, inquiry, context) ? inquiry : null;
+};
+
 export const inquiryReplyDraftCreate = async (
 	deps: InquiryUseCaseDependencies,
 	input: { viewer: User; inquiryId: InquiryId },
 ): Promise<InquiryReplyDraftCreateResult> => {
-	const inquiry = await deps.inquiryRepository.findInquiryById({
-		tenantId: input.viewer.tenantId,
-		inquiryId: input.inquiryId,
-	});
+	const inquiry = await findVisibleInquiry(deps, input.viewer, input.inquiryId);
 	if (inquiry === null) return { status: "notFound" };
-	const context = await loadVisibilityContext(deps, input.viewer);
-	if (!isInquiryVisible(input.viewer, inquiry, context))
-		return { status: "notFound" };
 
 	const candidateSteps = await listPublishedManualCandidateSteps({
 		viewer: input.viewer,
 		tenantId: input.viewer.tenantId,
 		manualRepository: deps.manualRepository,
 		manualDocumentStore: deps.manualDocumentStore,
+		manualNameReader: deps.manualNameReader,
 	});
-	const newDraftId = deps.newId() as InquiryReplyDraftId;
 	const occurredAt = deps.now() as UtcIso8601;
+	const newDraftId = deps.newId() as InquiryReplyDraftId;
 
 	if (candidateSteps.length === 0) {
 		const needsPersonInquiry: Inquiry = {
@@ -223,6 +261,7 @@ export const inquiryReplyDraftCreate = async (
 				status: "created",
 				inquiry: decided.inquiry,
 				draft: decided.draft,
+				manualNamesById: await loadManualNames(deps, input.viewer.tenantId),
 			};
 		case "needsPersonReply":
 			await deps.inquiryRepository.saveInquiry({ inquiry: decided.inquiry });
@@ -230,6 +269,42 @@ export const inquiryReplyDraftCreate = async (
 		case "error":
 			return { status: "aiOutputRejected", reason: decided.reason };
 	}
+};
+
+export type InquiryPersonReplyDraftCreateResult =
+	| {
+			status: "created";
+			inquiry: Inquiry;
+			draft: InquiryReplyDraft;
+			manualNamesById: ManualNamesById;
+	  }
+	| { status: "notFound" }
+	| { status: "emptyReplyText" }
+	| { status: "replyTextTooLong" };
+
+export const inquiryPersonReplyDraftCreate = async (
+	deps: InquiryUseCaseDependencies,
+	input: { viewer: User; inquiryId: InquiryId; replyText: string },
+): Promise<InquiryPersonReplyDraftCreateResult> => {
+	const inquiry = await findVisibleInquiry(deps, input.viewer, input.inquiryId);
+	if (inquiry === null) return { status: "notFound" };
+	if (input.replyText.trim().length > REPLY_TEXT_MAXIMUM_CHARACTERS)
+		return { status: "replyTextTooLong" };
+	const result = createPersonInquiryReplyDraft({
+		inquiryReplyDraftId: deps.newId() as InquiryReplyDraftId,
+		inquiry,
+		personUserId: input.viewer.userId,
+		replyText: input.replyText,
+		createdAt: deps.now() as UtcIso8601,
+	});
+	if (result.status === "error") return { status: "emptyReplyText" };
+	await deps.inquiryRepository.saveInquiryReplyDraft({ draft: result.draft });
+	return {
+		status: "created",
+		inquiry,
+		draft: result.draft,
+		manualNamesById: await loadManualNames(deps, input.viewer.tenantId),
+	};
 };
 
 const resolveCitation = (
@@ -253,9 +328,15 @@ const resolveCitation = (
 };
 
 export type InquiryReplyDraftApproveResult =
-	| { status: "approved"; inquiry: Inquiry; draft: InquiryReplyDraft }
+	| {
+			status: "approved";
+			inquiry: Inquiry;
+			draft: InquiryReplyDraft;
+			manualNamesById: ManualNamesById;
+	  }
 	| { status: "notFound" }
-	| { status: "forbidden" };
+	| { status: "forbidden" }
+	| { status: "noEvidence" };
 
 export const inquiryReplyDraftApprove = async (
 	deps: InquiryUseCaseDependencies,
@@ -266,16 +347,14 @@ export const inquiryReplyDraftApprove = async (
 		inquiryReplyDraftId: input.inquiryReplyDraftId,
 	});
 	if (draft === null) return { status: "notFound" };
-	const inquiry = await deps.inquiryRepository.findInquiryById({
-		tenantId: input.viewer.tenantId,
-		inquiryId: draft.inquiryId,
-	});
+	const inquiry = await findVisibleInquiry(deps, input.viewer, draft.inquiryId);
 	if (inquiry === null) return { status: "notFound" };
 	const context = await loadVisibilityContext(deps, input.viewer);
-	if (!isInquiryVisible(input.viewer, inquiry, context))
-		return { status: "notFound" };
+	const manualNamesById = await loadManualNames(deps, input.viewer.tenantId);
 	if (draft.approvedByUserId !== null)
-		return { status: "approved", inquiry, draft };
+		return { status: "approved", inquiry, draft, manualNamesById };
+	if (draft.author.kind === "ai" && draft.citedManualSteps.length === 0)
+		return { status: "noEvidence" };
 	const result = approveInquiryReplyDraft({
 		draft,
 		approver: { kind: "person", user: input.viewer },
@@ -285,5 +364,10 @@ export const inquiryReplyDraftApprove = async (
 	await deps.inquiryRepository.saveInquiryReplyDraft({ draft: result.draft });
 	const approvedInquiry: Inquiry = { ...inquiry, status: "replyApproved" };
 	await deps.inquiryRepository.saveInquiry({ inquiry: approvedInquiry });
-	return { status: "approved", inquiry: approvedInquiry, draft: result.draft };
+	return {
+		status: "approved",
+		inquiry: approvedInquiry,
+		draft: result.draft,
+		manualNamesById,
+	};
 };

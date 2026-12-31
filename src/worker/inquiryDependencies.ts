@@ -1,5 +1,8 @@
 import type { D1Database } from "../adapter/d1/D1Database";
-import { D1InquiryRepository } from "../adapter/d1/D1InquiryRepository";
+import {
+	D1InquiryManualNameReader,
+	D1InquiryRepository,
+} from "../adapter/d1/D1InquiryRepository";
 import { D1ManualRepository } from "../adapter/d1/D1ManualRepository";
 import { D1PositionRepository } from "../adapter/d1/D1PositionRepository";
 import { D1RoleRepository } from "../adapter/d1/D1RoleRepository";
@@ -28,6 +31,7 @@ export const createInquiryUseCaseDependencies = (
 		roleRepository: new D1RoleRepository(environment.DB),
 		manualRepository,
 		manualDocumentStore: createR2ManualDocumentStore(environment.RECORDINGS),
+		manualNameReader: new D1InquiryManualNameReader(environment.DB),
 		usageCountRepository: new D1UsageCountRepository(environment.DB),
 		inquiryReplyDraftWriter: new OpenAiInquiryReplyDraftWriter({
 			apiKey: environment.OPENAI_API_KEY ?? "",
