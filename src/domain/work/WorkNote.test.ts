@@ -44,6 +44,20 @@ const viewOnlyRole: Role = {
 	roleName: "viewer",
 	permissionCodes: [],
 };
+const tenantlessShareRole: Role = {
+	roleId: "role-tenantless-share",
+	roleKind: "tenantDefined",
+	tenantId: null,
+	roleName: "tenantless sharer",
+	permissionCodes: ["shareKnowledge"],
+};
+const superUserRole: Role = {
+	roleId: "role-super",
+	roleKind: "superUser",
+	tenantId: null,
+	roleName: "SuperAdmin",
+	permissionCodes: ["shareKnowledge"],
+};
 const positions: Position[] = [];
 
 describe("createWorkNote", () => {
@@ -129,6 +143,16 @@ describe("canWriteWorkNote", () => {
 			expected: false,
 		},
 		{
+			name: "shareKnowledge on a tenant-less non-superUser role is rejected like canViewRecording rejects it",
+			user: makeUser({ userId: "u6", roleIds: ["role-tenantless-share"] }),
+			expected: false,
+		},
+		{
+			name: "shareKnowledge on a tenant-less superUser role",
+			user: makeUser({ userId: "u7", roleIds: ["role-super"] }),
+			expected: true,
+		},
+		{
 			name: "shareKnowledge from another tenant",
 			user: makeUser({ userId: "u5", roleIds: ["role-other-tenant-share"] }),
 			expected: false,
@@ -137,7 +161,13 @@ describe("canWriteWorkNote", () => {
 		expect(
 			canWriteWorkNote({
 				user,
-				roles: [shareRole, viewOnlyRole, otherTenantShareRole],
+				roles: [
+					shareRole,
+					viewOnlyRole,
+					otherTenantShareRole,
+					tenantlessShareRole,
+					superUserRole,
+				],
 			}),
 		).toBe(expected);
 	});

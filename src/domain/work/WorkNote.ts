@@ -53,7 +53,8 @@ export const canWriteWorkNote = (input: {
 	input.user.accountStatus === "active" &&
 	input.roles.some(
 		(role) =>
-			(role.tenantId === null || role.tenantId === input.user.tenantId) &&
+			((role.roleKind === "superUser" && role.tenantId === null) ||
+				role.tenantId === input.user.tenantId) &&
 			role.roleId !== undefined &&
 			input.user.roleIds.includes(role.roleId) &&
 			role.permissionCodes.includes("shareKnowledge"),
@@ -70,4 +71,25 @@ export const canViewWorkNote = (input: {
 		recorder: input.noteAuthor,
 		positions: input.positions,
 		roles: input.roles,
+	});
+
+export const selectVisibleWorkNotes = (input: {
+	viewer: User;
+	workNotes: WorkNote[];
+	usersById: ReadonlyMap<UserId, User>;
+	positions: Position[];
+	roles: Role[];
+}): WorkNote[] =>
+	input.workNotes.filter((workNote) => {
+		const noteAuthor = input.usersById.get(workNote.authorUserId);
+		return (
+			noteAuthor !== undefined &&
+			workNote.tenantId === input.viewer.tenantId &&
+			canViewWorkNote({
+				viewer: input.viewer,
+				noteAuthor,
+				positions: input.positions,
+				roles: input.roles,
+			})
+		);
 	});
