@@ -2,10 +2,15 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WorkSharingRequestInboxPage } from "./index";
 
+const workNames: Record<string, string> = {
+	"work-1": "月次決算",
+	"work-2": "請求書発行",
+};
 const request = (id: string, workId: string, minutes: number) => ({
 	workSharingRequestId: id,
 	recipientUserId: "recipient-1",
 	workId,
+	workName: workNames[workId] ?? "",
 	deliveredAt: "2026-12-24T00:00:00Z",
 	estimatedRequiredMinutes: minutes,
 	requestStatus: "unanswered" as const,
@@ -127,75 +132,87 @@ describe("WorkSharingRequestInboxPage", () => {
 		expect(screen.queryByRole("button", { name: /共有/ })).toBeNull();
 	});
 
-	it.each(["detail before works", "works before detail"])(
-		"uses the work name for direct-open detail when %s",
-		async (order) => {
-			let resolveDetail: (response: Response) => void = () => undefined;
-			let resolveWorks: (response: Response) => void = () => undefined;
-			const detailResponse = new Promise<Response>((resolve) => {
-				resolveDetail = resolve;
-			});
-			const worksResponse = new Promise<Response>((resolve) => {
-				resolveWorks = resolve;
-			});
-			const workName = "月次決算";
-			const workId = "work-1";
-			const requestText = `${workName}について、25分の手順を共有してください。`;
-			const fetchMock = vi
-				.spyOn(globalThis, "fetch")
-				.mockImplementation((input) => {
-					const url = String(input);
-					if (url === "/api/work-sharing-requests")
-						return Promise.resolve(
-							jsonResponse([request("request-1", workId, 25)]),
-						);
-					if (url === "/api/works") return worksResponse;
-					if (url === "/api/work-sharing-requests/request-1")
-						return detailResponse;
-					return Promise.resolve(jsonResponse({}));
-				});
-
-			render(
-				<WorkSharingRequestInboxPage selectedWorkSharingRequestId="request-1" />,
-			);
-			await waitFor(() => {
-				expect(fetchMock).toHaveBeenCalledWith("/api/works");
-				expect(fetchMock).toHaveBeenCalledWith(
-					"/api/work-sharing-requests/request-1",
-				);
+	it("uses the work name the request response carries for direct-open detail, without the viewer's work list", async () => {
+		const workName = "月次決算";
+		const workId = "work-1";
+		const requestText = `${workName}について、25分の手順を共有してください。`;
+		const fetchMock = vi
+			.spyOn(globalThis, "fetch")
+			.mockImplementation((input) => {
+				const url = String(input);
+				if (url === "/api/work-sharing-requests")
+					return Promise.resolve(
+						jsonResponse([request("request-1", workId, 25)]),
+					);
+				if (url === "/api/work-sharing-requests/request-1")
+					return Promise.resolve(
+						jsonResponse(detail("request-1", workId, 25, requestText)),
+					);
+				return Promise.resolve(jsonResponse({}));
 			});
 
-			if (order === "detail before works") {
-				resolveDetail(
-					jsonResponse(detail("request-1", workId, 25, requestText)),
-				);
-				await waitFor(() =>
-					expect(screen.getByText(requestText)).toBeInTheDocument(),
-				);
-				resolveWorks(jsonResponse(workList));
-			} else {
-				resolveWorks(jsonResponse(workList));
-				await waitFor(() =>
-					expect(
-						screen.getByRole("button", { name: new RegExp(workName) }),
-					).toBeInTheDocument(),
-				);
-				resolveDetail(
-					jsonResponse(detail("request-1", workId, 25, requestText)),
-				);
-			}
-
-			await waitFor(() =>
-				expect(
-					screen.getByRole("heading", { name: workName }),
-				).toBeInTheDocument(),
-			);
-			expect(screen.getByText(requestText)).toBeInTheDocument();
+		render(
+			<WorkSharingRequestInboxPage
+				selectedWorkSharingRequestId="request-1"
+				workNameTitles
+			/>,
+		);
+		await waitFor(() =>
 			expect(
-				screen.queryByRole("heading", { name: workId }),
-			).not.toBeInTheDocument();
-		},
-	);
+				screen.getByRole("heading", { name: workName }),
+			).toBeInTheDocument(),
+		);
+		expect(screen.getByText(requestText)).toBeInTheDocument();
+		expect(
+			screen.queryByRole("heading", { name: workId }),
+		).not.toBeInTheDocument();
+		expect(fetchMock).not.toHaveBeenCalledWith("/api/works");
+	});
+
+	it("keeps the work-list title for each request when the skill-map flag is off", async () => {
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			const url = String(input);
+			if (url === "/api/work-sharing-requests")
+				return jsonResponse([
+					{
+						...request("request-1", "work-1", 25),
+						workName: "サーバー側の名前",
+					},
+				]);
+			if (url === "/api/works") return jsonResponse(workList);
+			return jsonResponse({});
+		});
+
+		render(<WorkSharingRequestInboxPage />);
+		await waitFor(() =>
+			expect(screen.getByText("月次決算")).toBeInTheDocument(),
+		);
+		expect(screen.queryByText("サーバー側の名前")).not.toBeInTheDocument();
+	});
+
+	it("shows the server work name and does not read the work list when the skill-map flag is on", async () => {
+		const fetchMock = vi
+			.spyOn(globalThis, "fetch")
+			.mockImplementation(async (input) => {
+				const url = String(input);
+				if (url === "/api/work-sharing-requests")
+					return jsonResponse([
+						{
+							...request("request-1", "work-1", 25),
+							workName: "サーバー側の名前",
+						},
+					]);
+				if (url === "/api/works") return jsonResponse(workList);
+				return jsonResponse({});
+			});
+
+		render(<WorkSharingRequestInboxPage workNameTitles />);
+		await waitFor(() =>
+			expect(screen.getByText("サーバー側の名前")).toBeInTheDocument(),
+		);
+		expect(screen.queryByText("月次決算")).not.toBeInTheDocument();
+		expect(fetchMock).not.toHaveBeenCalledWith("/api/works");
+	});
 
 	it("shows an alert when listing requests fails", async () => {
 		vi.spyOn(globalThis, "fetch").mockResolvedValue(

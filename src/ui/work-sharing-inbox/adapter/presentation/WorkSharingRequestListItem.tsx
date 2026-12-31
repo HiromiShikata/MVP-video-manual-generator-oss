@@ -1,6 +1,7 @@
 import { cn } from "../../../../lib/utils";
 import type { WorkSharingRequestInboxItem } from "../../domain/WorkSharingRequestInbox";
 import {
+	type DateDisplayZone,
 	formatMinutesAsHoursAndMinutes,
 	formatMonthDay,
 	workSharingRequestStatusLabels,
@@ -11,6 +12,7 @@ export interface WorkSharingRequestListItemProps {
 	selected: boolean;
 	unread: boolean;
 	onSelect: (workSharingRequestId: string) => void;
+	dateDisplayZone?: DateDisplayZone;
 }
 
 export const WorkSharingRequestListItem = ({
@@ -18,6 +20,7 @@ export const WorkSharingRequestListItem = ({
 	selected,
 	unread,
 	onSelect,
+	dateDisplayZone = "utc",
 }: WorkSharingRequestListItemProps) => (
 	<button
 		type="button"
@@ -39,7 +42,7 @@ export const WorkSharingRequestListItem = ({
 				) : null}
 				AI
 			</span>
-			<span>{formatMonthDay(item.deliveredAt)}</span>
+			<span>{formatMonthDay(item.deliveredAt, dateDisplayZone)}</span>
 		</span>
 		<span className="text-sm font-bold text-neutral-950">{item.title}</span>
 		<span className="flex gap-2">

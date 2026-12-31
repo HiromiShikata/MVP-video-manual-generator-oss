@@ -28,6 +28,53 @@ const req = (
 	estimatedRequiredMinutes: 10,
 	requestStatus: "unanswered",
 });
+describe("workSharingRequestList work names", () => {
+	it("gives each returned request the name of its work, read for the recipient, and never an empty id", async () => {
+		const workNames: Record<string, string> = {
+			"work-a": "請求書の登録",
+			"work-b": "経費精算の確認",
+		};
+		const readCalls: { workId: string; recipientUserId: string }[] = [];
+		const result = await workSharingRequestList(
+			{
+				workSharingRequestRepository: {
+					listWorkSharingRequestsByRecipientUserId: async () => [
+						req("a", "recipient", "2026-12-23T09:00:00Z"),
+						req("b", "recipient", "2026-12-23T10:00:00Z"),
+						req("c", "recipient", "2026-12-23T11:00:00Z"),
+					],
+				},
+				workSharingRequestDetailReader: {
+					readWorkSharingRequestDetail: async (input: {
+						workId: string;
+						recipientUserId: string;
+					}) => {
+						readCalls.push(input);
+						return {
+							...(workNames[input.workId] === undefined
+								? {}
+								: { workName: workNames[input.workId] }),
+							workStatistics: null,
+							recordingClips: [],
+						};
+					},
+				},
+			} as never,
+			{ viewer: user() },
+		);
+		expect(result.map((item) => item.workName)).toEqual([
+			"",
+			"経費精算の確認",
+			"請求書の登録",
+		]);
+		expect(readCalls).toEqual([
+			{ workId: "work-c", recipientUserId: "recipient" },
+			{ workId: "work-b", recipientUserId: "recipient" },
+			{ workId: "work-a", recipientUserId: "recipient" },
+		]);
+	});
+});
+
 describe("workSharingRequestList", () => {
 	it("returns each contract case", async () => {
 		const cases = [
