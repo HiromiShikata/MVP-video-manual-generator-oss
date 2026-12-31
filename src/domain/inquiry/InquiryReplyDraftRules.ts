@@ -11,6 +11,7 @@ export const isSamePublishedManualStep = (
 	left: InquiryReplyDraftManualStep,
 	right: InquiryReplyDraftManualStep,
 ): boolean =>
+	left.tenantId === right.tenantId &&
 	left.manualId === right.manualId &&
 	left.manualVersionNumber === right.manualVersionNumber &&
 	left.stepNumber === right.stepNumber;
@@ -19,7 +20,10 @@ export type AiInquiryReplyDraftResult =
 	| { status: "aiDraftCreated"; draft: InquiryReplyDraft; inquiry: Inquiry }
 	| {
 			status: "needsPersonReply";
-			reason: "noManualEvidence" | "citationNotPublished";
+			reason:
+				| "noManualEvidence"
+				| "citationNotPublished"
+				| "citationFromOtherTenant";
 			inquiry: Inquiry;
 	  }
 	| { status: "error"; reason: "emptyReplyText" };
@@ -33,7 +37,10 @@ export const createAiInquiryReplyDraft = (input: {
 	publishedManualSteps: InquiryReplyDraftManualStep[];
 }): AiInquiryReplyDraftResult => {
 	const needsPerson = (
-		reason: "noManualEvidence" | "citationNotPublished",
+		reason:
+			| "noManualEvidence"
+			| "citationNotPublished"
+			| "citationFromOtherTenant",
 	): AiInquiryReplyDraftResult => ({
 		status: "needsPersonReply",
 		reason,
@@ -44,6 +51,12 @@ export const createAiInquiryReplyDraft = (input: {
 		return { status: "error", reason: "emptyReplyText" };
 	if (input.citedManualSteps.length === 0)
 		return needsPerson("noManualEvidence");
+	if (
+		input.citedManualSteps.some(
+			(cited) => cited.tenantId !== input.inquiry.tenantId,
+		)
+	)
+		return needsPerson("citationFromOtherTenant");
 	const allCitationsPublished = input.citedManualSteps.every((cited) =>
 		input.publishedManualSteps.some((published) =>
 			isSamePublishedManualStep(cited, published),

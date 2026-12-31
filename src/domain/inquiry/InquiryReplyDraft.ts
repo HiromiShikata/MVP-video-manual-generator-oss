@@ -11,6 +11,7 @@ export type InquiryReplyDraftAuthor =
 	{ kind: "ai" } | { kind: "person"; userId: UserId };
 
 export interface InquiryReplyDraftManualStep {
+	tenantId: TenantId;
 	manualId: ManualId;
 	manualVersionNumber: number;
 	stepNumber: number;

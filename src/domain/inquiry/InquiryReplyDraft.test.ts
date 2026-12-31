@@ -29,7 +29,9 @@ const step = (
 	manualId: string,
 	manualVersionNumber: number,
 	stepNumber: number,
+	tenantId: string = "tenant-1",
 ): InquiryReplyDraftManualStep => ({
+	tenantId: tenantId as TenantId,
 	manualId: manualId as ManualId,
 	manualVersionNumber,
 	stepNumber,
@@ -94,6 +96,32 @@ describe("createAiInquiryReplyDraft", () => {
 		});
 	});
 });
+
+it.each([
+	{
+		name: "cited step belongs to another tenant",
+		cited: [step("manual-1", 1, 1, "tenant-2")],
+		published: [step("manual-1", 1, 1, "tenant-2")],
+		reason: "citationFromOtherTenant",
+	},
+	{
+		name: "same ids published for another tenant only",
+		cited: [step("manual-1", 1, 1)],
+		published: [step("manual-1", 1, 1, "tenant-2")],
+		reason: "citationNotPublished",
+	},
+])(
+	"hands to a person when $name",
+	({ cited, published: publishedSteps, reason }) => {
+		expect(
+			createAiInquiryReplyDraft({
+				...aiInput,
+				citedManualSteps: cited,
+				publishedManualSteps: publishedSteps,
+			}),
+		).toMatchObject({ status: "needsPersonReply", reason });
+	},
+);
 
 describe("createPersonInquiryReplyDraft", () => {
 	it("accepts a reply without citations", () => {
