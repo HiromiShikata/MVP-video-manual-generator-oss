@@ -597,6 +597,34 @@ describe("handleManualRequest", () => {
 		},
 	);
 
+	it("returns text and a null image URL for an image-less step", async () => {
+		const fakes = makeDependencies();
+		fakes.manualDocumentStore.findManualDocument.mockResolvedValue({
+			...document,
+			steps: [
+				{
+					stepNumber: 1,
+					heading: "Save the file",
+					instruction: "Click save",
+					sceneRecordingId: null,
+					sceneRecordingOffsetSeconds: null,
+				} as never,
+			],
+		});
+
+		const response = await handleManualRequest(
+			request(`/api/manuals/${manualId}`),
+			fakes.dependencies,
+		);
+		const body = await response?.json();
+
+		expect(body.document.steps[0]).toMatchObject({
+			heading: "Save the file",
+			instruction: "Click save",
+			sceneImageUrl: null,
+		});
+	});
+
 	it("does not select a frame hidden by an earlier version or outside the work recordings", async () => {
 		const fakes = makeDependencies();
 		(

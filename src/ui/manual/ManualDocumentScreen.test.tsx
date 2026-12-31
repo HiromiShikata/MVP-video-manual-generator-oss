@@ -142,6 +142,20 @@ describe("ManualDocumentScreen", () => {
 		);
 	});
 
+	it("renders text without an image or image placeholder for an image-less step", () => {
+		const { container } = render(
+			<ManualDocumentScreen
+				{...properties()}
+				steps={[{ ...properties().steps[0], heading: "Save the file", sceneImageUrl: null }]}
+			/>,
+		);
+
+		expect(screen.getByText("Save the file")).toBeInTheDocument();
+		expect(screen.getByText("取引一覧を開く")).toBeInTheDocument();
+		expect(screen.queryByRole("img")).toBeNull();
+		expect(container.querySelector(".h-40")).toBeNull();
+	});
+
 	it("reflects persisted voice permission and disables it for non-owners", () => {
 		const onVoiceReuseChange = vi.fn();
 		render(

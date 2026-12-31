@@ -120,6 +120,7 @@ type FakeOptions = {
 
 const createFakes = (options: FakeOptions = {}) => {
 	const writes: string[] = [];
+	const savedDocuments: unknown[] = [];
 	const stepWriterCalls: ManualSourceWithFrames[] = [];
 	const frameOffsetReads: RecordingId[] = [];
 	const frameReads: number[] = [];
@@ -203,8 +204,9 @@ const createFakes = (options: FakeOptions = {}) => {
 			updateVoiceReuseAllowed: async () => {},
 		},
 		documentStore: {
-			saveManualDocument: async () => {
+			saveManualDocument: async ({ document }) => {
 				writes.push("saveManualDocument");
+				savedDocuments.push(document);
 			},
 			findManualDocument: async () => null,
 		},
@@ -277,6 +279,7 @@ const createFakes = (options: FakeOptions = {}) => {
 		audioReads,
 		consumeDailyOperation,
 		stepWriterCalls,
+		savedDocuments,
 		audioSequenceReads,
 		transcribeRecordingSegment,
 		logError,
@@ -425,6 +428,106 @@ describe("manualGenerate", () => {
 	});
 
 	describe("step occurrence check", () => {
+		it("keeps a later duplicate-frame step without an image after one retry", async () => {
+			const firstStep = { ...defaultStep, heading: "Open the menu" };
+			const laterDuplicateStep = {
+				...defaultStep,
+				heading: "Select the menu item",
+				instruction: "Select the menu item",
+			};
+			const imageLessLaterStep = {
+				...laterDuplicateStep,
+				sceneRecordingId: null,
+				sceneRecordingOffsetSeconds: null,
+			} as ManualStepDraft["steps"][number];
+			const { dependencies, savedDocuments, stepWriterCalls } = createFakes({
+				drafts: [
+					{ ...createDraft(firstStep), steps: [firstStep, laterDuplicateStep] },
+					{ ...createDraft(firstStep), steps: [firstStep, imageLessLaterStep] },
+				],
+				stepScenesEnabled: true,
+			});
+
+			const result = await manualGenerate(dependencies)(request);
+
+			expect(result).toMatchObject({ status: "ok" });
+			expect(stepWriterCalls).toHaveLength(2);
+			expect(savedDocuments[0]).toMatchObject({
+				steps: [
+					{
+						heading: "Open the menu",
+						sceneRecordingId: RECORDING_ID,
+						sceneRecordingOffsetSeconds: 15,
+					},
+					{
+						heading: "Select the menu item",
+						instruction: "Select the menu item",
+						sceneRecordingId: null,
+						sceneRecordingOffsetSeconds: null,
+					},
+				],
+			});
+		});
+
+		it("generates a manual from still frames spaced 60 seconds apart", async () => {
+			const firstStep = { ...defaultStep, heading: "First step" };
+			const secondStep = {
+				...defaultStep,
+				heading: "Second step",
+				sceneRecordingOffsetSeconds: 60,
+			};
+			const laterDuplicateStep = {
+				...secondStep,
+				heading: "Third step",
+				instruction: "Third instruction",
+			};
+			const imageLessLaterStep = {
+				...laterDuplicateStep,
+				sceneRecordingId: null,
+				sceneRecordingOffsetSeconds: null,
+			} as ManualStepDraft["steps"][number];
+			const { dependencies, savedDocuments } = createFakes({
+				recordingFrames: [frameAt(RECORDING_ID, 0), frameAt(RECORDING_ID, 60)],
+				source: {
+					...validSource,
+					occurrences: [
+						{
+							recordingId: RECORDING_ID,
+							startOffsetSeconds: 0,
+							endOffsetSeconds: 120,
+						},
+					],
+				},
+				drafts: [
+					{
+						...createDraft(firstStep),
+						steps: [firstStep, secondStep, laterDuplicateStep],
+					},
+					{
+						...createDraft(firstStep),
+						steps: [firstStep, secondStep, imageLessLaterStep],
+					},
+				],
+				stepScenesEnabled: true,
+			});
+
+			const result = await manualGenerate(dependencies)(request);
+
+			expect(result).toMatchObject({ status: "ok" });
+			expect(savedDocuments[0]).toMatchObject({
+				steps: [
+					{},
+					{ sceneRecordingOffsetSeconds: 60 },
+					{
+						heading: "Third step",
+						instruction: "Third instruction",
+						sceneRecordingId: null,
+						sceneRecordingOffsetSeconds: null,
+					},
+				],
+			});
+		});
+
 		it("retries later steps that share a frame with an earlier step and accepts a second draft without shared frames", async () => {
 			const firstStep = { ...defaultStep, instruction: "Open the menu" };
 			const laterDuplicateStep = {

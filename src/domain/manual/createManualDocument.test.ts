@@ -141,6 +141,40 @@ describe("createManualDocument", () => {
 });
 
 describe("createManualDocument step headings", () => {
+	it("round-trips an image-less step while keeping its heading and instruction", () => {
+		const result = createManualDocument({
+			...validInput,
+			stepScenesEnabled: true,
+			steps: [
+				{
+					heading: "Save the file",
+					instruction: "Click save",
+					sceneRecordingId: null,
+					sceneRecordingOffsetSeconds: null,
+				} as never,
+			],
+		});
+
+		expect(result).toEqual({
+			status: "ok",
+			document: {
+				manualId,
+				manualVersionNumber: 2,
+				prerequisites: ["Open the application", "Sign in"],
+				completionCriteria: "The task is complete",
+				steps: [
+					{
+						stepNumber: 1,
+						heading: "Save the file",
+						instruction: "Click save",
+						sceneRecordingId: null,
+						sceneRecordingOffsetSeconds: null,
+					},
+				],
+			},
+		});
+	});
+
 	it("keeps numbered instructions and omits headings when step scenes are disabled", () => {
 		const result = createManualDocument({
 			...validInput,

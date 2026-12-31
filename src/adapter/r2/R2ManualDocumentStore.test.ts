@@ -115,6 +115,36 @@ describe("createR2ManualDocumentStore", () => {
 });
 
 describe("R2ManualDocumentStore step headings", () => {
+	it("round-trips an image-less step with a heading", async () => {
+		const { bucket } = createBucket();
+		const store = new R2ManualDocumentStore(bucket);
+		const imageLessDocument: ManualDocument = {
+			...document,
+			steps: [
+				{
+					stepNumber: 1,
+					heading: "Save the file",
+					instruction: "Click save",
+					sceneRecordingId: null,
+					sceneRecordingOffsetSeconds: null,
+				} as never,
+			],
+		};
+
+		await store.saveManualDocument({
+			manualId,
+			manualVersionNumber: 3,
+			document: imageLessDocument,
+		});
+
+		expect(
+			await store.findManualDocument({
+				manualId,
+				manualVersionNumber: 3,
+			}),
+		).toEqual(imageLessDocument);
+	});
+
 	it("reads a stored step without a heading key back with heading null", async () => {
 		const { bucket, objects } = createBucket();
 		const storedWithoutHeading = {
