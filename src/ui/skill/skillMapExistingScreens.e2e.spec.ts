@@ -48,6 +48,13 @@ const openRequestSection = async (page: Page) => {
 		.click();
 };
 
+const openMainMenu = async (page: Page, label: string) => {
+	await page
+		.getByRole("navigation", { name: "メインメニュー" })
+		.getByRole("link", { name: label })
+		.click();
+};
+
 const signIn = async (
 	page: Page,
 	email: string,
@@ -61,11 +68,62 @@ const signIn = async (
 	await expect(page.getByRole("banner")).toContainText(displayName);
 };
 
+const assertMainMenuFitsViewport = async (page: Page) => {
+	const viewport = page.viewportSize();
+	const mainMenu = page.getByRole("navigation", { name: "メインメニュー" });
+	const links = mainMenu.getByRole("link");
+	const mainMenuBox = await mainMenu.boundingBox();
+	if (viewport === null || mainMenuBox === null) {
+		throw new Error("The viewport and main menu must be measurable");
+	}
+	await expect(links).toHaveCount(6);
+	const menuClientWidth = await mainMenu.evaluate(
+		(element) => element.clientWidth,
+	);
+	await expect(mainMenu).toHaveJSProperty("scrollWidth", menuClientWidth);
+	for (let index = 0; index < 6; index += 1) {
+		const linkBox = await links.nth(index).boundingBox();
+		if (linkBox === null)
+			throw new Error("Every main menu link must be measurable");
+		expect(linkBox.x).toBeGreaterThanOrEqual(mainMenuBox.x);
+		expect(linkBox.x + linkBox.width).toBeLessThanOrEqual(
+			mainMenuBox.x + mainMenuBox.width,
+		);
+		expect(linkBox.x + linkBox.width).toBeLessThanOrEqual(viewport.width);
+	}
+};
+
 test.describe("existing screens with the skill-map feature flag on", () => {
 	test.skip(
 		!skillMapFlagOn,
 		"runs only when E2E_FEATURE_FLAGS lists skill-map",
 	);
+
+	test("@skill-map-on keeps all six main menu links visible at 390px on skill screens and manuals", async ({
+		page,
+	}) => {
+		await page.goto("/");
+		await expect(page.getByRole("banner")).toContainText(e2eDisplayName);
+		await page.setViewportSize({ width: 390, height: 800 });
+
+		await openMainMenu(page, "スキルマップ");
+		await expect(
+			page.getByRole("link", { name: "スキルマップ" }),
+		).toHaveAttribute("aria-current", "page");
+		await assertMainMenuFitsViewport(page);
+
+		await openMainMenu(page, "自分のスキル");
+		await expect(
+			page.getByRole("link", { name: "自分のスキル" }),
+		).toHaveAttribute("aria-current", "page");
+		await assertMainMenuFitsViewport(page);
+
+		await openMainMenu(page, "マニュアル");
+		await expect(
+			page.getByRole("link", { name: "マニュアル" }),
+		).toHaveAttribute("aria-current", "page");
+		await assertMainMenuFitsViewport(page);
+	});
 
 	test("@skill-map-on a supervisor adds a work to a skill, a person reads the manual, asks a question and sees the answer under the step", async ({
 		page,
