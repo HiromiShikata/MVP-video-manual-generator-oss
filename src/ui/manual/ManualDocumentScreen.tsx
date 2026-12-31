@@ -99,6 +99,7 @@ export function ManualDocumentScreen({
 	stepQuestions,
 }: ManualDocumentScreenProperties) {
 	const [activeView, setActiveView] = useState<"video" | "document">("video");
+	const skillMapLayout = reading !== undefined || stepQuestions !== undefined;
 	const versionOption = (
 		<select
 			aria-label="版"
@@ -113,7 +114,7 @@ export function ManualDocumentScreen({
 		<div className="flex flex-col gap-6 p-6">
 			<ManualDocumentHeading
 				workName={workName}
-				skillMapEnabled={reading !== undefined || stepQuestions !== undefined}
+				skillMapEnabled={skillMapLayout}
 				versionSelect={
 					reading !== undefined ? (
 						<div className="flex flex-wrap items-center gap-4">
@@ -159,7 +160,7 @@ export function ManualDocumentScreen({
 			</div>
 			<div
 				className={
-					reading !== undefined || stepQuestions !== undefined
+					skillMapLayout
 						? "grid items-start gap-6 lg:grid-cols-1"
 						: "grid gap-6 lg:grid-cols-[1fr_320px]"
 				}
@@ -191,13 +192,11 @@ export function ManualDocumentScreen({
 									<h3 className="text-base font-semibold">
 										{step.instruction}
 									</h3>
-									<figure
-										className={`flex flex-col gap-1 ${reading !== undefined || stepQuestions !== undefined ? "lg:min-w-[560px]" : ""}`}
-									>
+									<figure className="flex flex-col gap-1">
 										{step.sceneImageUrl !== null ? (
 											<img
 												alt={step.instruction}
-												className={`w-full rounded-md border border-neutral-200 ${reading !== undefined || stepQuestions !== undefined ? "lg:min-w-[560px]" : ""}`}
+												className="w-full rounded-md border border-neutral-200"
 												src={step.sceneImageUrl}
 											/>
 										) : (
@@ -222,7 +221,6 @@ export function ManualDocumentScreen({
 												)
 											}
 											onAnswerQuestion={stepQuestions.onAnswerQuestion}
-											skillMapEnabled
 										/>
 									) : null}
 								</div>
@@ -231,11 +229,7 @@ export function ManualDocumentScreen({
 					</ol>
 				</div>
 				<aside
-					className={
-						reading !== undefined || stepQuestions !== undefined
-							? "flex w-full flex-col gap-8 rounded-md border border-neutral-200 bg-white p-4"
-							: "flex flex-col gap-8 rounded-md border border-neutral-200 bg-white p-4"
-					}
+					className={`flex ${skillMapLayout ? "w-full " : ""}flex-col gap-8 rounded-md border border-neutral-200 bg-white p-4`}
 				>
 					<ManualFeedbackForm
 						draftText={feedbackDraftText}

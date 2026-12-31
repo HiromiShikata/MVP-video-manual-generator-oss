@@ -55,6 +55,9 @@ export const WorkListTable = ({
 			const workerStatistics = row.userStatistics.length
 				? row.userStatistics
 				: [null];
+			const workNameElement = (
+				<span className="min-w-[7.5rem] md:min-w-0">{row.workName}</span>
+			);
 
 			return (
 				<tbody key={row.workId} className="block md:table-row-group">
@@ -77,16 +80,10 @@ export const WorkListTable = ({
 												checked={selectedWorkIds.includes(row.workId)}
 												onChange={() => onToggleWork(row.workId)}
 											/>
-											<span className="min-w-[7.5rem] md:min-w-0">
-												{row.workName}
-											</span>
+											{workNameElement}
 										</div>
 									) : null}
-									{onToggleWork ? null : (
-										<span className="min-w-[7.5rem] md:min-w-0">
-											{row.workName}
-										</span>
-									)}
+									{onToggleWork ? null : workNameElement}
 								</td>
 							)}
 							{workerStatisticsItem ? (

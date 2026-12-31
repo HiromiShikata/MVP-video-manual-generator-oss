@@ -124,16 +124,20 @@ export function RolesPage({
 						: "w-full text-left text-sm"
 				}
 			>
-				<thead className={skillMapEnabled ? "bg-neutral-100" : undefined}>
+				<thead
+					className={
+						skillMapEnabled ? "bg-neutral-100 text-neutral-600" : undefined
+					}
+				>
 					<tr>
 						<th
-							className={skillMapEnabled ? "px-4 py-3" : undefined}
+							className={skillMapEnabled ? "px-4 py-3 font-normal" : undefined}
 							scope="col"
 						>
 							ロール名
 						</th>
 						<th
-							className={skillMapEnabled ? "px-4 py-3" : undefined}
+							className={skillMapEnabled ? "px-4 py-3 font-normal" : undefined}
 							scope="col"
 						>
 							権限
@@ -142,24 +146,41 @@ export function RolesPage({
 				</thead>
 				<tbody>
 					{roles.map((role) => (
-						<tr key={role.roleId}>
-							<td className={skillMapEnabled ? "px-4 py-3" : undefined}>
+						<tr
+							className={
+								skillMapEnabled ? "border-t border-neutral-200" : undefined
+							}
+							key={role.roleId}
+						>
+							<td
+								className={
+									skillMapEnabled ? "whitespace-nowrap px-4 py-3" : undefined
+								}
+							>
 								{role.roleName}
 							</td>
 							<td className={skillMapEnabled ? "px-4 py-3" : undefined}>
-								{visiblePermissions.map(([label, code]) =>
-									role.permissionCodes.includes(code) ? (
-										<span
-											className={
-												skillMapEnabled
-													? "mr-2 inline-block whitespace-nowrap rounded border border-neutral-300 px-2 py-1"
-													: "mr-2"
-											}
-											key={code}
-										>
-											{label}
-										</span>
-									) : null,
+								{skillMapEnabled ? (
+									<div className="flex flex-wrap gap-2">
+										{visiblePermissions.map(([label, code]) =>
+											role.permissionCodes.includes(code) ? (
+												<span
+													className="whitespace-nowrap rounded border border-neutral-300 px-2 py-1"
+													key={code}
+												>
+													{label}
+												</span>
+											) : null,
+										)}
+									</div>
+								) : (
+									visiblePermissions.map(([label, code]) =>
+										role.permissionCodes.includes(code) ? (
+											<span className="mr-2" key={code}>
+												{label}
+											</span>
+										) : null,
+									)
 								)}
 							</td>
 						</tr>
