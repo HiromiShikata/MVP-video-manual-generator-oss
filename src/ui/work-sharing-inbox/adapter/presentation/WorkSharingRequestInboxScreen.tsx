@@ -4,6 +4,7 @@ import type {
 	WorkSharingRequestDetail,
 	WorkSharingRequestInboxItem,
 } from "../../domain/WorkSharingRequestInbox";
+import type { DateDisplayZone } from "./format";
 import { WorkSharingRequestDetailPanel } from "./WorkSharingRequestDetailPanel";
 import { WorkSharingRequestListItem } from "./WorkSharingRequestListItem";
 
@@ -18,6 +19,7 @@ export interface WorkSharingRequestInboxScreenProps {
 	onStartVoiceSharing: (workSharingRequestId: string) => void;
 	onStartChatSharing: (workSharingRequestId: string) => void;
 	onSendReply: (workSharingRequestId: string, replyText: string) => void;
+	dateDisplayZone?: DateDisplayZone;
 }
 
 export const WorkSharingRequestInboxScreen = ({
@@ -31,6 +33,7 @@ export const WorkSharingRequestInboxScreen = ({
 	onStartVoiceSharing,
 	onStartChatSharing,
 	onSendReply,
+	dateDisplayZone = "utc",
 }: WorkSharingRequestInboxScreenProps) => {
 	const emptyStateEnabled = useEmptyStateFlag();
 	const showsEmptyState = loaded && items.length === 0;
@@ -56,6 +59,7 @@ export const WorkSharingRequestInboxScreen = ({
 										item.workSharingRequestId,
 									)}
 									onSelect={onSelectWorkSharingRequest}
+									dateDisplayZone={dateDisplayZone}
 								/>
 							</li>
 						))}
@@ -68,6 +72,7 @@ export const WorkSharingRequestInboxScreen = ({
 							onStartVoiceSharing={onStartVoiceSharing}
 							onStartChatSharing={onStartChatSharing}
 							onSendReply={onSendReply}
+							dateDisplayZone={dateDisplayZone}
 						/>
 					) : null}
 				</div>

@@ -220,6 +220,7 @@ export function App({
 						onSelectWorkSharingRequest={(workSharingRequestId) =>
 							navigateTo("requests", workSharingRequestId)
 						}
+						dateDisplayZone={skillMapFeatureEnabled ? "device" : "utc"}
 					/>
 				) : null}
 				{showsWorkList ? <WorkListPageContainer /> : null}
