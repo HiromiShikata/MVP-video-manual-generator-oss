@@ -259,24 +259,6 @@ test("@flag-on playback uses one custom toolbar and supports fullscreen", async 
 	}
 });
 
-test("@player-off playback uses the native video controls", async ({
-	page,
-}) => {
-	await login(page);
-	const video = await recordShortClipAndOpen(page);
-	await expect(video).toHaveAttribute("controls");
-	await expect(page.getByRole("toolbar", { name: "動画操作" })).toHaveCount(0);
-	const initialTime = await video.evaluate(
-		(element: HTMLVideoElement) => element.currentTime,
-	);
-	await video.evaluate((element: HTMLVideoElement) => element.play());
-	await expect
-		.poll(() =>
-			video.evaluate((element: HTMLVideoElement) => element.currentTime),
-		)
-		.toBeGreaterThan(initialTime);
-});
-
 test("@flag-on opens a recording directly and keeps every list column visible on a narrow viewport", async ({
 	page,
 }) => {

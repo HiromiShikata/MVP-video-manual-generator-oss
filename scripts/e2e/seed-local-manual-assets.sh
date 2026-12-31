@@ -4,7 +4,7 @@ state_dir="$1"
 document_file="$state_dir/manual-document.json"
 video_file="$(pwd)/src/e2e/source-recording.webm"
 cat > "$document_file" <<'EOF'
-{"manualId":"manual-e2e","manualVersionNumber":1,"prerequisites":["ログインする"],"completionCriteria":"操作手順を完了する","steps":[{"stepNumber":1,"instruction":"操作手順","sceneRecordingId":"recording-e2e","sceneRecordingOffsetSeconds":0}]}
+{"manualId":"manual-e2e","manualVersionNumber":1,"prerequisites":["ログインする"],"completionCriteria":"操作手順を完了する","steps":[{"stepNumber":1,"heading":"電源を入れる","instruction":"操作手順","sceneRecordingId":"recording-e2e","sceneRecordingOffsetSeconds":0}]}
 EOF
 pnpm exec wrangler r2 object put mvp-vmg-v2-staging-recordings/manuals/manual-e2e/versions/1/document.json --local --env staging --persist-to "$state_dir" --file "$document_file"
 pnpm exec wrangler r2 object put mvp-vmg-v2-staging-recordings/recordings/recording-e2e/000001.webm --local --env staging --persist-to "$state_dir" --file "$video_file"

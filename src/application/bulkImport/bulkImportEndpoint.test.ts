@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { parseTenantId } from "../../domain/shared/ids";
 import type { ApplicationDependencies } from "../ApplicationDependencies";
 import { handleRequest } from "../handleRequest";
 
@@ -8,7 +9,8 @@ vi.mock("../../domain/account/passwordHashing", () => ({
 	),
 }));
 
-const tenantId = "tenant-1";
+const tenantId = parseTenantId("tenant-1");
+if (tenantId === null) throw new Error("invalid test tenant id");
 const body = (
 	csvText: string,
 	commit = true,
@@ -30,7 +32,7 @@ const request = (
 	});
 
 class ImportFakeDependencies {
-	savedUsers: unknown[] = [];
+	savedUsers: Array<Array<{ user: Record<string, unknown> }>> = [];
 	savedOrganizations: unknown[] = [];
 	savedPositions: unknown[] = [];
 	batchFails = false;
@@ -52,7 +54,9 @@ class ImportFakeDependencies {
 				findCredentialByLoginEmail: async () => null,
 				listUsers: async () => [],
 				saveUser: async () => undefined,
-				saveUsers: async (entries: unknown[]) => {
+				saveUsers: async (
+					entries: Array<{ user: Record<string, unknown> }>,
+				) => {
 					if (this.batchFails) throw new Error("unique constraint");
 					this.savedUsers.push(entries);
 				},
@@ -280,19 +284,47 @@ describe("bulk import endpoints", () => {
 	});
 	it("uses active users, one role id, and membership pairs without exposing credentials", async () => {
 		const dependencies = new ImportFakeDependencies();
+		const asDependencies = dependencies.asDependencies();
+		asDependencies.organizationRepository.listOrganizations = async () => [
+			{
+				organizationId: "organization-1",
+				tenantId,
+				organizationName: "Sales",
+			},
+		];
+		asDependencies.positionRepository.listPositions = async () => [
+			{
+				positionId: "position-1",
+				tenantId,
+				positionName: "Lead",
+				positionRank: 1,
+			},
+		];
 		const response = await handleRequest(
-			request("POST", "/api/users/import", body(csv.users), "session=known"),
-			dependencies.asDependencies(),
+			request(
+				"POST",
+				"/api/users/import",
+				body(
+					"displayName,loginEmail,password,roleName,organizationName,positionName\nAlice,alice@example.com,12345678,Admin,Sales,Lead",
+				),
+				"session=known",
+			),
+			asDependencies,
 		);
 		expect(response.status).toBe(201);
-		const written = dependencies.savedUsers[0] as Array<{
-			user: Record<string, unknown>;
-		}>;
+		const written = dependencies.savedUsers[0];
 		expect(written[0]?.user).toEqual(
 			expect.objectContaining({
 				accountStatus: "active",
 				roleIds: ["admin-role"],
-				userOrganizationPositions: [],
+				userOrganizationPositions: [
+					{
+						userId: expect.any(String),
+						organizationId: "organization-1",
+						positionId: "position-1",
+					},
+				],
+				userOrganizations: [],
 			}),
 		);
 		expect(JSON.stringify(await json(response))).not.toMatch(

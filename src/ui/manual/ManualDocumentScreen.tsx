@@ -12,7 +12,7 @@ import { type VideoEditDraft, VideoEditPanel } from "./VideoEditPanel";
 
 export type ManualDocumentScreenStep = Pick<
 	ManualDocument["steps"][number],
-	"stepNumber" | "instruction" | "sceneRecordingOffsetSeconds"
+	"stepNumber" | "heading" | "instruction" | "sceneRecordingOffsetSeconds"
 > & { sceneImageUrl: string | null };
 
 export type ManualDocumentScreenProperties = {
@@ -144,26 +144,38 @@ export function ManualDocumentScreen({
 									{step.stepNumber}
 								</span>
 								<div className="flex min-w-0 flex-1 flex-col gap-3">
-									<h3 className="text-base font-semibold">
-										{step.instruction}
-									</h3>
-									<figure className="flex flex-col gap-1">
-										{step.sceneImageUrl !== null ? (
-											<img
-												alt={step.instruction}
-												className="w-full rounded-md border border-neutral-200"
-												src={step.sceneImageUrl}
-											/>
-										) : (
-											<div className="h-40 w-full rounded-md border border-neutral-200 bg-neutral-100" />
-										)}
-										<figcaption className="text-xs text-neutral-500">
-											録画{" "}
-											<span>
-												{formatRecordingTime(step.sceneRecordingOffsetSeconds)}
-											</span>
-										</figcaption>
-									</figure>
+									{step.heading === undefined || step.heading === null ? (
+										<h3 className="text-base font-semibold">
+											{step.instruction}
+										</h3>
+									) : (
+										<>
+											<h3 className="text-base font-bold">{step.heading}</h3>
+											<p>{step.instruction}</p>
+										</>
+									)}
+									{step.sceneImageUrl !== null ||
+									step.sceneRecordingOffsetSeconds !== null ? (
+										<figure className="flex flex-col gap-1">
+											{step.sceneImageUrl !== null ? (
+												<img
+													alt={step.instruction}
+													className="w-full rounded-md border border-neutral-200"
+													src={step.sceneImageUrl}
+												/>
+											) : null}
+											{step.sceneRecordingOffsetSeconds !== null ? (
+												<figcaption className="text-xs text-neutral-500">
+													録画{" "}
+													<span>
+														{formatRecordingTime(
+															step.sceneRecordingOffsetSeconds,
+														)}
+													</span>
+												</figcaption>
+											) : null}
+										</figure>
+									) : null}
 								</div>
 							</li>
 						))}

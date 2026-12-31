@@ -81,9 +81,10 @@ describe("parseEnvironmentName", () => {
 });
 
 describe("FEATURE_FLAGS deployment declarations", () => {
-	it("enables recording-player in staging and production only", () => {
+	it("enables the released flags at top level, manual-step-scenes and recording-player in staging and production, and brand, user-edit, skill-map, settings, bulk-upload and empty-state in staging only", () => {
 		const expectedFeatureFlags = "manual,recording,work-list,work-sharing";
-		const expectedStagingFeatureFlags = `${expectedFeatureFlags},brand,user-edit,skill-map,settings,bulk-upload,empty-state,recording-player`;
+		const expectedStagingFeatureFlags = `${expectedFeatureFlags},manual-step-scenes,brand,user-edit,skill-map,settings,bulk-upload,empty-state,recording-player`;
+		const expectedProductionFeatureFlags = `${expectedFeatureFlags},manual-step-scenes,recording-player`;
 
 		expect(declaredWranglerConfig.vars?.FEATURE_FLAGS).toBe(
 			expectedFeatureFlags,
@@ -92,14 +93,20 @@ describe("FEATURE_FLAGS deployment declarations", () => {
 			expectedStagingFeatureFlags,
 		);
 		expect(declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS).toBe(
-			`${expectedFeatureFlags},recording-player`,
+			expectedProductionFeatureFlags,
 		);
+	});
+
+	it("enables the brand and user-edit flags in staging only", () => {
 		expect(
-			declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS,
-		).not.toContain("user-edit");
+			declaredWranglerConfig.env.staging.vars?.FEATURE_FLAGS?.split(","),
+		).toEqual(expect.arrayContaining(["brand", "user-edit"]));
 		expect(
 			declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS,
 		).not.toContain("brand");
+		expect(
+			declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS,
+		).not.toContain("user-edit");
 		expect(
 			declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS,
 		).not.toContain("empty-state");

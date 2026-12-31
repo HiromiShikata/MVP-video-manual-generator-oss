@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { frameIntervalMillisecondsFor } from "../../domain/recording/recordingEncoding";
 import { ApiRequestError } from "../app/apiFetch";
 import { userFacingErrorMessage } from "../app/userFacingErrorMessage";
 import { RecordingControl } from "./RecordingControl";
@@ -27,8 +28,10 @@ const stopOpenRecording = async (recordingId: string) => {
 
 export function RecordingControlContainer({
 	currentUserId,
+	stepScenesEnabled = false,
 }: {
 	currentUserId?: string;
+	stepScenesEnabled?: boolean;
 }) {
 	const [startedAtIso, setStartedAtIso] = useState<string>();
 	const [openRecording, setOpenRecording] = useState<OpenRecording>();
@@ -37,6 +40,7 @@ export function RecordingControlContainer({
 	const [saving, setSaving] = useState(false);
 	const discardedRecoveryIdsReference = useRef(new Set<string>());
 	const session = useRecordingSession({
+		frameIntervalMilliseconds: frameIntervalMillisecondsFor(stepScenesEnabled),
 		startRecording: recordingApiClient.start,
 		uploadSegment: async (
 			recordingId,
