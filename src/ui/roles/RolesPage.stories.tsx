@@ -40,10 +40,3 @@ export const LongRoleName = {
 		tenants: [{ tenantId: "tenant-1", tenantName: "Tenant One" }],
 	},
 };
-
-export const RegistrationRejected = {
-	args: {
-		...Default.args,
-		errorMessage: "同じロール名が登録済みです",
-	},
-};
