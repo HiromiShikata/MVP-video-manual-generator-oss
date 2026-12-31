@@ -43,7 +43,7 @@ type ManualDocumentResult =
 	| { status: "ok"; document: ManualDocument }
 	| { status: "error"; reason: ManualDocumentErrorReason };
 
-const toStepHeading = (heading: string): string | null => {
+export const toStepHeading = (heading: string): string | null => {
 	const stripped = stripLeadingListNumber(heading);
 	return stripped.trim().length === 0 ||
 		/^[\s]*[0-9０-９]+[.．)）]\s*$/.test(heading)

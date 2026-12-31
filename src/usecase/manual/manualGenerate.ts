@@ -1,6 +1,7 @@
 import {
 	createManualDocument,
 	type ManualDocumentErrorReason,
+	toStepHeading,
 } from "../../domain/manual/createManualDocument";
 import type { Manual } from "../../domain/manual/Manual";
 import {
@@ -336,6 +337,10 @@ export const manualGenerate =
 			...sceneSource,
 			feedbackTexts,
 		});
+		const invalidStepHeading = (step: ManualStepDraft["steps"][number]) =>
+			step.heading !== undefined && toStepHeading(step.heading) === null;
+		let invalidStepHeadingDetected =
+			stepScenesEnabled && draft.steps.some(invalidStepHeading);
 		const rejectsStep = (
 			step: ManualStepDraft["steps"][number],
 			earlierSteps: ManualStepDraft["steps"],
@@ -354,6 +359,8 @@ export const manualGenerate =
 				feedbackTexts,
 				rejectedSteps,
 			});
+			invalidStepHeadingDetected ||=
+				stepScenesEnabled && draft.steps.some(invalidStepHeading);
 			if (
 				draft.steps.some((step) => !isStepInsideOccurrences(step, source)) ||
 				(stepScenesEnabled &&
@@ -366,6 +373,8 @@ export const manualGenerate =
 			)
 				return { status: "error", reason: "stepOutsideOccurrence" };
 		}
+		if (invalidStepHeadingDetected)
+			return { status: "error", reason: "document_emptyHeading" };
 		if (stepScenesEnabled) {
 			const merged = mergeAdjacentStepsSharingFrame(draft.steps);
 			if (merged.status === "error")
