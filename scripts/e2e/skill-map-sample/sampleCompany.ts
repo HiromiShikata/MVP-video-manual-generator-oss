@@ -839,12 +839,13 @@ export const buildSkillMapSampleStatements = (
 	});
 
 	// One work sharing request still unanswered, so the requests screen of the supervisor shows a request.
+	// Its work must be one the works list names (analyzed works only), otherwise the screen shows the raw work id.
 	add(
 		"INSERT INTO work_sharing_requests (work_sharing_request_id, recipient_user_id, work_id, delivered_at, estimated_required_minutes, request_status) VALUES (?, ?, ?, ?, ?, ?)",
 		[
 			"work-sharing-request-sample-pending-takahashi",
 			userId(supervisor.key),
-			skills[0].works[0].workId,
+			"work-sample-supply",
 			dateAt("2026/12/29", 0, "02:00:00"),
 			30,
 			"unanswered",
