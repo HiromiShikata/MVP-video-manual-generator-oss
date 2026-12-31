@@ -14,7 +14,6 @@ export const e2eVoiceSharingRequestId = "work-sharing-request-voice-e2e";
 
 export const ownerStorageStatePath = "test-results/owner-storage-state.json";
 
-// The second account is the person whose skill levels the supervisor confirms.
 export const e2ePersonDisplayName = "E2E 担当者";
 export const e2ePersonLoginEmail = "e2e-person@example.invalid";
 export const e2ePersonLoginPassword = "e2e-person-password-0003";

@@ -20,7 +20,6 @@ const openMainMenu = async (page: Page, label: string) => {
 		.click();
 };
 
-// Both widths are checked in the same test, as the golden path requires.
 const assertNoOverflowAtBothWidths = async (page: Page) => {
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await expectNoVisibleOverflow(page);
@@ -50,7 +49,6 @@ test.describe("skill map with the skill-map flag on @flag-on", () => {
 			e2ePersonDisplayName,
 		);
 
-		// The project's owner storage state must not reach the person's session.
 		const personContext = await browser.newContext({
 			storageState: { cookies: [], origins: [] },
 		});
