@@ -42,10 +42,7 @@ const sampleModulePath = join(
 );
 const tsxBinary = join(repositoryRoot, "node_modules/.bin/tsx");
 const password = "unit-test-password-value-7f3a";
-// The process-level tests start the real program once per object, so they seed
-// only this many of the sample objects. The argument of every object is checked
-// without a process in the "seed arguments" tests below.
-const processTestObjectCount = 3;
+const objectCountForProcessSeedTests = 3;
 const temporaryDirectories: string[] = [];
 
 afterEach(() => {
@@ -86,7 +83,7 @@ const makeFixture = () => {
 			"\tprocess.argv.slice(2),",
 			"\tprocess.env,",
 			'\t(line) => process.stderr.write(line + "\\n"),',
-			`\tbuildSkillMapSampleObjects().slice(0, ${processTestObjectCount}),`,
+			`\tbuildSkillMapSampleObjects().slice(0, ${objectCountForProcessSeedTests}),`,
 			").then((code) => {",
 			"\tprocess.exitCode = code;",
 			"});",
@@ -266,7 +263,7 @@ describe("seed arguments", () => {
 
 	it("builds the R2 put of every sample object with --remote and no --local", () => {
 		const objects = buildSkillMapSampleObjects();
-		expect(objects.length).toBeGreaterThan(processTestObjectCount);
+		expect(objects.length).toBeGreaterThan(objectCountForProcessSeedTests);
 		for (const object of objects) {
 			const argumentsList = buildR2PutArguments(
 				object.key,
