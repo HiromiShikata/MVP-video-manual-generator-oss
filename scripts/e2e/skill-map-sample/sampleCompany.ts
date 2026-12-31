@@ -1022,8 +1022,7 @@ export const buildSkillMapSampleSqlChunks = (
 		const valuesAt = literal.indexOf(" VALUES ");
 		const head = valuesAt < 0 ? literal : literal.slice(0, valuesAt);
 		const rows = groups.get(head) ?? [];
-		if (valuesAt >= 0)
-			rows.push(literal.slice(valuesAt + " VALUES ".length));
+		if (valuesAt >= 0) rows.push(literal.slice(valuesAt + " VALUES ".length));
 		groups.set(head, rows);
 	}
 	const lines: string[] = [];

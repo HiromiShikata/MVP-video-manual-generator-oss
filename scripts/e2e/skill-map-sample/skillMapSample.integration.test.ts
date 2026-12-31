@@ -214,7 +214,7 @@ describe("skill map sample company on a fresh local D1", () => {
 					(item) => item.skillId === skillId(skill.key),
 				);
 				// The count under a column is over the people this list shows, the organization filter included.
-					const independent = members.filter(
+				const independent = members.filter(
 					(entry) => (entry.cells[skillIndex]?.c ?? 0) >= 3,
 				).length;
 				expect(listed?.independentPersonCount, skill.key).toBe(independent);
@@ -272,15 +272,16 @@ describe("skill map sample company on a fresh local D1", () => {
 			for (const entry of everyoneWithCells) {
 				const person = body.people.find((item) => item.userId === entry.userId);
 				const { confirmedLevel, ...expected } = expectedOf(
-						entry.cells[skillIndex],
-						reference,
-						skill.manual !== null,
-					);
-					// The detail carries the confirmed assessment itself; the list carries only its level.
-					expect(person, `${entry.userId} ${skill.key}`).toMatchObject({
-						...expected,
-						confirmed: confirmedLevel === null ? null : { skillLevel: confirmedLevel },
-					});
+					entry.cells[skillIndex],
+					reference,
+					skill.manual !== null,
+				);
+				// The detail carries the confirmed assessment itself; the list carries only its level.
+				expect(person, `${entry.userId} ${skill.key}`).toMatchObject({
+					...expected,
+					confirmed:
+						confirmedLevel === null ? null : { skillLevel: confirmedLevel },
+				});
 			}
 		},
 	);
