@@ -49,7 +49,6 @@ export type ManualGenerateResult =
 				| "noOccurrences"
 				| "dailyLimitReached"
 				| "stepOutsideOccurrence"
-				| "stepSharingFrame"
 				| "noRecordingFrames"
 				| "unexpectedError"
 				| `document_${ManualDocumentErrorReason}`;
@@ -156,7 +155,12 @@ const isStepInsideOccurrences = (
 
 const isStepSharingFrame = (
 	step: ManualStepDraft["steps"][number],
-	earlierSteps: ManualStepDraft["steps"],
+	earlierSteps: Array<
+		Pick<
+			ManualStepDraft["steps"][number],
+			"sceneRecordingId" | "sceneRecordingOffsetSeconds"
+		>
+	>,
 ): boolean =>
 	step.sceneRecordingId === null || step.sceneRecordingOffsetSeconds === null
 		? false
@@ -166,18 +170,6 @@ const isStepSharingFrame = (
 					earlierStep.sceneRecordingOffsetSeconds ===
 						step.sceneRecordingOffsetSeconds,
 			);
-
-const hasSixtySecondFrameCadence = (frames: ManualFrame[]): boolean => {
-	const offsets = frames
-		.map((frame) => frame.offsetSeconds)
-		.sort((left, right) => left - right);
-	return (
-		offsets.length > 1 &&
-		offsets.every(
-			(offset, index) => index === 0 || offset - offsets[index - 1] >= 60,
-		)
-	);
-};
 
 const readSuppliedTranscripts = async (
 	dependencies: Pick<
@@ -378,33 +370,32 @@ export const manualGenerate =
 					frames !== undefined &&
 					draft.steps.some((step) => !isStepOnSuppliedFrame(step, frames)))
 			)
-				if (
-					stepScenesEnabled &&
-					frames !== undefined &&
-					draft.steps.every((step) => isStepInsideOccurrences(step, source)) &&
-					hasSixtySecondFrameCadence(frames)
-				) {
-					draft = {
-						...draft,
-						steps: draft.steps.map((step) =>
-							isStepInsideOccurrences(step, source) &&
-							!isStepOnSuppliedFrame(step, frames)
-								? {
-										...step,
-										sceneRecordingId: null,
-										sceneRecordingOffsetSeconds: null,
-									}
-								: step,
-						),
+				return { status: "error", reason: "stepOutsideOccurrence" };
+		}
+		if (stepScenesEnabled) {
+			const keptFrames: Array<{
+				sceneRecordingId: ManualStepDraft["steps"][number]["sceneRecordingId"];
+				sceneRecordingOffsetSeconds: ManualStepDraft["steps"][number]["sceneRecordingOffsetSeconds"];
+			}> = [];
+			draft = {
+				...draft,
+				steps: draft.steps.map((step) => {
+					const sharesKeptFrame = isStepSharingFrame(step, keptFrames);
+					if (!sharesKeptFrame) {
+						if (
+							step.sceneRecordingId !== null &&
+							step.sceneRecordingOffsetSeconds !== null
+						)
+							keptFrames.push(step);
+						return step;
+					}
+					return {
+						...step,
+						sceneRecordingId: null,
+						sceneRecordingOffsetSeconds: null,
 					};
-				} else return { status: "error", reason: "stepOutsideOccurrence" };
-			if (
-				stepScenesEnabled &&
-				draft.steps.some((step, index) =>
-					isStepSharingFrame(step, draft.steps.slice(0, index)),
-				)
-			)
-				return { status: "error", reason: "stepSharingFrame" };
+				}),
+			};
 		}
 
 		const initialDocument = createManualDocument({

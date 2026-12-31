@@ -154,22 +154,27 @@ export function ManualDocumentScreen({
 											<p>{step.instruction}</p>
 										</>
 									)}
-									{step.sceneImageUrl !== null ? (
+									{step.sceneImageUrl !== null ||
+									step.sceneRecordingOffsetSeconds !== null ? (
 										<figure className="flex flex-col gap-1">
-											<img
-												alt={step.instruction}
-												className="w-full rounded-md border border-neutral-200"
-												src={step.sceneImageUrl}
-											/>
+											{step.sceneImageUrl !== null ? (
+												<img
+													alt={step.instruction}
+													className="w-full rounded-md border border-neutral-200"
+													src={step.sceneImageUrl}
+												/>
+											) : null}
+											{step.sceneRecordingOffsetSeconds !== null ? (
+												<figcaption className="text-xs text-neutral-500">
+													録画{" "}
+													<span>
+														{formatRecordingTime(
+															step.sceneRecordingOffsetSeconds,
+														)}
+													</span>
+												</figcaption>
+											) : null}
 										</figure>
-									) : null}
-									{step.sceneRecordingOffsetSeconds !== null ? (
-										<figcaption className="text-xs text-neutral-500">
-											録画{" "}
-											<span>
-												{formatRecordingTime(step.sceneRecordingOffsetSeconds)}
-											</span>
-										</figcaption>
 									) : null}
 								</div>
 							</li>
