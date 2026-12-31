@@ -1,3 +1,4 @@
+import type { ManualUsageRepository } from "../../domain/manual/ManualUsageRepository";
 import type { OrganizationRepository } from "../../domain/organization/OrganizationRepository";
 import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
 import type { ManualQuestionRepository } from "../../domain/skill/ManualQuestionRepository";
@@ -24,6 +25,7 @@ export type SkillUseCaseDependencies = {
 	manualLookup?: ManualLookup;
 	manualQuestionRepository?: ManualQuestionRepository;
 	manualReadingRepository?: ManualReadingRepository;
+	manualUsageRepository?: ManualUsageRepository;
 	manualDocumentStore?: ManualDocumentStore;
 	organizationRepository?: OrganizationRepository;
 	userDirectory?: UserDirectory;
