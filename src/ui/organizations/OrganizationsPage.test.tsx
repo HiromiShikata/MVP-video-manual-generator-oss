@@ -77,4 +77,26 @@ describe("organizations page", () => {
 		expect(table.parentElement).not.toHaveClass("rounded-lg");
 		expect(table.querySelector("thead")).not.toHaveClass("bg-neutral-50");
 	});
+
+	it("keeps the original header markup when bulk upload is off", () => {
+		render(
+			<OrganizationsPage
+				organizations={[
+					{ organizationId: "organization-1", organizationName: "営業部" },
+				]}
+				onCreateOrganization={vi.fn()}
+			/>,
+		);
+		const header = screen.getByRole("heading", { name: "組織" }).parentElement;
+		expect(header).toHaveClass(
+			"mb-6",
+			"flex",
+			"items-center",
+			"justify-between",
+		);
+		expect(header).not.toHaveClass("flex-wrap", "gap-3");
+		expect(
+			screen.getByRole("button", { name: "組織を追加" }).parentElement,
+		).toBe(header);
+	});
 });

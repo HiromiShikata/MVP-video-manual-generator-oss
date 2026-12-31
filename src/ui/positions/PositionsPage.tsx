@@ -40,21 +40,34 @@ export function PositionsPage({
 	const [tenantId, setTenantId] = useState("");
 	const emptyStateEnabled = useEmptyStateFlag();
 	const showsEmptyState = emptyStateEnabled && loaded && positions.length === 0;
+	const addPositionButton = (
+		<button
+			type="button"
+			onClick={() => setOpen(true)}
+			className="rounded-md bg-neutral-800 px-4 py-2 text-sm text-white"
+		>
+			役職を追加
+		</button>
+	);
 	return (
 		<section>
 			{errorMessage ? <div role="alert">{errorMessage}</div> : null}
-			<div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+			<div
+				className={
+					headerActions === undefined
+						? "mb-6 flex items-center justify-between"
+						: "mb-6 flex flex-wrap items-center justify-between gap-3"
+				}
+			>
 				<h1 className="text-2xl font-semibold">役職</h1>
-				<div className="flex flex-wrap items-center gap-3">
-					{headerActions}
-					<button
-						type="button"
-						onClick={() => setOpen(true)}
-						className="rounded-md bg-neutral-800 px-4 py-2 text-sm text-white"
-					>
-						役職を追加
-					</button>
-				</div>
+				{headerActions === undefined ? (
+					addPositionButton
+				) : (
+					<div className="flex flex-wrap items-center gap-3">
+						{headerActions}
+						{addPositionButton}
+					</div>
+				)}
 			</div>
 			{open ? (
 				<form

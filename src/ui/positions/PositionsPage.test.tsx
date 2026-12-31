@@ -69,4 +69,26 @@ describe("positions page", () => {
 		expect(table.parentElement).not.toHaveClass("rounded-lg");
 		expect(table.querySelector("thead")).not.toHaveClass("bg-neutral-50");
 	});
+
+	it("keeps the original header markup when bulk upload is off", () => {
+		render(
+			<PositionsPage
+				positions={[
+					{ positionId: "position-1", positionName: "部長", positionRank: 3 },
+				]}
+				onCreatePosition={vi.fn()}
+			/>,
+		);
+		const header = screen.getByRole("heading", { name: "役職" }).parentElement;
+		expect(header).toHaveClass(
+			"mb-6",
+			"flex",
+			"items-center",
+			"justify-between",
+		);
+		expect(header).not.toHaveClass("flex-wrap", "gap-3");
+		expect(
+			screen.getByRole("button", { name: "役職を追加" }).parentElement,
+		).toBe(header);
+	});
 });
