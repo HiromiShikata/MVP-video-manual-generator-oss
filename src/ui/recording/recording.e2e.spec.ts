@@ -42,6 +42,9 @@ const recordShortClipAndOpen = async (page: Page) => {
 		await expect(page.getByRole("heading", { name: "録画" })).toBeVisible();
 	};
 	await openRecordingList();
+	await expect(
+		page.getByRole("row").filter({ hasText: "保存済み" }).first(),
+	).toBeVisible();
 	const savedBefore = await page
 		.getByRole("row")
 		.filter({ hasText: "保存済み" })
