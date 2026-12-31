@@ -124,17 +124,17 @@ describe("next usage available time", () => {
 		{
 			name: "one millisecond before the Japan midnight",
 			occurredAt: "2026-12-31T14:59:59.999Z",
-			expected: "2027-01-01T15:00:00.000Z",
+			expected: "2026-12-31T15:00:00.000Z",
 		},
 		{
 			name: "exactly at the Japan midnight of New Year's Day",
 			occurredAt: "2026-12-31T15:00:00.000Z",
-			expected: "2027-01-02T15:00:00.000Z",
+			expected: "2027-01-01T15:00:00.000Z",
 		},
 		{
 			name: "last day of the year in Japan",
 			occurredAt: "2027-12-31T10:00:00.000Z",
-			expected: "2028-01-01T15:00:00.000Z",
+			expected: "2027-12-31T15:00:00.000Z",
 		},
 		{
 			name: "last day of a month in Japan",
@@ -155,10 +155,10 @@ describe("next usage available time", () => {
 		},
 	);
 
-	it("returns a value that is the same day boundary as the usage count day", () => {
-		const occurredAt = "2026-12-31T15:00:00.000Z" as UtcIso8601;
-		const next = nextUsageAvailableAt(occurredAt);
+	it("lands on the first instant of the next usage day", () => {
+		const next = nextUsageAvailableAt("2026-12-31T15:00:00.000Z" as UtcIso8601);
+		const justBefore = new Date(Date.parse(next) - 1).toISOString();
+		expect(usageDayJst(justBefore as UtcIso8601)).toBe("2027-01-01");
 		expect(usageDayJst(next)).toBe("2027-01-02");
-		expect(usageDayJst(new Date(Date.parse(next) - 1).toISOString() as UtcIso8601)).toBe("2027-01-01");
 	});
 });
