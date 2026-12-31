@@ -1,4 +1,9 @@
-import type { ManualDraftId, TenantId, WorkNoteId } from "../shared/ids";
+import type {
+	ManualDraftId,
+	TenantId,
+	UserId,
+	WorkNoteId,
+} from "../shared/ids";
 import type { UtcIso8601 } from "../shared/UtcIso8601";
 import type { WorkNote } from "../work/WorkNote";
 
@@ -13,7 +18,9 @@ export interface ManualDraft {
 	manualDraftId: ManualDraftId;
 	workId: string;
 	tenantId: TenantId;
+	createdByUserId: UserId;
 	createdAt: UtcIso8601;
+	publishedAt: UtcIso8601 | null;
 	prerequisites: string[];
 	steps: ManualDraftStep[];
 	completionCriteria: string[];
@@ -31,7 +38,6 @@ export type ManualDraftCreationResult =
 	| {
 			status: "error";
 			reason:
-				| "noPrerequisites"
 				| "emptyPrerequisite"
 				| "noSteps"
 				| "emptyStepTitle"
@@ -48,14 +54,13 @@ export const createManualDraft = (input: {
 	manualDraftId: ManualDraftId;
 	workId: string;
 	tenantId: TenantId;
+	createdByUserId: UserId;
 	createdAt: UtcIso8601;
 	prerequisites: string[];
 	steps: ManualDraftStepInput[];
 	completionCriteria: string[];
 	sourceWorkNotes: WorkNote[];
 }): ManualDraftCreationResult => {
-	if (input.prerequisites.length === 0)
-		return { status: "error", reason: "noPrerequisites" };
 	if (input.prerequisites.some(isBlank))
 		return { status: "error", reason: "emptyPrerequisite" };
 	if (input.steps.length === 0) return { status: "error", reason: "noSteps" };
@@ -102,7 +107,9 @@ export const createManualDraft = (input: {
 			manualDraftId: input.manualDraftId,
 			workId: input.workId,
 			tenantId: input.tenantId,
+			createdByUserId: input.createdByUserId,
 			createdAt: input.createdAt,
+			publishedAt: null,
 			prerequisites: input.prerequisites.map((item) => item.trim()),
 			steps,
 			completionCriteria: input.completionCriteria.map((item) => item.trim()),

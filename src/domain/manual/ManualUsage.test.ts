@@ -117,6 +117,7 @@ describe("summarizeManualUsages", () => {
 				distinctUserCount: 0,
 				usageCount: 0,
 				mostFrequentStuckStepNumber: null,
+				mostFrequentStuckCount: 0,
 			},
 		},
 		{
@@ -129,6 +130,7 @@ describe("summarizeManualUsages", () => {
 				distinctUserCount: 2,
 				usageCount: 2,
 				mostFrequentStuckStepNumber: null,
+				mostFrequentStuckCount: 0,
 			},
 		},
 		{
@@ -143,6 +145,7 @@ describe("summarizeManualUsages", () => {
 				distinctUserCount: 3,
 				usageCount: 4,
 				mostFrequentStuckStepNumber: 3,
+				mostFrequentStuckCount: 2,
 			},
 		},
 		{
@@ -155,6 +158,7 @@ describe("summarizeManualUsages", () => {
 				distinctUserCount: 2,
 				usageCount: 2,
 				mostFrequentStuckStepNumber: 2,
+				mostFrequentStuckCount: 1,
 			},
 		},
 		{
@@ -166,9 +170,38 @@ describe("summarizeManualUsages", () => {
 				distinctUserCount: 0,
 				usageCount: 0,
 				mostFrequentStuckStepNumber: null,
+				mostFrequentStuckCount: 0,
 			},
 		},
 	])("$name", ({ usages, expected }) => {
-		expect(summarizeManualUsages({ manualId, usages })).toEqual(expected);
+		expect(
+			summarizeManualUsages({ manualId, latestManualVersionNumber: 1, usages }),
+		).toEqual(expected);
+	});
+
+	it("counts stuck steps only in the latest version, but counts users and usages across versions", () => {
+		const usages = [
+			{
+				...usage("a", "u1", { result: "stuck", stepNumber: 1 }),
+				manualVersionNumber: 1,
+			},
+			{
+				...usage("b", "u2", { result: "stuck", stepNumber: 1 }),
+				manualVersionNumber: 1,
+			},
+			{
+				...usage("c", "u3", { result: "stuck", stepNumber: 2 }),
+				manualVersionNumber: 2,
+			},
+			{ ...usage("d", "u1", { result: "completed" }), manualVersionNumber: 2 },
+		];
+		expect(
+			summarizeManualUsages({ manualId, latestManualVersionNumber: 2, usages }),
+		).toEqual({
+			distinctUserCount: 3,
+			usageCount: 4,
+			mostFrequentStuckStepNumber: 2,
+			mostFrequentStuckCount: 1,
+		});
 	});
 });
