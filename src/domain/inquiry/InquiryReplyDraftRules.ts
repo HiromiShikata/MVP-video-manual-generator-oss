@@ -21,7 +21,8 @@ export type AiInquiryReplyDraftResult =
 			status: "needsPersonReply";
 			reason: "noManualEvidence" | "citationNotPublished";
 			inquiry: Inquiry;
-	  };
+	  }
+	| { status: "error"; reason: "emptyReplyText" };
 
 export const createAiInquiryReplyDraft = (input: {
 	inquiryReplyDraftId: InquiryReplyDraftId;
@@ -39,6 +40,8 @@ export const createAiInquiryReplyDraft = (input: {
 		inquiry: { ...input.inquiry, status: "needsPersonReply" },
 	});
 
+	if (input.replyText.trim() === "")
+		return { status: "error", reason: "emptyReplyText" };
 	if (input.citedManualSteps.length === 0)
 		return needsPerson("noManualEvidence");
 	const allCitationsPublished = input.citedManualSteps.every((cited) =>

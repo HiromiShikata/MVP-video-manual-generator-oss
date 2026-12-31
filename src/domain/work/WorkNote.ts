@@ -53,6 +53,7 @@ export const canWriteWorkNote = (input: {
 	input.user.accountStatus === "active" &&
 	input.roles.some(
 		(role) =>
+			(role.tenantId === null || role.tenantId === input.user.tenantId) &&
 			role.roleId !== undefined &&
 			input.user.roleIds.includes(role.roleId) &&
 			role.permissionCodes.includes("shareKnowledge"),

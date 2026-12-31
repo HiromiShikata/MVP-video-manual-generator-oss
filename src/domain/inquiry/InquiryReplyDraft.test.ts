@@ -62,6 +62,16 @@ describe("createAiInquiryReplyDraft", () => {
 		});
 	});
 
+	it("rejects a blank AI reply", () => {
+		expect(
+			createAiInquiryReplyDraft({
+				...aiInput,
+				replyText: " ",
+				citedManualSteps: [step("manual-1", 1, 1)],
+			}),
+		).toEqual({ status: "error", reason: "emptyReplyText" });
+	});
+
 	it.each([
 		{ name: "no cited step", cited: [], reason: "noManualEvidence" },
 		{

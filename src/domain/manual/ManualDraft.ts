@@ -66,7 +66,11 @@ export const createManualDraft = (input: {
 
 	const workNoteIdsOfWork = new Set(
 		input.sourceWorkNotes
-			.filter((workNote) => workNote.workId === input.workId)
+			.filter(
+				(workNote) =>
+					workNote.workId === input.workId &&
+					workNote.tenantId === input.tenantId,
+			)
 			.map((workNote) => workNote.workNoteId),
 	);
 

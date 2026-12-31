@@ -24,10 +24,16 @@ const note = (id: string, workId: string): WorkNote => ({
 	createdAt,
 });
 
+const otherTenantNote: WorkNote = {
+	...note("tenant-two", "work-1"),
+	tenantId: "tenant-2" as TenantId,
+};
+
 const sourceWorkNotes = [
 	note("n1", "work-1"),
 	note("n2", "work-1"),
 	note("other", "work-2"),
+	otherTenantNote,
 ];
 
 const openStep: ManualDraftStepInput = {
@@ -90,6 +96,15 @@ describe("createManualDraft", () => {
 			name: "step without citation",
 			input: { steps: [{ ...openStep, citedWorkNoteIds: [] }] },
 			reason: "stepWithoutCitation",
+		},
+		{
+			name: "citation from another tenant with the same work id",
+			input: {
+				steps: [
+					{ ...openStep, citedWorkNoteIds: ["tenant-two" as WorkNoteId] },
+				],
+			},
+			reason: "citedWorkNoteNotInWork",
 		},
 		{
 			name: "citation from another work",

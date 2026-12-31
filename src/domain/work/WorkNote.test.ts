@@ -30,6 +30,13 @@ const shareRole: Role = {
 	roleName: "sharer",
 	permissionCodes: ["shareKnowledge"],
 };
+const otherTenantShareRole: Role = {
+	roleId: "role-other-tenant-share",
+	roleKind: "tenantDefined",
+	tenantId: "tenant-2" as TenantId,
+	roleName: "other tenant sharer",
+	permissionCodes: ["shareKnowledge"],
+};
 const viewOnlyRole: Role = {
 	roleId: "role-view",
 	roleKind: "tenantDefined",
@@ -121,10 +128,18 @@ describe("canWriteWorkNote", () => {
 			user: makeUser({ userId: "u4" }),
 			expected: false,
 		},
+		{
+			name: "shareKnowledge from another tenant",
+			user: makeUser({ userId: "u5", roleIds: ["role-other-tenant-share"] }),
+			expected: false,
+		},
 	])("$name", ({ user, expected }) => {
-		expect(canWriteWorkNote({ user, roles: [shareRole, viewOnlyRole] })).toBe(
-			expected,
-		);
+		expect(
+			canWriteWorkNote({
+				user,
+				roles: [shareRole, viewOnlyRole, otherTenantShareRole],
+			}),
+		).toBe(expected);
 	});
 });
 
