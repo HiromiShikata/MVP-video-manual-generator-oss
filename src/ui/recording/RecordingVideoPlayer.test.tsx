@@ -184,8 +184,8 @@ describe("RecordingVideoPlayer", () => {
 
 		fireEvent.doubleClick(video);
 		await Promise.resolve();
-		expect(requestFullscreen).not.toHaveBeenCalled();
-		expect(error).toHaveBeenCalled();
+		expect(requestFullscreen).toHaveBeenCalledOnce();
+		expect(error).toHaveBeenCalledTimes(2);
 	});
 
 	it("toggles the player container fullscreen with double-click and f", async () => {

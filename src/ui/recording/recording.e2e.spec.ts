@@ -206,10 +206,14 @@ test("@flag-on playback uses one custom toolbar and supports fullscreen", async 
 	await expect(page.getByRole("toolbar", { name: "動画操作" })).toHaveCount(1);
 	await expect(video).not.toHaveAttribute("controls");
 	await expect(page.getByRole("button", { name: /全画面/ })).toHaveCount(0);
-	const initialTime = await video.evaluate((element) => element.currentTime);
+	const initialTime = await video.evaluate(
+		(element: HTMLVideoElement) => element.currentTime,
+	);
 	await page.getByRole("button", { name: "再生" }).click();
 	await expect
-		.poll(() => video.evaluate((element) => element.currentTime))
+		.poll(() =>
+			video.evaluate((element: HTMLVideoElement) => element.currentTime),
+		)
 		.toBeGreaterThan(initialTime);
 	await video.dblclick();
 	await expect
@@ -228,10 +232,14 @@ test("@player-off playback uses the native video controls", async ({
 	const video = await recordShortClipAndOpen(page);
 	await expect(video).toHaveAttribute("controls");
 	await expect(page.getByRole("toolbar", { name: "動画操作" })).toHaveCount(0);
-	const initialTime = await video.evaluate((element) => element.currentTime);
-	await video.evaluate((element) => element.play());
+	const initialTime = await video.evaluate(
+		(element: HTMLVideoElement) => element.currentTime,
+	);
+	await video.evaluate((element: HTMLVideoElement) => element.play());
 	await expect
-		.poll(() => video.evaluate((element) => element.currentTime))
+		.poll(() =>
+			video.evaluate((element: HTMLVideoElement) => element.currentTime),
+		)
 		.toBeGreaterThan(initialTime);
 });
 
