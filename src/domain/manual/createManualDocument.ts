@@ -10,8 +10,8 @@ export type ManualDocumentInput = {
 	steps: {
 		heading?: string;
 		instruction: string;
-		sceneRecordingId: RecordingId;
-		sceneRecordingOffsetSeconds: number;
+		sceneRecordingId: RecordingId | null;
+		sceneRecordingOffsetSeconds: number | null;
 		sceneImageUrl?: string | null;
 	}[];
 };
@@ -25,8 +25,8 @@ export type ManualDocument = {
 		stepNumber: number;
 		heading?: string | null;
 		instruction: string;
-		sceneRecordingId: RecordingId;
-		sceneRecordingOffsetSeconds: number;
+		sceneRecordingId: RecordingId | null;
+		sceneRecordingOffsetSeconds: number | null;
 		sceneImageUrl?: string | null;
 	}[];
 };
@@ -70,8 +70,9 @@ export const createManualDocument = (
 	if (
 		input.steps.some(
 			(step) =>
-				!Number.isFinite(step.sceneRecordingOffsetSeconds) ||
-				step.sceneRecordingOffsetSeconds < 0,
+				step.sceneRecordingOffsetSeconds !== null &&
+				(!Number.isFinite(step.sceneRecordingOffsetSeconds) ||
+					step.sceneRecordingOffsetSeconds < 0),
 		)
 	) {
 		return { status: "error", reason: "negativeSceneOffset" };

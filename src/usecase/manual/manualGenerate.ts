@@ -131,33 +131,53 @@ const isStepOnSuppliedFrame = (
 	step: ManualStepDraft["steps"][number],
 	frames: ManualFrame[],
 ): boolean =>
-	frames.some(
-		(frame) =>
-			frame.recordingId === step.sceneRecordingId &&
-			frame.offsetSeconds === step.sceneRecordingOffsetSeconds,
-	);
+	step.sceneRecordingId === null || step.sceneRecordingOffsetSeconds === null
+		? true
+		: frames.some(
+				(frame) =>
+					frame.recordingId === step.sceneRecordingId &&
+					frame.offsetSeconds === step.sceneRecordingOffsetSeconds,
+			);
 
 const isStepInsideOccurrences = (
 	step: ManualStepDraft["steps"][number],
 	source: ManualSource,
 ): boolean =>
-	source.occurrences.some(
-		(occurrence) =>
-			occurrence.recordingId === step.sceneRecordingId &&
-			step.sceneRecordingOffsetSeconds >= occurrence.startOffsetSeconds &&
-			step.sceneRecordingOffsetSeconds <= occurrence.endOffsetSeconds,
-	);
+	step.sceneRecordingId === null || step.sceneRecordingOffsetSeconds === null
+		? true
+		: source.occurrences.some(
+				(occurrence) =>
+					occurrence.recordingId === step.sceneRecordingId &&
+					(step.sceneRecordingOffsetSeconds as number) >=
+						occurrence.startOffsetSeconds &&
+					(step.sceneRecordingOffsetSeconds as number) <=
+						occurrence.endOffsetSeconds,
+			);
 
 const isStepSharingFrame = (
 	step: ManualStepDraft["steps"][number],
 	earlierSteps: ManualStepDraft["steps"],
 ): boolean =>
-	earlierSteps.some(
-		(earlierStep) =>
-			earlierStep.sceneRecordingId === step.sceneRecordingId &&
-			earlierStep.sceneRecordingOffsetSeconds ===
-				step.sceneRecordingOffsetSeconds,
+	step.sceneRecordingId === null || step.sceneRecordingOffsetSeconds === null
+		? false
+		: earlierSteps.some(
+				(earlierStep) =>
+					earlierStep.sceneRecordingId === step.sceneRecordingId &&
+					earlierStep.sceneRecordingOffsetSeconds ===
+						step.sceneRecordingOffsetSeconds,
+			);
+
+const hasSixtySecondFrameCadence = (frames: ManualFrame[]): boolean => {
+	const offsets = frames
+		.map((frame) => frame.offsetSeconds)
+		.sort((left, right) => left - right);
+	return (
+		offsets.length > 1 &&
+		offsets.every(
+			(offset, index) => index === 0 || offset - offsets[index - 1] >= 60,
+		)
 	);
+};
 
 const readSuppliedTranscripts = async (
 	dependencies: Pick<
@@ -358,7 +378,26 @@ export const manualGenerate =
 					frames !== undefined &&
 					draft.steps.some((step) => !isStepOnSuppliedFrame(step, frames)))
 			)
-				return { status: "error", reason: "stepOutsideOccurrence" };
+				if (
+					stepScenesEnabled &&
+					frames !== undefined &&
+					draft.steps.every((step) => isStepInsideOccurrences(step, source)) &&
+					hasSixtySecondFrameCadence(frames)
+				) {
+					draft = {
+						...draft,
+						steps: draft.steps.map((step) =>
+							isStepInsideOccurrences(step, source) &&
+							!isStepOnSuppliedFrame(step, frames)
+								? {
+										...step,
+										sceneRecordingId: null,
+										sceneRecordingOffsetSeconds: null,
+									}
+								: step,
+						),
+					};
+				} else return { status: "error", reason: "stepOutsideOccurrence" };
 			if (
 				stepScenesEnabled &&
 				draft.steps.some((step, index) =>

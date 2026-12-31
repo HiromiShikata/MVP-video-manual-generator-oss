@@ -26,8 +26,8 @@ const originManualStepDraftSchema = {
 				],
 				properties: {
 					instruction: { type: "string" },
-					sceneRecordingId: { type: "string" },
-					sceneRecordingOffsetSeconds: { type: "number" },
+					sceneRecordingId: { type: ["string", "null"] },
+					sceneRecordingOffsetSeconds: { type: ["number", "null"] },
 				},
 			},
 		},
@@ -55,8 +55,8 @@ const manualStepDraftSchema = {
 				properties: {
 					heading: { type: "string" },
 					instruction: { type: "string" },
-					sceneRecordingId: { type: "string" },
-					sceneRecordingOffsetSeconds: { type: "number" },
+					sceneRecordingId: { type: ["string", "null"] },
+					sceneRecordingOffsetSeconds: { type: ["number", "null"] },
 				},
 			},
 		},
@@ -78,7 +78,7 @@ const originInstructions = [
 
 const instructions = [
 	originInstructions,
-	"Each step's sceneRecordingId and sceneRecordingOffsetSeconds MUST be exactly the recordingId and offsetSeconds of one supplied frame, and the image shown for the step is that frame.",
+	"Each step with a sceneRecordingId and sceneRecordingOffsetSeconds MUST use exactly the recordingId and offsetSeconds of one supplied frame, and the image shown for the step is that frame.",
 	"Two steps MUST NOT use the same frame.",
 	"For each step, choose the frame in which that step's operation is being performed or has just been completed.",
 	"heading is a short imperative phrase naming the operation.",
@@ -203,16 +203,23 @@ export const parseManualStepDraft = (
 			!isRecord(step) ||
 			(stepScenesEnabled && typeof step.heading !== "string") ||
 			typeof step.instruction !== "string" ||
-			typeof step.sceneRecordingId !== "string" ||
-			typeof step.sceneRecordingOffsetSeconds !== "number"
+			(step.sceneRecordingId !== null &&
+				typeof step.sceneRecordingId !== "string") ||
+			(step.sceneRecordingOffsetSeconds !== null &&
+				typeof step.sceneRecordingOffsetSeconds !== "number")
 		) {
 			throw new Error("OpenAI manual step has an invalid shape");
 		}
 		return {
 			...(stepScenesEnabled ? { heading: step.heading as string } : {}),
 			instruction: step.instruction,
-			sceneRecordingId: step.sceneRecordingId as RecordingId,
-			sceneRecordingOffsetSeconds: step.sceneRecordingOffsetSeconds,
+			sceneRecordingId:
+				step.sceneRecordingId === null
+					? null
+					: (step.sceneRecordingId as RecordingId),
+			sceneRecordingOffsetSeconds: step.sceneRecordingOffsetSeconds as
+				| number
+				| null,
 		};
 	});
 	return {

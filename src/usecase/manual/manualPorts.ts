@@ -92,8 +92,8 @@ export type ManualStepDraft = {
 	steps: {
 		heading?: string;
 		instruction: string;
-		sceneRecordingId: RecordingId;
-		sceneRecordingOffsetSeconds: number;
+		sceneRecordingId: RecordingId | null;
+		sceneRecordingOffsetSeconds: number | null;
 	}[];
 };
 
