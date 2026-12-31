@@ -200,4 +200,26 @@ describe("ManualPage with the skill-map flag on", () => {
 		if (failedRequest === null) expect(screen.queryByRole("alert")).toBeNull();
 		else expect(screen.getByRole("alert")).toBeInTheDocument();
 	});
+
+	it("shows only the empty-state message and no list frame when the tenant has no manuals", async () => {
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			const requestUrl = input instanceof Request ? input.url : String(input);
+			if (requestUrl.endsWith("/api/manuals")) return Response.json([]);
+			if (requestUrl.endsWith("/api/manual-reading-statuses"))
+				return Response.json({ readingStatuses: [] });
+			throw new Error(`unexpected request ${requestUrl}`);
+		});
+		render(<ManualPage skillMapEnabled />);
+		await waitFor(() =>
+			expect(
+				screen.getByText("マニュアルはまだありません"),
+			).toBeInTheDocument(),
+		);
+		expect(
+			screen.getByRole("heading", { level: 1, name: "マニュアル" }),
+		).toBeInTheDocument();
+		expect(
+			screen.queryByRole("navigation", { name: "マニュアル一覧" }),
+		).toBeNull();
+	});
 });

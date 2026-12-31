@@ -76,4 +76,27 @@ describe("ManualListPanel", () => {
 			screen.getByRole("button", { name: "支払処理" }),
 		).toBeInTheDocument();
 	});
+
+	it("renders no list frame when there are no manuals and reading status is shown", () => {
+		render(
+			<ManualListPanel
+				items={[]}
+				selectedManualId={null}
+				onSelect={vi.fn()}
+				showReadingStatus
+			/>,
+		);
+		expect(
+			screen.queryByRole("navigation", { name: "マニュアル一覧" }),
+		).toBeNull();
+	});
+
+	it("keeps the manual list element with no manuals when reading status is hidden", () => {
+		render(
+			<ManualListPanel items={[]} selectedManualId={null} onSelect={vi.fn()} />,
+		);
+		expect(
+			screen.getByRole("navigation", { name: "マニュアル一覧" }),
+		).toBeInTheDocument();
+	});
 });
