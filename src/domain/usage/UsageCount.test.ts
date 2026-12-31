@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { UserId } from "../shared/ids";
 import type { UtcIso8601 } from "../shared/UtcIso8601";
 import type { CountedOperation, UsageCount } from "./UsageCount";
-import { countOperation, DAILY_OPERATION_LIMIT } from "./UsageCount";
+import {
+	countOperation,
+	DAILY_OPERATION_LIMIT,
+	nextUsageAvailableAt,
+} from "./UsageCount";
 
 const userId = "user-1" as UserId;
 const occurredAt = "2026-12-23T00:00:00Z" as UtcIso8601;
@@ -10,6 +14,9 @@ const countedOperations: CountedOperation[] = [
 	"startSharingSession",
 	"requestVideoEdit",
 	"regenerateManual",
+	"transcribeWorkNote",
+	"createManualDraft",
+	"createInquiryReplyDraft",
 ];
 const usageDayJst = (utcIso8601: UtcIso8601) => {
 	const japanTime = new Date(utcIso8601);
@@ -104,5 +111,54 @@ describe("usage count", () => {
 					.status,
 			).toBe("counted");
 		}
+	});
+});
+
+describe("next usage available time", () => {
+	it.each([
+		{
+			name: "mid-day in Japan",
+			occurredAt: "2026-12-23T00:00:00.000Z",
+			expected: "2026-12-23T15:00:00.000Z",
+		},
+		{
+			name: "one millisecond before the Japan midnight",
+			occurredAt: "2026-12-31T14:59:59.999Z",
+			expected: "2027-01-01T15:00:00.000Z",
+		},
+		{
+			name: "exactly at the Japan midnight of New Year's Day",
+			occurredAt: "2026-12-31T15:00:00.000Z",
+			expected: "2027-01-02T15:00:00.000Z",
+		},
+		{
+			name: "last day of the year in Japan",
+			occurredAt: "2027-12-31T10:00:00.000Z",
+			expected: "2028-01-01T15:00:00.000Z",
+		},
+		{
+			name: "last day of a month in Japan",
+			occurredAt: "2026-01-31T16:00:00.000Z",
+			expected: "2026-02-01T15:00:00.000Z",
+		},
+		{
+			name: "February in a leap year",
+			occurredAt: "2028-02-28T20:00:00.000Z",
+			expected: "2028-02-29T15:00:00.000Z",
+		},
+	])(
+		"returns the next Japan midnight in UTC: $name",
+		({ occurredAt, expected }) => {
+			expect(nextUsageAvailableAt(occurredAt as UtcIso8601)).toBe(
+				expected as UtcIso8601,
+			);
+		},
+	);
+
+	it("returns a value that is the same day boundary as the usage count day", () => {
+		const occurredAt = "2026-12-31T15:00:00.000Z" as UtcIso8601;
+		const next = nextUsageAvailableAt(occurredAt);
+		expect(usageDayJst(next)).toBe("2027-01-02");
+		expect(usageDayJst(new Date(Date.parse(next) - 1).toISOString() as UtcIso8601)).toBe("2027-01-01");
 	});
 });
