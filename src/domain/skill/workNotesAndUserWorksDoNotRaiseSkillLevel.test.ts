@@ -34,8 +34,6 @@ const evidenceFor = (
 	hasReadCurrentManual: boolean,
 	hasSharedManual: boolean,
 ): SkillLevelEvidence => {
-	// Work notes and user-registered works are not inputs to the recorded
-	// occurrences, so the counted occurrences for the linked work stay empty.
 	const countedOccurrences = selectCountedSkillWorkOccurrences({
 		occurrences: [],
 		linkedWorkIds: [userRegisteredWorkId],
