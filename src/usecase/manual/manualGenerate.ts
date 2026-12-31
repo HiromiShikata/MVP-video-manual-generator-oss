@@ -52,7 +52,6 @@ export type ManualGenerateResult =
 				| "dailyLimitReached"
 				| "stepOutsideOccurrence"
 				| "stepWithoutFrame"
-				| "stepSharingFrame"
 				| "noRecordingFrames"
 				| "unexpectedError"
 				| `document_${ManualDocumentErrorReason}`;
@@ -373,11 +372,15 @@ export const manualGenerate =
 			if (draft.steps.some(invalidStepHeading))
 				return { status: "error", reason: "document_emptyHeading" };
 			const merged = mergeAdjacentStepsSharingFrame(draft.steps);
-			if (merged.status === "error")
-				return { status: "error", reason: merged.reason };
-			if (merged.steps.length === 0)
+			if (
+				!merged.some(
+					(step) =>
+						step.sceneRecordingId !== null &&
+						step.sceneRecordingOffsetSeconds !== null,
+				)
+			)
 				return { status: "error", reason: "stepWithoutFrame" };
-			draft = { ...draft, steps: merged.steps };
+			draft = { ...draft, steps: merged };
 		}
 
 		const initialDocument = createManualDocument({
