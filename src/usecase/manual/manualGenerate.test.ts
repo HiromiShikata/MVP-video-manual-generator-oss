@@ -428,22 +428,42 @@ describe("manualGenerate", () => {
 	});
 
 	describe("step occurrence check", () => {
-		it("gives a step still sharing an earlier frame after one retry the unused frame of the recording", async () => {
-			const firstStep = {
-				...defaultStep,
-				heading: "Open the menu",
-				instruction: "Open the menu",
-			};
-			const laterDuplicateStep = {
-				...defaultStep,
-				heading: "Select the menu item",
-				instruction: "Select the menu item",
-			};
+		const stepDraft = (steps: ManualStepDraft["steps"]): ManualStepDraft => ({
+			prerequisites: ["Signed in"],
+			completionCriteria: "The menu is open",
+			steps,
+		});
+		const openStep = {
+			heading: "Open the menu",
+			instruction: "Open the menu",
+			sceneRecordingId: RECORDING_ID,
+			sceneRecordingOffsetSeconds: 15,
+		};
+		const selectStep = {
+			heading: "Select the item",
+			instruction: "Select the item",
+			sceneRecordingId: RECORDING_ID,
+			sceneRecordingOffsetSeconds: 15,
+		};
+		const confirmStep = {
+			heading: "Confirm",
+			instruction: "Confirm",
+			sceneRecordingId: RECORDING_ID,
+			sceneRecordingOffsetSeconds: 20,
+		};
+		const noFrameStep = {
+			heading: "Confirm",
+			instruction: "Confirm",
+			sceneRecordingId: null,
+			sceneRecordingOffsetSeconds: null,
+		};
+
+		it("merges adjacent steps that still share a frame after the retry into one step", async () => {
 			const { dependencies, savedDocuments, stepWriterCalls } = createFakes({
 				recordingFrames: [frameAt(RECORDING_ID, 15), frameAt(RECORDING_ID, 20)],
 				drafts: [
-					{ ...createDraft(firstStep), steps: [firstStep, laterDuplicateStep] },
-					{ ...createDraft(firstStep), steps: [firstStep, laterDuplicateStep] },
+					stepDraft([openStep, selectStep, confirmStep]),
+					stepDraft([openStep, selectStep, confirmStep]),
 				],
 				stepScenesEnabled: true,
 			});
@@ -455,13 +475,16 @@ describe("manualGenerate", () => {
 			expect(savedDocuments[0]).toMatchObject({
 				steps: [
 					{
-						heading: "Open the menu",
+						stepNumber: 1,
+						heading: "Open the menu・Select the item",
+						instruction: "Open the menu\nSelect the item",
 						sceneRecordingId: RECORDING_ID,
 						sceneRecordingOffsetSeconds: 15,
 					},
 					{
-						heading: "Select the menu item",
-						instruction: "Select the menu item",
+						stepNumber: 2,
+						heading: "Confirm",
+						instruction: "Confirm",
 						sceneRecordingId: RECORDING_ID,
 						sceneRecordingOffsetSeconds: 20,
 					},
@@ -469,43 +492,99 @@ describe("manualGenerate", () => {
 			});
 		});
 
-		it("generates a manual from still frames spaced 60 seconds apart when a later step shares a frame", async () => {
-			const firstStep = {
-				...defaultStep,
-				heading: "First step",
-				sceneRecordingOffsetSeconds: 0,
-			};
-			const secondStep = {
-				...defaultStep,
-				heading: "Second step",
-				sceneRecordingOffsetSeconds: 60,
-			};
-			const laterDuplicateStep = {
-				...secondStep,
-				heading: "Third step",
-				instruction: "Third instruction",
-			};
+		it("does not move a merged-away step to an unused frame of the recording", async () => {
+			const { dependencies, savedDocuments } = createFakes({
+				recordingFrames: [frameAt(RECORDING_ID, 15), frameAt(RECORDING_ID, 20)],
+				drafts: [
+					stepDraft([openStep, selectStep]),
+					stepDraft([openStep, selectStep]),
+				],
+				stepScenesEnabled: true,
+			});
+
+			await manualGenerate(dependencies)(request);
+
+			expect(savedDocuments[0]).toMatchObject({
+				steps: [{ sceneRecordingOffsetSeconds: 15 }],
+			});
+		});
+
+		it("fails with stepSharingFrame and saves nothing when a step shares a frame with a step that is not its neighbour", async () => {
+			const { dependencies, writes, stepWriterCalls } = createFakes({
+				recordingFrames: [frameAt(RECORDING_ID, 15), frameAt(RECORDING_ID, 20)],
+				drafts: [
+					stepDraft([openStep, confirmStep, selectStep]),
+					stepDraft([openStep, confirmStep, selectStep]),
+				],
+				stepScenesEnabled: true,
+			});
+
+			await expect(manualGenerate(dependencies)(request)).resolves.toEqual({
+				status: "error",
+				reason: "stepSharingFrame",
+			});
+			expect(stepWriterCalls).toHaveLength(2);
+			expect(writes).toEqual([]);
+		});
+
+		it("fails with stepWithoutFrame and saves nothing when a step still has no frame after the retry", async () => {
+			const { dependencies, writes, stepWriterCalls } = createFakes({
+				recordingFrames: [frameAt(RECORDING_ID, 15)],
+				drafts: [
+					stepDraft([openStep, noFrameStep]),
+					stepDraft([openStep, noFrameStep]),
+				],
+				stepScenesEnabled: true,
+			});
+
+			await expect(manualGenerate(dependencies)(request)).resolves.toEqual({
+				status: "error",
+				reason: "stepWithoutFrame",
+			});
+			expect(stepWriterCalls).toHaveLength(2);
+			expect(writes).toEqual([]);
+		});
+
+		it("saves a manual from still frames 60 seconds apart, with one step for each frame and every step on a frame", async () => {
 			const { dependencies, savedDocuments, stepWriterCalls } = createFakes({
-				recordingFrames: [frameAt(RECORDING_ID, 0), frameAt(RECORDING_ID, 60)],
+				recordingFrames: [
+					frameAt(RECORDING_ID, 0),
+					frameAt(RECORDING_ID, 60),
+					frameAt(RECORDING_ID, 120),
+				],
 				source: {
 					...validSource,
 					occurrences: [
 						{
 							recordingId: RECORDING_ID,
 							startOffsetSeconds: 0,
-							endOffsetSeconds: 120,
+							endOffsetSeconds: 180,
 						},
 					],
 				},
 				drafts: [
-					{
-						...createDraft(firstStep),
-						steps: [firstStep, secondStep, laterDuplicateStep],
-					},
-					{
-						...createDraft(firstStep),
-						steps: [firstStep, secondStep, laterDuplicateStep],
-					},
+					stepDraft([
+						{ ...openStep, sceneRecordingOffsetSeconds: 0 },
+						{ ...selectStep, sceneRecordingOffsetSeconds: 0 },
+						{ ...confirmStep, sceneRecordingOffsetSeconds: 60 },
+						{
+							...confirmStep,
+							heading: "Save",
+							instruction: "Save",
+							sceneRecordingOffsetSeconds: 120,
+						},
+					]),
+					stepDraft([
+						{ ...openStep, sceneRecordingOffsetSeconds: 0 },
+						{ ...selectStep, sceneRecordingOffsetSeconds: 0 },
+						{ ...confirmStep, sceneRecordingOffsetSeconds: 60 },
+						{
+							...confirmStep,
+							heading: "Save",
+							instruction: "Save",
+							sceneRecordingOffsetSeconds: 120,
+						},
+					]),
 				],
 				stepScenesEnabled: true,
 			});
@@ -516,16 +595,17 @@ describe("manualGenerate", () => {
 			expect(stepWriterCalls).toHaveLength(2);
 			expect(savedDocuments[0]).toMatchObject({
 				steps: [
-					{ sceneRecordingOffsetSeconds: 0 },
-					{ sceneRecordingOffsetSeconds: 60 },
-					{
-						heading: "Third step",
-						instruction: "Third instruction",
-						sceneRecordingId: null,
-						sceneRecordingOffsetSeconds: null,
-					},
+					{ stepNumber: 1, sceneRecordingOffsetSeconds: 0 },
+					{ stepNumber: 2, sceneRecordingOffsetSeconds: 60 },
+					{ stepNumber: 3, sceneRecordingOffsetSeconds: 120 },
 				],
 			});
+			const savedSteps = (
+				savedDocuments[0] as { steps: { sceneRecordingId: unknown }[] }
+			).steps;
+			expect(
+				savedSteps.every((step) => step.sceneRecordingId === RECORDING_ID),
+			).toBe(true);
 		});
 
 		it("retries later steps that share a frame with an earlier step and accepts a second draft without shared frames", async () => {
@@ -551,102 +631,6 @@ describe("manualGenerate", () => {
 			expect(result).toMatchObject({ status: "ok", manualVersionNumber: 1 });
 			expect(stepWriterCalls).toHaveLength(2);
 			expect(stepWriterCalls[1]?.rejectedSteps).toEqual([laterDuplicateStep]);
-		});
-
-		it("assigns an unused five-second frame after the retry when one remains", async () => {
-			const firstStep = {
-				...defaultStep,
-				heading: "Open the menu",
-				instruction: "Open the menu",
-			};
-			const laterDuplicateStep = {
-				...defaultStep,
-				heading: "Select the menu item",
-				instruction: "Select the menu item",
-			};
-			const duplicateDraft = createDraft(firstStep);
-			duplicateDraft.steps.push(laterDuplicateStep);
-			const { dependencies, savedDocuments, stepWriterCalls } = createFakes({
-				recordingFrames: [
-					frameAt(RECORDING_ID, 10),
-					frameAt(RECORDING_ID, 15),
-					frameAt(RECORDING_ID, 20),
-					frameAt(RECORDING_ID, 25),
-				],
-				source: {
-					...validSource,
-					occurrences: [
-						{
-							recordingId: RECORDING_ID,
-							startOffsetSeconds: 10,
-							endOffsetSeconds: 25,
-						},
-					],
-				},
-				drafts: [duplicateDraft, duplicateDraft],
-				stepScenesEnabled: true,
-			});
-
-			const result = await manualGenerate(dependencies)(request);
-
-			expect(result).toMatchObject({ status: "ok" });
-			expect(stepWriterCalls).toHaveLength(2);
-			expect(savedDocuments[0]).toMatchObject({
-				steps: [
-					{ sceneRecordingOffsetSeconds: 15 },
-					{
-						heading: "Select the menu item",
-						sceneRecordingId: RECORDING_ID,
-					},
-				],
-			});
-			const savedSteps = (
-				savedDocuments[0] as {
-					steps: { sceneRecordingOffsetSeconds: number | null }[];
-				}
-			).steps;
-			expect([10, 20, 25]).toContain(
-				savedSteps[1]?.sceneRecordingOffsetSeconds,
-			);
-		});
-
-		it("keeps the earlier step's frame and gives the later duplicate the unused recording frame after the one re-ask", async () => {
-			const firstStep = {
-				...defaultStep,
-				heading: "Open the menu",
-				instruction: "Open the menu",
-			};
-			const laterDuplicateStep = {
-				...defaultStep,
-				heading: "Select the menu item",
-				instruction: "Select the menu item",
-			};
-			const duplicateDraft = createDraft(firstStep);
-			duplicateDraft.steps.push(laterDuplicateStep);
-			const { dependencies, savedDocuments, stepWriterCalls } = createFakes({
-				drafts: [duplicateDraft, duplicateDraft],
-				stepScenesEnabled: true,
-			});
-
-			const result = await manualGenerate(dependencies)(request);
-
-			expect(result).toMatchObject({ status: "ok" });
-			expect(stepWriterCalls).toHaveLength(2);
-			expect(savedDocuments[0]).toMatchObject({
-				steps: [
-					{
-						heading: "Open the menu",
-						sceneRecordingId: RECORDING_ID,
-						sceneRecordingOffsetSeconds: 15,
-					},
-					{
-						heading: "Select the menu item",
-						instruction: "Select the menu item",
-						sceneRecordingId: RECORDING_ID,
-						sceneRecordingOffsetSeconds: 10,
-					},
-				],
-			});
 		});
 
 		it("does not retry when supplied-frame steps do not share a frame", async () => {

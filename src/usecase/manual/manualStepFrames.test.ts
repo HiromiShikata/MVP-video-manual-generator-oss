@@ -3,6 +3,7 @@ import type { RecordingId } from "../../domain/shared/ids";
 import {
 	type ManualFrame,
 	maxManualStepFrames,
+	mergeAdjacentStepsSharingFrame,
 	selectManualStepFrames,
 } from "./manualStepFrames";
 
@@ -184,5 +185,68 @@ describe("selectManualStepFrames", () => {
 		);
 		expect(selected).toHaveLength(60);
 		expect(selected.length).toBeLessThanOrEqual(60);
+	});
+});
+
+describe("mergeAdjacentStepsSharingFrame", () => {
+	const stepOn = (
+		heading: string,
+		instruction: string,
+		recordingId: RecordingId | null,
+		offsetSeconds: number | null,
+	) => ({
+		heading,
+		instruction,
+		sceneRecordingId: recordingId,
+		sceneRecordingOffsetSeconds: offsetSeconds,
+	});
+	const open = stepOn("Open", "open", FIRST_RECORDING_ID, 10);
+	const select = stepOn("Select", "select", FIRST_RECORDING_ID, 10);
+	const choose = stepOn("Choose", "choose", FIRST_RECORDING_ID, 10);
+	const confirm = stepOn("Confirm", "confirm", FIRST_RECORDING_ID, 20);
+
+	it.each([
+		{
+			label: "no steps",
+			steps: [],
+			expected: { status: "ok", steps: [] },
+		},
+		{
+			label: "steps that each use their own frame stay unchanged",
+			steps: [open, confirm],
+			expected: { status: "ok", steps: [open, confirm] },
+		},
+		{
+			label: "frames with the same offset in different recordings are distinct",
+			steps: [open, stepOn("Other", "other", SECOND_RECORDING_ID, 10)],
+			expected: {
+				status: "ok",
+				steps: [open, stepOn("Other", "other", SECOND_RECORDING_ID, 10)],
+			},
+		},
+		{
+			label: "a run of adjacent steps on one frame becomes one step",
+			steps: [open, select, choose, confirm],
+			expected: {
+				status: "ok",
+				steps: [
+					stepOn(
+						"Open・Select・Choose",
+						"open\nselect\nchoose",
+						FIRST_RECORDING_ID,
+						10,
+					),
+					confirm,
+				],
+			},
+		},
+		{
+			label:
+				"a step sharing a frame with a step that is not its neighbour fails",
+			steps: [open, confirm, select],
+			expected: { status: "error", reason: "stepSharingFrame" },
+		},
+	])("$label", ({ steps, expected }) => {
+		expect(mergeAdjacentStepsSharingFrame(steps)).toEqual(expected);
 	});
 });
