@@ -33,6 +33,7 @@ export type ManualDocument = {
 
 export type ManualDocumentErrorReason =
 	| "noSteps"
+	| "emptyHeading"
 	| "emptyInstruction"
 	| "negativeSceneOffset"
 	| "emptyCompletionCriteria"
@@ -44,7 +45,10 @@ type ManualDocumentResult =
 
 const toStepHeading = (heading: string): string | null => {
 	const stripped = stripLeadingListNumber(heading);
-	return stripped.trim().length === 0 ? null : stripped;
+	return stripped.trim().length === 0 ||
+		/^[\s]*[0-9０-９]+[.．)）]\s*$/.test(heading)
+		? null
+		: stripped;
 };
 
 export const createManualDocument = (
@@ -63,6 +67,9 @@ export const createManualDocument = (
 			? { heading: toStepHeading(step.heading) }
 			: {}),
 	}));
+	if (steps.some((step) => step.heading === null)) {
+		return { status: "error", reason: "emptyHeading" };
+	}
 	if (steps.some((step) => step.instruction.trim().length === 0)) {
 		return { status: "error", reason: "emptyInstruction" };
 	}
