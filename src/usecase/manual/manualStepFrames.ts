@@ -94,3 +94,47 @@ export const selectManualStepFrames = <T extends FrameKey>(input: {
 		);
 	});
 };
+
+export type StepFrameReference = {
+	heading?: string;
+	instruction: string;
+	sceneRecordingId: RecordingId | null;
+	sceneRecordingOffsetSeconds: number | null;
+};
+
+const isSameFrame = (
+	left: StepFrameReference,
+	right: StepFrameReference,
+): boolean =>
+	left.sceneRecordingId !== null &&
+	left.sceneRecordingId === right.sceneRecordingId &&
+	left.sceneRecordingOffsetSeconds === right.sceneRecordingOffsetSeconds;
+
+const joinHeadings = (
+	left: string | undefined,
+	right: string | undefined,
+): string | undefined =>
+	left === undefined ? right : right === undefined ? left : `${left}・${right}`;
+
+export const mergeAdjacentStepsSharingFrame = <T extends StepFrameReference>(
+	steps: T[],
+):
+	| { status: "ok"; steps: T[] }
+	| { status: "error"; reason: "stepSharingFrame" } => {
+	const merged: T[] = [];
+	for (const step of steps) {
+		const last = merged[merged.length - 1];
+		if (last !== undefined && isSameFrame(last, step)) {
+			merged[merged.length - 1] = {
+				...last,
+				heading: joinHeadings(last.heading, step.heading),
+				instruction: `${last.instruction}\n${step.instruction}`,
+			};
+			continue;
+		}
+		if (merged.some((earlier) => isSameFrame(earlier, step)))
+			return { status: "error", reason: "stepSharingFrame" };
+		merged.push(step);
+	}
+	return { status: "ok", steps: merged };
+};
