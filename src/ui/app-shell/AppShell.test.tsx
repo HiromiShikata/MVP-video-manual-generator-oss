@@ -108,4 +108,29 @@ describe("application shell", () => {
 		expect(usersLink).toHaveAttribute("aria-current", "page");
 		expect(usersLink).toHaveAttribute("href", "/users");
 	});
+
+	it("shows the unhandled request count beside 依頼 and hides it at zero", () => {
+		const { rerender } = render(
+			<AppShell
+				currentUser={currentUser}
+				activeRoute="requests"
+				recordingControlSlot={null}
+				unhandledRequestCount={3}
+			>
+				内容
+			</AppShell>,
+		);
+		expect(screen.getByRole("link", { name: /依頼/ })).toHaveTextContent("3");
+		rerender(
+			<AppShell
+				currentUser={currentUser}
+				activeRoute="requests"
+				recordingControlSlot={null}
+				unhandledRequestCount={0}
+			>
+				内容
+			</AppShell>,
+		);
+		expect(screen.queryByTestId("unhandled-request-count")).toBeNull();
+	});
 });

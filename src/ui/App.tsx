@@ -58,6 +58,7 @@ export function App({
 }) {
 	const { user, setUser, loaded } = useCurrentUser(initialUser);
 	const { activeRoute, activeDetailId, navigateTo } = useAppRoute();
+	const [unhandledRequestCount, setUnhandledRequestCount] = useState(0);
 	const [loadedFeatureFlags, setLoadedFeatureFlags] = useState<
 		readonly string[] | null
 	>(null);
@@ -178,6 +179,7 @@ export function App({
 				productName={productNameFor(brandEnabled)}
 				activeDetailId={activeDetailId}
 				skillMapEnabled={skillMapFeatureEnabled}
+				unhandledRequestCount={unhandledRequestCount}
 				onNavigate={(code, detailId) => {
 					navigateTo(code, detailId);
 				}}
@@ -223,6 +225,7 @@ export function App({
 						}
 						dateDisplayZone={skillMapFeatureEnabled ? "device" : "utc"}
 						workNameTitles={skillMapFeatureEnabled}
+						onUnhandledRequestCountChange={setUnhandledRequestCount}
 					/>
 				) : null}
 				{showsWorkList ? <WorkListPageContainer /> : null}

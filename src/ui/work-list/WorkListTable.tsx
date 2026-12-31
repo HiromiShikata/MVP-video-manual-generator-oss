@@ -35,7 +35,7 @@ const columnHeaders = [
 ];
 
 export const WorkListTable = ({ rows }: WorkListTableProperties) => (
-	<table className="block w-full border border-neutral-300 text-sm md:table">
+	<table className="block w-full text-sm md:table">
 		<thead className="!hidden bg-neutral-100 text-left text-neutral-600 md:!table-header-group">
 			<tr>
 				{columnHeaders.map((header) => (

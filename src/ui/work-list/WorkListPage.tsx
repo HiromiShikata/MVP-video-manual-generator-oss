@@ -2,6 +2,7 @@ import type { WorkListGetResult } from "../../usecase/workList/WorkListGetUseCas
 import { userFacingErrorMessage } from "../app/userFacingErrorMessage";
 import { EmptyListLine, useEmptyStateFlag } from "../EmptyListLine";
 import { LIST_LOAD_FAILED_MESSAGE } from "../listLoad";
+import { framedTableWrapperClassName } from "../object-table/framedTableClasses";
 import { WorkAnalysisPending } from "../work-analysis-pending/WorkAnalysisPending";
 import { WorkListSummary } from "./WorkListSummary";
 import { WorkListTable } from "./WorkListTable";
@@ -43,7 +44,7 @@ export const WorkListPage = ({
 						analyzedRecordingDayCount={data.analyzedRecordingDayCount}
 						recorderCount={data.recorderCount}
 					/>
-					<div className="overflow-x-auto">
+					<div className={framedTableWrapperClassName}>
 						<WorkListTable rows={data.rows} />
 					</div>
 				</>

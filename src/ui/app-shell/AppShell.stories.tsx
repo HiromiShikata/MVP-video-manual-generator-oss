@@ -17,3 +17,10 @@ export const Default = {
 		children: "内容",
 	},
 };
+
+export const WithUnhandledRequests = {
+	args: {
+		...Default.args,
+		unhandledRequestCount: 3,
+	},
+};

@@ -79,7 +79,7 @@ export function RecordingListPage({
 		[endDate, recordings, recorder, startDate],
 	);
 	return (
-		<div className="flex min-w-0 max-w-full flex-col gap-6 p-6">
+		<div className="flex min-w-0 max-w-full flex-col gap-6">
 			<h1 className="text-2xl font-semibold text-neutral-950">録画</h1>
 			{recordings.length === 0 ? <EmptyListLine objectName="録画" /> : null}
 			{!showsEmptyState ? (

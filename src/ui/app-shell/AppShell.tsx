@@ -1,12 +1,13 @@
 import type { LucideIcon } from "lucide-react";
 import {
+	Award,
 	BookOpen,
 	Building2,
-	ClipboardList,
 	Inbox,
-	Medal,
+	ListChecks,
 	Shield,
 	User,
+	Users,
 	Video,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -23,15 +24,15 @@ import {
 const routeIcons: Record<RouteCode, LucideIcon> = {
 	requests: Inbox,
 	recordings: Video,
-	works: ClipboardList,
+	works: ListChecks,
 	manuals: BookOpen,
-	users: User,
+	users: Users,
 	organizations: Building2,
-	positions: Medal,
+	positions: Award,
 	roles: Shield,
 	skills: BookOpen,
 	userSkills: User,
-	settings: ClipboardList,
+	settings: ListChecks,
 };
 export function AppShell({
 	currentUser,
@@ -42,6 +43,7 @@ export function AppShell({
 	productName = CURRENT_PRODUCT_NAME,
 	skillMapEnabled = false,
 	settingsEnabled = false,
+	unhandledRequestCount = 0,
 	children,
 }: {
 	currentUser: CurrentUser;
@@ -52,6 +54,7 @@ export function AppShell({
 	productName?: string;
 	skillMapEnabled?: boolean;
 	settingsEnabled?: boolean;
+	unhandledRequestCount?: number;
 	children: ReactNode;
 }) {
 	const showAdmin =
@@ -87,6 +90,14 @@ export function AppShell({
 			>
 				<Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
 				{routeLabels[code]}
+				{code === "requests" && unhandledRequestCount > 0 ? (
+					<span
+						data-testid="unhandled-request-count"
+						className="ml-auto rounded-full bg-sidebar-active px-2 text-xs font-semibold text-sidebar-active-ink"
+					>
+						{unhandledRequestCount}
+					</span>
+				) : null}
 			</a>
 		);
 	};
