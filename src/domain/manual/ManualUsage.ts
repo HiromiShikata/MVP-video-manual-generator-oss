@@ -81,10 +81,12 @@ export interface ManualUsageSummary {
 	distinctUserCount: number;
 	usageCount: number;
 	mostFrequentStuckStepNumber: number | null;
+	mostFrequentStuckCount: number;
 }
 
 export const summarizeManualUsages = (input: {
 	manualId: ManualId;
+	latestManualVersionNumber: number;
 	usages: ManualUsage[];
 }): ManualUsageSummary => {
 	const usages = input.usages.filter(
@@ -93,6 +95,7 @@ export const summarizeManualUsages = (input: {
 	const stuckCountByStepNumber = new Map<number, number>();
 	for (const usage of usages) {
 		if (usage.usageResult.result !== "stuck") continue;
+		if (usage.manualVersionNumber !== input.latestManualVersionNumber) continue;
 		const stepNumber = usage.usageResult.stepNumber;
 		stuckCountByStepNumber.set(
 			stepNumber,
@@ -118,5 +121,6 @@ export const summarizeManualUsages = (input: {
 		distinctUserCount: new Set(usages.map((usage) => usage.userId)).size,
 		usageCount: usages.length,
 		mostFrequentStuckStepNumber,
+		mostFrequentStuckCount: highestStuckCount,
 	};
 };

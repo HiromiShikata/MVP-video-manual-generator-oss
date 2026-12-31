@@ -3,6 +3,7 @@ import type { Inquiry } from "./Inquiry";
 import type { InquiryReplyDraft } from "./InquiryReplyDraft";
 
 export interface InquiryRepository {
+	listInquiriesByTenant(input: { tenantId: TenantId }): Promise<Inquiry[]>;
 	findInquiryById(input: {
 		tenantId: TenantId;
 		inquiryId: InquiryId;

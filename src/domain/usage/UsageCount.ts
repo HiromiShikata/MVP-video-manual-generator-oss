@@ -3,7 +3,12 @@ import type { UtcIso8601 } from "../shared/UtcIso8601";
 
 export const DAILY_OPERATION_LIMIT = 10;
 export type CountedOperation =
-	"startSharingSession" | "requestVideoEdit" | "regenerateManual";
+	| "startSharingSession"
+	| "requestVideoEdit"
+	| "regenerateManual"
+	| "transcribeWorkNote"
+	| "createManualDraft"
+	| "createInquiryReplyDraft";
 
 export interface UsageCount {
 	userId: UserId;
@@ -31,6 +36,22 @@ const usageDayJst = (occurredAt: UtcIso8601): string => {
 	const month = String(japanDate.getUTCMonth() + 1).padStart(2, "0");
 	const day = String(japanDate.getUTCDate()).padStart(2, "0");
 	return `${year}-${month}-${day}`;
+};
+
+const JAPAN_OFFSET_MILLISECONDS = 9 * 60 * 60 * 1000;
+
+export const nextUsageAvailableAt = (occurredAt: UtcIso8601): UtcIso8601 => {
+	const japanDate = new Date(
+		Date.parse(occurredAt) + JAPAN_OFFSET_MILLISECONDS,
+	);
+	const nextJapanMidnightAsUtc = Date.UTC(
+		japanDate.getUTCFullYear(),
+		japanDate.getUTCMonth(),
+		japanDate.getUTCDate() + 1,
+	);
+	return new Date(
+		nextJapanMidnightAsUtc - JAPAN_OFFSET_MILLISECONDS,
+	).toISOString() as UtcIso8601;
 };
 
 export const countOperation = (

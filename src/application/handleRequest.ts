@@ -8,7 +8,6 @@ import {
 	roleGrantCallerFrom,
 } from "../domain/role/RoleGrant";
 import type {
-	OrganizationId,
 	PositionId,
 	RoleId,
 	TenantId,
@@ -647,16 +646,7 @@ export const handleRequest = async (
 							userOrganizationPositions: record.memberships.map(
 								(membership) => ({ userId, ...membership }),
 							),
-							userOrganizations: [
-								...new Set(
-									record.memberships.map(
-										(membership) => membership.organizationId,
-									),
-								),
-							].map((organizationId) => ({
-								userId,
-								organizationId: organizationId as OrganizationId,
-							})),
+							userOrganizations: [],
 							accountStatus: "active" as const,
 						},
 						passwordHash: await hashPassword(record.password),

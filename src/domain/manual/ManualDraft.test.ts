@@ -52,6 +52,7 @@ const baseInput = {
 	manualDraftId: "draft-1" as ManualDraftId,
 	workId: "work-1",
 	tenantId,
+	createdByUserId: "user-1" as UserId,
 	createdAt,
 	prerequisites: ["Login is done"],
 	steps: validSteps,
@@ -70,12 +71,23 @@ describe("createManualDraft", () => {
 		]);
 	});
 
+	it("records the creator and leaves publishedAt null until publication", () => {
+		const result = createManualDraft(baseInput);
+		expect(result.status).toBe("ok");
+		if (result.status !== "ok") return;
+		expect(result.manualDraft.createdByUserId).toBe("user-1");
+		expect(result.manualDraft.publishedAt).toBeNull();
+	});
+
+	it("accepts a draft with zero prerequisites when notes give none", () => {
+		const result = createManualDraft({ ...baseInput, prerequisites: [] });
+		expect(result).toMatchObject({
+			status: "ok",
+			manualDraft: { prerequisites: [] },
+		});
+	});
+
 	it.each([
-		{
-			name: "no prerequisites",
-			input: { prerequisites: [] },
-			reason: "noPrerequisites",
-		},
 		{
 			name: "blank prerequisite",
 			input: { prerequisites: [" "] },

@@ -19,7 +19,9 @@ export interface WorkNote {
 
 export type WorkNoteCreationResult =
 	| { status: "ok"; workNote: WorkNote }
-	| { status: "error"; reason: "emptyNoteText" };
+	| { status: "error"; reason: "emptyNoteText" | "noteTextTooLong" };
+
+export const WORK_NOTE_TEXT_MAX_LENGTH = 10000;
 
 export const createWorkNote = (input: {
 	workNoteId: WorkNoteId;
@@ -32,6 +34,8 @@ export const createWorkNote = (input: {
 }): WorkNoteCreationResult => {
 	const noteText = input.noteText.trim();
 	if (noteText === "") return { status: "error", reason: "emptyNoteText" };
+	if (Array.from(noteText).length > WORK_NOTE_TEXT_MAX_LENGTH)
+		return { status: "error", reason: "noteTextTooLong" };
 	return {
 		status: "ok",
 		workNote: {
@@ -53,7 +57,8 @@ export const canWriteWorkNote = (input: {
 	input.user.accountStatus === "active" &&
 	input.roles.some(
 		(role) =>
-			(role.tenantId === null || role.tenantId === input.user.tenantId) &&
+			((role.roleKind === "superUser" && role.tenantId === null) ||
+				role.tenantId === input.user.tenantId) &&
 			role.roleId !== undefined &&
 			input.user.roleIds.includes(role.roleId) &&
 			role.permissionCodes.includes("shareKnowledge"),
@@ -70,4 +75,25 @@ export const canViewWorkNote = (input: {
 		recorder: input.noteAuthor,
 		positions: input.positions,
 		roles: input.roles,
+	});
+
+export const selectVisibleWorkNotes = (input: {
+	viewer: User;
+	workNotes: WorkNote[];
+	usersById: ReadonlyMap<UserId, User>;
+	positions: Position[];
+	roles: Role[];
+}): WorkNote[] =>
+	input.workNotes.filter((workNote) => {
+		const noteAuthor = input.usersById.get(workNote.authorUserId);
+		return (
+			noteAuthor !== undefined &&
+			workNote.tenantId === input.viewer.tenantId &&
+			canViewWorkNote({
+				viewer: input.viewer,
+				noteAuthor,
+				positions: input.positions,
+				roles: input.roles,
+			})
+		);
 	});
