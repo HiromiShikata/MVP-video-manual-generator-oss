@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
 	BRAND_FEATURE_FLAG,
+	EMPTY_STATE_FEATURE_FLAG,
 	MANUAL_FEATURE_FLAG,
 	MANUAL_STEP_SCENES_FEATURE_FLAG,
 	RECORDING_FEATURE_FLAG,
@@ -16,6 +17,7 @@ import { adminRouteCodes, routeLabels } from "./app-shell/routes";
 import { productNameFor } from "./brand/brand";
 import { useBrandTheme } from "./brand/useBrandTheme";
 import type { CurrentUser } from "./currentUser";
+import { EmptyStateFlagProvider } from "./EmptyListLine";
 import { LoginPage } from "./login/LoginPage";
 import { ManualPage } from "./manual";
 import { OrganizationsPageContainer } from "./organizations/OrganizationsPageContainer";
@@ -126,78 +128,84 @@ export function App({
 		!recordingScreenShown;
 	const showsAnyPage = settingsScreenShown;
 	return (
-		<AppShell
-			currentUser={user}
-			activeRoute={activeRoute}
-			productName={productNameFor(brandEnabled)}
-			onNavigate={(code) => {
-				navigateTo(code);
-			}}
-			recordingControlSlot={
-				recordingFeatureEnabled ? (
-					<RecordingControlContainer
-						currentUserId={user.userId}
+		<EmptyStateFlagProvider
+			enabled={enabledFeatureFlags.includes(EMPTY_STATE_FEATURE_FLAG)}
+		>
+			<AppShell
+				currentUser={user}
+				activeRoute={activeRoute}
+				productName={productNameFor(brandEnabled)}
+				onNavigate={(code) => {
+					navigateTo(code);
+				}}
+				recordingControlSlot={
+					recordingFeatureEnabled ? (
+						<RecordingControlContainer
+							currentUserId={user.userId}
+							stepScenesEnabled={enabledFeatureFlags.includes(
+								MANUAL_STEP_SCENES_FEATURE_FLAG,
+							)}
+						/>
+					) : null
+				}
+				settingsEnabled={settingsEnabled}
+			>
+				{activeRoute === "users" ? (
+					<UsersPageContainer
+						currentUser={user}
+						userEditEnabled={enabledFeatureFlags.includes(
+							USER_EDIT_FEATURE_FLAG,
+						)}
+					/>
+				) : null}
+				{activeRoute === "organizations" ? (
+					<OrganizationsPageContainer currentUser={user} />
+				) : null}
+				{activeRoute === "positions" ? (
+					<PositionsPageContainer currentUser={user} />
+				) : null}
+				{activeRoute === "roles" ? (
+					<RolesPageContainer currentUser={user} />
+				) : null}
+				{settingsScreenShown ? (
+					<SettingsPageContainer onUserUpdated={setUser} />
+				) : null}
+				{showsWorkSharingInbox ? (
+					<WorkSharingRequestInboxPage
+						selectedWorkSharingRequestId={activeDetailId}
+						onSelectWorkSharingRequest={(workSharingRequestId) =>
+							navigateTo("requests", workSharingRequestId)
+						}
+					/>
+				) : null}
+				{showsWorkList ? <WorkListPageContainer /> : null}
+				{recordingScreenShown && activeDetailId === null ? (
+					<RecordingListPageContainer
+						onSelectRecording={(recordingId) =>
+							navigateTo("recordings", recordingId)
+						}
+					/>
+				) : null}
+				{recordingScreenShown && activeDetailId !== null ? (
+					<RecordingDetailPageContainer
+						key={activeDetailId}
+						recordingId={activeDetailId}
+						onNavigateToList={() => navigateTo("recordings")}
+					/>
+				) : null}
+				{showsManualPage ? (
+					<ManualPage
+						selectedManualId={activeDetailId}
+						onSelectManual={(manualId) => navigateTo("manuals", manualId)}
 						stepScenesEnabled={enabledFeatureFlags.includes(
 							MANUAL_STEP_SCENES_FEATURE_FLAG,
 						)}
 					/>
-				) : null
-			}
-			settingsEnabled={settingsEnabled}
-		>
-			{activeRoute === "users" ? (
-				<UsersPageContainer
-					currentUser={user}
-					userEditEnabled={enabledFeatureFlags.includes(USER_EDIT_FEATURE_FLAG)}
-				/>
-			) : null}
-			{activeRoute === "organizations" ? (
-				<OrganizationsPageContainer currentUser={user} />
-			) : null}
-			{activeRoute === "positions" ? (
-				<PositionsPageContainer currentUser={user} />
-			) : null}
-			{activeRoute === "roles" ? (
-				<RolesPageContainer currentUser={user} />
-			) : null}
-			{settingsScreenShown ? (
-				<SettingsPageContainer onUserUpdated={setUser} />
-			) : null}
-			{showsWorkSharingInbox ? (
-				<WorkSharingRequestInboxPage
-					selectedWorkSharingRequestId={activeDetailId}
-					onSelectWorkSharingRequest={(workSharingRequestId) =>
-						navigateTo("requests", workSharingRequestId)
-					}
-				/>
-			) : null}
-			{showsWorkList ? <WorkListPageContainer /> : null}
-			{recordingScreenShown && activeDetailId === null ? (
-				<RecordingListPageContainer
-					onSelectRecording={(recordingId) =>
-						navigateTo("recordings", recordingId)
-					}
-				/>
-			) : null}
-			{recordingScreenShown && activeDetailId !== null ? (
-				<RecordingDetailPageContainer
-					key={activeDetailId}
-					recordingId={activeDetailId}
-					onNavigateToList={() => navigateTo("recordings")}
-				/>
-			) : null}
-			{showsManualPage ? (
-				<ManualPage
-					selectedManualId={activeDetailId}
-					onSelectManual={(manualId) => navigateTo("manuals", manualId)}
-					stepScenesEnabled={enabledFeatureFlags.includes(
-						MANUAL_STEP_SCENES_FEATURE_FLAG,
-					)}
-				/>
-			) : null}
-			{showsPlaceholder && !showsAnyPage ? (
-				<h1 className="text-2xl font-semibold">{routeLabels[activeRoute]}</h1>
-			) : null}
-		</AppShell>
+				) : null}
+				{showsPlaceholder && !showsAnyPage ? (
+					<h1 className="text-2xl font-semibold">{routeLabels[activeRoute]}</h1>
+				) : null}
+			</AppShell>
+		</EmptyStateFlagProvider>
 	);
 }

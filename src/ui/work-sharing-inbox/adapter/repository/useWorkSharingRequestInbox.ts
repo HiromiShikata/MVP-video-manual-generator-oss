@@ -41,6 +41,7 @@ export const useWorkSharingRequestInbox = (
 	) => void,
 ) => {
 	const [items, setItems] = useState<WorkSharingRequestInboxItem[]>([]);
+	const [loaded, setLoaded] = useState(false);
 	const [selectedDetail, setSelectedDetail] =
 		useState<SelectedWorkSharingRequestDetail | null>(null);
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -71,6 +72,7 @@ export const useWorkSharingRequestInbox = (
 					estimatedRequiredMinutes: request.estimatedRequiredMinutes,
 				})),
 			);
+			setLoaded(true);
 		} catch (error) {
 			setErrorMessage(error instanceof Error ? error.message : String(error));
 		}
@@ -238,6 +240,7 @@ export const useWorkSharingRequestInbox = (
 	};
 	return {
 		items,
+		loaded,
 		selectedDetail: derivedSelectedDetail,
 		errorMessage,
 		replyText,

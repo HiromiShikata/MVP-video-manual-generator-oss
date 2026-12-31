@@ -136,4 +136,24 @@ export class D1ManualQuestionRepository implements ManualQuestionRepository {
 			questionCount: row.question_count,
 		}));
 	}
+
+	async listManualQuestionCountsByTenant(input: {
+		tenantId: TenantId;
+	}): Promise<Array<SkillManualQuestionCount & { skillId: SkillId }>> {
+		const result = await this.database
+			.prepare(
+				"SELECT sw.skill_id AS skill_id, q.asked_by_user_id AS asked_by_user_id, COUNT(*) AS question_count FROM manual_questions q INNER JOIN manuals m ON m.manual_id = q.manual_id INNER JOIN skill_works sw ON sw.work_id = m.work_id AND sw.tenant_id = ? AND sw.link_status = 'linked' WHERE q.tenant_id = ? GROUP BY sw.skill_id, q.asked_by_user_id",
+			)
+			.bind(input.tenantId, input.tenantId)
+			.all<{
+				skill_id: string;
+				asked_by_user_id: string;
+				question_count: number;
+			}>();
+		return result.results.map((row) => ({
+			skillId: row.skill_id as SkillId,
+			askedByUserId: row.asked_by_user_id as UserId,
+			questionCount: row.question_count,
+		}));
+	}
 }

@@ -18,8 +18,9 @@ name = "mvp-video-manual-generator-staging"
 
 [env.staging.vars]
 # Flags enabled on staging. Production has its own value below, and user-edit is not in it.
+# empty-state is enabled on staging only until the owner approves its screen images.
 # settings is staging-only until the owner approves its screens for production.
-FEATURE_FLAGS = "manual,recording,work-list,work-sharing,brand,user-edit,skill-map,manual-step-scenes,settings"
+FEATURE_FLAGS = "manual,recording,work-list,work-sharing,manual-step-scenes,brand,user-edit,skill-map,settings,empty-state"
 
 [env.staging.triggers]
 crons = ["0 20 * * *"]

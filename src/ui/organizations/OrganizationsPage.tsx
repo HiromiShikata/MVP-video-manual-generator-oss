@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { EmptyListLine, useEmptyStateFlag } from "../EmptyListLine";
 import type { TenantOption } from "../users/UsersPage";
 export type OrganizationRow = {
 	organizationId: string;
@@ -6,11 +7,13 @@ export type OrganizationRow = {
 };
 export function OrganizationsPage({
 	organizations,
+	loaded = true,
 	tenants,
 	errorMessage,
 	onCreateOrganization,
 }: {
 	organizations: OrganizationRow[];
+	loaded?: boolean;
 	tenants?: TenantOption[];
 	errorMessage?: string;
 	onCreateOrganization?: (input: {
@@ -21,6 +24,9 @@ export function OrganizationsPage({
 	const [open, setOpen] = useState(false);
 	const [name, setName] = useState("");
 	const [tenantId, setTenantId] = useState("");
+	const emptyStateEnabled = useEmptyStateFlag();
+	const showsEmptyState =
+		emptyStateEnabled && loaded && organizations.length === 0;
 	return (
 		<section>
 			{errorMessage ? <div role="alert">{errorMessage}</div> : null}
@@ -74,20 +80,23 @@ export function OrganizationsPage({
 					<button type="submit">保存</button>
 				</form>
 			) : null}
-			<table className="w-full text-left text-sm">
-				<thead>
-					<tr>
-						<th scope="col">組織名</th>
-					</tr>
-				</thead>
-				<tbody>
-					{organizations.map((organization) => (
-						<tr key={organization.organizationId}>
-							<td>{organization.organizationName}</td>
+			{showsEmptyState ? <EmptyListLine objectName="組織" /> : null}
+			{showsEmptyState ? null : (
+				<table className="w-full text-left text-sm">
+					<thead>
+						<tr>
+							<th scope="col">組織名</th>
 						</tr>
-					))}
-				</tbody>
-			</table>
+					</thead>
+					<tbody>
+						{organizations.map((organization) => (
+							<tr key={organization.organizationId}>
+								<td>{organization.organizationName}</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			)}
 		</section>
 	);
 }

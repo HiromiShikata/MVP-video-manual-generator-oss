@@ -115,6 +115,9 @@ export interface ManualRepository {
 	listManualVersionsByManualId(input: {
 		manualId: ManualId;
 	}): Promise<ManualVersion[]>;
+	listManualVersionsByTenantId?(input: {
+		tenantId: TenantId;
+	}): Promise<ManualVersion[]>;
 	saveManualVersion(version: ManualVersion): Promise<void>;
 	deleteManualVersion?(input: {
 		manualId: ManualId;
@@ -141,6 +144,7 @@ export interface ManualLookup {
 	findManualById(input: { manualId: ManualId }): Promise<Manual | null>;
 	findManualTenantId(input: { manualId: ManualId }): Promise<TenantId | null>;
 	findWorkTenantId?(input: { workId: string }): Promise<TenantId | null>;
+	listManualsByTenantId?(input: { tenantId: TenantId }): Promise<Manual[]>;
 }
 
 export interface ManualDocumentStore {

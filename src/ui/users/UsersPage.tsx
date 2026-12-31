@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { EmptyListLine, useEmptyStateFlag } from "../EmptyListLine";
 import { UserEditDialog } from "./UserEditDialog";
 export type UserRow = {
 	userId?: string;
@@ -37,6 +38,7 @@ export type UpdateUserInput = {
 };
 export function UsersPage({
 	users,
+	loaded = true,
 	organizations = [],
 	positions = [],
 	roles = [],
@@ -48,6 +50,7 @@ export function UsersPage({
 	onUpdateUser,
 }: {
 	users: UserRow[];
+	loaded?: boolean;
 	organizations?: OrganizationOption[];
 	positions?: PositionOption[];
 	roles?: RoleOption[];
@@ -70,6 +73,8 @@ export function UsersPage({
 		...(tenants === undefined ? {} : { tenantId: "" }),
 	});
 	const [editingUserId, setEditingUserId] = useState<string>();
+	const emptyStateEnabled = useEmptyStateFlag();
+	const showsEmptyState = emptyStateEnabled && loaded && users.length === 0;
 	const editingUser = users.find(
 		(user): user is UserRow & { userId: string } =>
 			user.userId !== undefined && user.userId === editingUserId,
@@ -220,112 +225,115 @@ export function UsersPage({
 					</button>
 				</form>
 			) : null}
-			<div className="overflow-x-auto rounded-lg border border-neutral-200 bg-white">
-				<table className="block w-full text-left text-sm md:table">
-					<thead className="!hidden border-b border-neutral-200 bg-neutral-50 md:!table-header-group">
-						<tr>
-							{userColumns.map((header) => (
-								<th
-									key={header}
-									scope="col"
-									className="whitespace-nowrap px-4 py-3 font-medium"
-								>
-									{header}
-								</th>
-							))}
-							{userEditEnabled && canEditUsers ? (
-								<th scope="col">
-									<span className="sr-only">操作</span>
-								</th>
-							) : null}
-						</tr>
-					</thead>
-					<tbody className="block md:table-row-group">
-						{users.map((user) => (
-							<tr
-								key={user.userId ?? user.loginEmail}
-								className="block border-b border-neutral-100 md:table-row"
-							>
-								<td
-									data-label="名前"
-									className="flex justify-between gap-4 px-4 py-2 before:shrink-0 before:font-normal before:text-neutral-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-4 md:before:hidden font-medium"
-								>
-									{user.displayName}
-								</td>
-								<td
-									data-label="メールアドレス"
-									className="flex justify-between gap-4 px-4 py-2 before:shrink-0 before:font-normal before:text-neutral-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-4 md:before:hidden"
-								>
-									{user.loginEmail}
-								</td>
-								<td
-									data-label="組織"
-									className="flex justify-between gap-4 px-4 py-2 before:shrink-0 before:font-normal before:text-neutral-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-4 md:before:hidden"
-								>
-									<span className="whitespace-normal">
-										{user.organizationNames.map((name) => (
-											<span
-												key={name}
-												className="mr-1 whitespace-nowrap rounded-full bg-neutral-100 px-2 py-1 text-xs"
-											>
-												{name}
-											</span>
-										))}
-									</span>
-								</td>
-								<td
-									data-label="役職"
-									className="flex justify-between gap-4 px-4 py-2 before:shrink-0 before:font-normal before:text-neutral-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-4 md:before:hidden"
-								>
-									<span className="whitespace-normal">
-										{user.positionNames.map((name) => (
-											<span
-												key={name}
-												className="mr-1 whitespace-nowrap rounded-full bg-neutral-100 px-2 py-1 text-xs"
-											>
-												{name}
-											</span>
-										))}
-									</span>
-								</td>
-								<td
-									data-label="ロール"
-									className="flex justify-between gap-4 px-4 py-2 before:shrink-0 before:font-normal before:text-neutral-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-4 md:before:hidden"
-								>
-									{user.roleName}
-								</td>
-								<td
-									data-label="今日の利用"
-									className="flex justify-between gap-4 px-4 py-2 before:shrink-0 before:font-normal before:text-neutral-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-4 md:before:hidden"
-								>
-									{user.todayUsageCount} / 10
-								</td>
-								<td
-									data-label="状態"
-									className="flex justify-between gap-4 px-4 py-2 before:shrink-0 before:font-normal before:text-neutral-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-4 md:before:hidden"
-								>
-									<span className="whitespace-nowrap rounded-full border border-neutral-300 px-2 py-1 text-xs">
-										{user.accountStatus === "active" ? "有効" : "停止"}
-									</span>
-								</td>
-								{userEditEnabled &&
-								canEditUsers &&
-								user.userId !== undefined ? (
-									<td className="px-4 py-2 md:table-cell">
-										<button
-											type="button"
-											className="whitespace-nowrap rounded border border-neutral-300 px-3 py-1 text-sm text-neutral-800"
-											onClick={() => setEditingUserId(user.userId)}
-										>
-											編集
-										</button>
-									</td>
+			{showsEmptyState ? <EmptyListLine objectName="ユーザー" /> : null}
+			{showsEmptyState ? null : (
+				<div className="overflow-x-auto rounded-lg border border-neutral-200 bg-white">
+					<table className="block w-full text-left text-sm md:table">
+						<thead className="!hidden border-b border-neutral-200 bg-neutral-50 md:!table-header-group">
+							<tr>
+								{userColumns.map((header) => (
+									<th
+										key={header}
+										scope="col"
+										className="whitespace-nowrap px-4 py-3 font-medium"
+									>
+										{header}
+									</th>
+								))}
+								{userEditEnabled && canEditUsers ? (
+									<th scope="col">
+										<span className="sr-only">操作</span>
+									</th>
 								) : null}
 							</tr>
-						))}
-					</tbody>
-				</table>
-			</div>
+						</thead>
+						<tbody className="block md:table-row-group">
+							{users.map((user) => (
+								<tr
+									key={user.userId ?? user.loginEmail}
+									className="block border-b border-neutral-100 md:table-row"
+								>
+									<td
+										data-label="名前"
+										className="flex justify-between gap-4 px-4 py-2 before:shrink-0 before:font-normal before:text-neutral-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-4 md:before:hidden font-medium"
+									>
+										{user.displayName}
+									</td>
+									<td
+										data-label="メールアドレス"
+										className="flex justify-between gap-4 px-4 py-2 before:shrink-0 before:font-normal before:text-neutral-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-4 md:before:hidden"
+									>
+										{user.loginEmail}
+									</td>
+									<td
+										data-label="組織"
+										className="flex justify-between gap-4 px-4 py-2 before:shrink-0 before:font-normal before:text-neutral-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-4 md:before:hidden"
+									>
+										<span className="whitespace-normal">
+											{user.organizationNames.map((name) => (
+												<span
+													key={name}
+													className="mr-1 whitespace-nowrap rounded-full bg-neutral-100 px-2 py-1 text-xs"
+												>
+													{name}
+												</span>
+											))}
+										</span>
+									</td>
+									<td
+										data-label="役職"
+										className="flex justify-between gap-4 px-4 py-2 before:shrink-0 before:font-normal before:text-neutral-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-4 md:before:hidden"
+									>
+										<span className="whitespace-normal">
+											{user.positionNames.map((name) => (
+												<span
+													key={name}
+													className="mr-1 whitespace-nowrap rounded-full bg-neutral-100 px-2 py-1 text-xs"
+												>
+													{name}
+												</span>
+											))}
+										</span>
+									</td>
+									<td
+										data-label="ロール"
+										className="flex justify-between gap-4 px-4 py-2 before:shrink-0 before:font-normal before:text-neutral-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-4 md:before:hidden"
+									>
+										{user.roleName}
+									</td>
+									<td
+										data-label="今日の利用"
+										className="flex justify-between gap-4 px-4 py-2 before:shrink-0 before:font-normal before:text-neutral-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-4 md:before:hidden"
+									>
+										{user.todayUsageCount} / 10
+									</td>
+									<td
+										data-label="状態"
+										className="flex justify-between gap-4 px-4 py-2 before:shrink-0 before:font-normal before:text-neutral-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-4 md:before:hidden"
+									>
+										<span className="whitespace-nowrap rounded-full border border-neutral-300 px-2 py-1 text-xs">
+											{user.accountStatus === "active" ? "有効" : "停止"}
+										</span>
+									</td>
+									{userEditEnabled &&
+									canEditUsers &&
+									user.userId !== undefined ? (
+										<td className="px-4 py-2 md:table-cell">
+											<button
+												type="button"
+												className="whitespace-nowrap rounded border border-neutral-300 px-3 py-1 text-sm text-neutral-800"
+												onClick={() => setEditingUserId(user.userId)}
+											>
+												編集
+											</button>
+										</td>
+									) : null}
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+			)}
 			{editingUser !== undefined ? (
 				<UserEditDialog
 					key={editingUser.userId}

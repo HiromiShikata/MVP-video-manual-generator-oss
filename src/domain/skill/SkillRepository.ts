@@ -24,4 +24,5 @@ export interface SkillRepository {
 		tenantId: TenantId;
 		skillId: SkillId;
 	}): Promise<SkillWork[]>;
+	listSkillWorksByTenant?(input: { tenantId: TenantId }): Promise<SkillWork[]>;
 }

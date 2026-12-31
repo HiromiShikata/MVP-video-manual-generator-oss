@@ -8,7 +8,11 @@ import type { SkillSharingRequestRepository } from "../../domain/skill/SkillShar
 import type { SkillWorkOccurrenceRepository } from "../../domain/skill/SkillWorkOccurrenceRepository";
 import type { UserDirectory } from "../../domain/usecase/ports";
 import type { User } from "../../domain/user/User";
-import type { ManualLookup, ManualRepository } from "../manual/manualPorts";
+import type {
+	ManualDocumentStore,
+	ManualLookup,
+	ManualRepository,
+} from "../manual/manualPorts";
 import type { SkillWorkLookup } from "./skillPorts";
 
 export type SkillUseCaseDependencies = {
@@ -20,6 +24,7 @@ export type SkillUseCaseDependencies = {
 	manualLookup?: ManualLookup;
 	manualQuestionRepository?: ManualQuestionRepository;
 	manualReadingRepository?: ManualReadingRepository;
+	manualDocumentStore?: ManualDocumentStore;
 	organizationRepository?: OrganizationRepository;
 	userDirectory?: UserDirectory;
 	workLookup?: SkillWorkLookup;
