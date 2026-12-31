@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { userFacingErrorMessage } from "../app/userFacingErrorMessage";
 import { routePathOf } from "../app-shell/routes";
+import { LIST_LOAD_FAILED_MESSAGE } from "../listLoad";
 import { SkillMapPage } from "./adapter/presentation/SkillMapPage";
 import { useSkillMap } from "./adapter/repository/useSkillMap";
 
@@ -48,7 +50,9 @@ export function SkillMapScreen({
 			<section className="flex flex-col gap-4">
 				<h1 className="text-2xl font-semibold">スキルマップ</h1>
 				<p className="text-neutral-600">
-					{state.error === null ? "読み込み中" : state.error.message}
+					{state.error === null
+						? "読み込み中"
+						: userFacingErrorMessage(state.error, LIST_LOAD_FAILED_MESSAGE)}
 				</p>
 			</section>
 		);

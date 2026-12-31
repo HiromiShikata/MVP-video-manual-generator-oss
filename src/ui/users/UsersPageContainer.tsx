@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { userCsvColumns } from "../../application/bulkImport/userCsv";
 import { AdministrationPermissionLine } from "../administration/AdministrationPermissionLine";
 import { canManageAdministration } from "../administration/canManageAdministration";
+import { apiFetch } from "../app/apiFetch";
 import {
 	type BulkImportReply,
 	type BulkImportResponse,
@@ -10,7 +11,10 @@ import {
 import { bulkDisplayColumns } from "../bulk-upload/bulkDisplayColumns";
 import { canManageBulkUpload } from "../bulk-upload/canManageBulkUpload";
 import type { CurrentUser } from "../currentUser";
-import { LIST_LOAD_FAILED_MESSAGE, requireOkResponse } from "../listLoad";
+import {
+	ADMINISTRATION_LOAD_FAILED_MESSAGE,
+	requireOkResponse,
+} from "../listLoad";
 import { toUserEditForm } from "./toUserEditForm";
 import { toUserRows, type UserResponseItem } from "./toUserRows";
 import {
@@ -28,7 +32,7 @@ export const sendBulkImport = async (
 	commit: boolean,
 	tenantId?: string,
 ): Promise<BulkImportReply> => {
-	const response = await fetch(endpoint, {
+	const response = await apiFetch(endpoint, {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({ csvText, commit, tenantId }),
@@ -65,13 +69,15 @@ export function UsersPageContainer({
 				positionResponse,
 				roleResponse,
 			] = await Promise.all([
-				fetch("/api/users").then(requireOkResponse),
-				fetch("/api/organizations").then(requireOkResponse),
-				fetch("/api/positions").then(requireOkResponse),
-				fetch("/api/roles").then(requireOkResponse),
+				apiFetch("/api/users").then(requireOkResponse),
+				apiFetch("/api/organizations").then(requireOkResponse),
+				apiFetch("/api/positions").then(requireOkResponse),
+				apiFetch("/api/roles").then(requireOkResponse),
 			]);
 			if (currentUser.roleKind === "superUser") {
-				const tenantResponse = requireOkResponse(await fetch("/api/tenants"));
+				const tenantResponse = requireOkResponse(
+					await apiFetch("/api/tenants"),
+				);
 				const tenantBody = (await tenantResponse.json()) as {
 					tenants: TenantOption[];
 				};
@@ -166,14 +172,14 @@ export function UsersPageContainer({
 			);
 			setLoaded(true);
 		} catch {
-			setErrorMessage(LIST_LOAD_FAILED_MESSAGE);
+			setErrorMessage(ADMINISTRATION_LOAD_FAILED_MESSAGE);
 		}
 	}, [currentUser.roleKind, permitted]);
 	useEffect(() => {
 		void load();
 	}, [load]);
 	const create = async (input: CreateUserInput) => {
-		const response = await fetch("/api/users", {
+		const response = await apiFetch("/api/users", {
 			method: "POST",
 			headers: { "content-type": "application/json" },
 			body: JSON.stringify({
@@ -203,7 +209,7 @@ export function UsersPageContainer({
 	const update = async (
 		input: UpdateUserInput,
 	): Promise<string | undefined> => {
-		const response = await fetch(`/api/users/${input.userId}`, {
+		const response = await apiFetch(`/api/users/${input.userId}`, {
 			method: "PATCH",
 			headers: { "content-type": "application/json" },
 			body: JSON.stringify({

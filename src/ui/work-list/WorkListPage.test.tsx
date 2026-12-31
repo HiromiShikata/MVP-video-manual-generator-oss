@@ -70,7 +70,7 @@ describe("WorkListPage", () => {
 			/>,
 		);
 		expect(screen.getByRole("alert")).toHaveTextContent(
-			"業務一覧を取得できませんでした",
+			"一覧を読めませんでした。再読み込みしてください。",
 		);
 	});
 });

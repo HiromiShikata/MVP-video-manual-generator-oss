@@ -7,6 +7,7 @@ const renderSettingsPage = (tenantName: string | null = "Tenant") => {
 		onSaveDisplayName: vi.fn(),
 		onSavePassword: vi.fn(),
 		onSaveTenantName: vi.fn(),
+		onSignOut: vi.fn(),
 	};
 	render(
 		<SettingsPage
@@ -22,6 +23,32 @@ const renderSettingsPage = (tenantName: string | null = "Tenant") => {
 };
 
 describe("SettingsPage", () => {
+	it("signs the user out from the settings page", () => {
+		const handlers = renderSettingsPage();
+		fireEvent.click(screen.getByRole("button", { name: "ログアウト" }));
+		expect(handlers.onSignOut).toHaveBeenCalledOnce();
+	});
+
+	it("shows the sign-out failure sentence in an alert", () => {
+		render(
+			<SettingsPage
+				displayName="Alice"
+				tenantName="Tenant"
+				displayNameErrorCode={null}
+				passwordErrorCode={null}
+				tenantNameErrorCode={null}
+				onSaveDisplayName={vi.fn()}
+				onSavePassword={vi.fn()}
+				onSaveTenantName={vi.fn()}
+				onSignOut={vi.fn()}
+				signOutErrorMessage="操作できませんでした。もう一度操作してください。"
+			/>,
+		);
+		expect(screen.getByRole("alert")).toHaveTextContent(
+			"操作できませんでした。もう一度操作してください。",
+		);
+	});
+
 	it("submits display name, password, and tenant name values", () => {
 		const handlers = renderSettingsPage();
 		fireEvent.change(screen.getByLabelText("表示名"), {
@@ -55,6 +82,7 @@ describe("SettingsPage", () => {
 	it("shows loaded values when the props change after mount", () => {
 		const { rerender } = render(
 			<SettingsPage
+				onSignOut={vi.fn()}
 				displayName=""
 				tenantName={null}
 				displayNameErrorCode={null}
@@ -68,6 +96,7 @@ describe("SettingsPage", () => {
 
 		rerender(
 			<SettingsPage
+				onSignOut={vi.fn()}
 				displayName="Alice"
 				tenantName="Tenant"
 				displayNameErrorCode={null}
@@ -94,6 +123,7 @@ describe("SettingsPage", () => {
 		] as const;
 		const { rerender } = render(
 			<SettingsPage
+				onSignOut={vi.fn()}
 				displayName="Alice"
 				tenantName="Tenant"
 				displayNameErrorCode={null}
@@ -108,6 +138,7 @@ describe("SettingsPage", () => {
 		for (const [code, expectedText] of errorCases) {
 			rerender(
 				<SettingsPage
+					onSignOut={vi.fn()}
 					displayName="Alice"
 					tenantName="Tenant"
 					displayNameErrorCode={code}

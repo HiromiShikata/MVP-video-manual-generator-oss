@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { WorkListGetResult } from "../../usecase/workList/WorkListGetUseCase";
+import { apiFetch } from "../app/apiFetch";
 
 export type WorkListState = {
 	loading: boolean;
@@ -12,7 +13,9 @@ type WorkListFetcher = (
 	init?: RequestInit,
 ) => Promise<Response>;
 
-export const useWorks = (fetcher: WorkListFetcher = fetch): WorkListState => {
+export const useWorks = (
+	fetcher: WorkListFetcher = apiFetch,
+): WorkListState => {
 	const [state, setState] = useState<WorkListState>({
 		loading: true,
 		error: null,
