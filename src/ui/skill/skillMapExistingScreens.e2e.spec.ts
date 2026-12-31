@@ -135,7 +135,7 @@ test.describe("existing screens with the skill-map feature flag on", () => {
 		page,
 		browser,
 	}) => {
-		const skillName = "E2E 月次締めのスキル";
+		const skillName = "E2E 棚卸し手順のスキル";
 		const questionText = "E2E 締め日はいつですか";
 		const answerText = "E2E 毎月末日です";
 
