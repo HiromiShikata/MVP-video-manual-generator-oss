@@ -138,6 +138,46 @@ describe("ManualPage with the skill-map flag on", () => {
 		);
 	});
 
+	it("does not show a question asked on an older manual version under the latest version's step", async () => {
+		const olderQuestion = {
+			...question,
+			manualQuestionId: "question-old",
+			manualVersionNumber: 2,
+			questionText: "古い版の質問",
+		};
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			const requestUrl = input instanceof Request ? input.url : String(input);
+			if (requestUrl.endsWith("/api/manuals"))
+				return Response.json([
+					{ manualId: "manual-1", workId: "work-1", workName: "請求書の登録" },
+				]);
+			if (requestUrl.endsWith("/api/manual-reading-statuses"))
+				return Response.json({
+					readingStatuses: [
+						{
+							manualId: "manual-1",
+							currentVersionNumber: 3,
+							viewerReadAt: null,
+						},
+					],
+				});
+			if (requestUrl.endsWith("/api/manuals/manual-1/reading-status"))
+				return Response.json({ currentVersionNumber: 3, viewerReadAt: null });
+			if (requestUrl.endsWith("/api/manuals/manual-1/questions"))
+				return Response.json({ questions: [olderQuestion, question] });
+			if (requestUrl.endsWith("/api/manuals/manual-1"))
+				return Response.json(manualDetail);
+			if (requestUrl.endsWith("/api/manuals/manual-1/video"))
+				return new Response(null, { status: 404 });
+			throw new Error(`unexpected request ${requestUrl}`);
+		});
+		render(<ManualPage selectedManualId="manual-1" skillMapEnabled />);
+		await waitFor(() =>
+			expect(screen.getByText("どのフォルダを開くか")).toBeInTheDocument(),
+		);
+		expect(screen.queryByText("古い版の質問")).toBeNull();
+	});
+
 	it.each([
 		{
 			name: "reading status request fails",

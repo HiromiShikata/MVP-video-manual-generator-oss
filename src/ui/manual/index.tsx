@@ -370,7 +370,11 @@ export function ManualPage({
 							stepQuestions={
 								skillMapEnabled
 									? {
-											questions: manualQuestions.questions,
+											questions: manualQuestions.questions.filter(
+												(question) =>
+													question.manualVersionNumber ===
+													latestVersion?.manualVersionNumber,
+											),
 											onAskQuestion: (stepNumber, questionText) => {
 												return onAskQuestion(stepNumber, questionText);
 											},
