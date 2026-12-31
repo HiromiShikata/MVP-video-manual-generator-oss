@@ -1,6 +1,11 @@
+import { withEmptyStateFlagOn } from "../EmptyListLine";
 import { UsersPage } from "./UsersPage";
 
-export default { title: "Pages/UsersPage", component: UsersPage };
+export default {
+	title: "Pages/UsersPage",
+	component: UsersPage,
+	decorators: [withEmptyStateFlagOn],
+};
 
 export const Default = {
 	args: {
@@ -48,5 +53,12 @@ export const Default = {
 		userEditEnabled: true,
 		canEditUsers: true,
 		onUpdateUser: async () => undefined,
+	},
+};
+
+export const Empty = {
+	args: {
+		users: [],
+		tenants: [{ tenantId: "tenant-1", tenantName: "Tenant One" }],
 	},
 };

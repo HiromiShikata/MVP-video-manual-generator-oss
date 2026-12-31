@@ -1,5 +1,10 @@
+import { withEmptyStateFlagOn } from "../EmptyListLine";
 import { RolesPage } from "./RolesPage";
-export default { title: "Pages/RolesPage", component: RolesPage };
+export default {
+	title: "Pages/RolesPage",
+	component: RolesPage,
+	decorators: [withEmptyStateFlagOn],
+};
 export const Default = {
 	args: {
 		roles: [
@@ -10,6 +15,13 @@ export const Default = {
 				permissionCodes: ["registerUser"] as const,
 			},
 		],
+		tenants: [{ tenantId: "tenant-1", tenantName: "Tenant One" }],
+	},
+};
+
+export const Empty = {
+	args: {
+		roles: [],
 		tenants: [{ tenantId: "tenant-1", tenantName: "Tenant One" }],
 	},
 };

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import type { WorkListGetResult } from "../../usecase/workList/WorkListGetUseCase";
+import { withEmptyStateFlagOn } from "../EmptyListLine";
 import { WorkListPage } from "./WorkListPage";
 
 const analyzedData: Extract<WorkListGetResult, { status: "analyzed" }> = {
@@ -30,6 +31,7 @@ const analyzedData: Extract<WorkListGetResult, { status: "analyzed" }> = {
 const workListPageMeta = {
 	title: "Work List/WorkListPage",
 	component: WorkListPage,
+	decorators: [withEmptyStateFlagOn],
 } satisfies Meta<typeof WorkListPage>;
 
 export default workListPageMeta;
@@ -37,6 +39,14 @@ type WorkListPageStory = StoryObj<typeof workListPageMeta>;
 
 export const Screen04Analyzed: WorkListPageStory = {
 	args: { loading: false, error: null, data: analyzedData },
+};
+
+export const Screen06AnalyzedEmpty: WorkListPageStory = {
+	args: {
+		loading: false,
+		error: null,
+		data: { ...analyzedData, rows: [] },
+	},
 };
 
 export const Screen05BeforeAnalysis: WorkListPageStory = {
