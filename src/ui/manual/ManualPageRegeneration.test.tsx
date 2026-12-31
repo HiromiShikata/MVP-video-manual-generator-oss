@@ -162,7 +162,7 @@ describe("ManualPage feedback and regeneration", () => {
 		await waitFor(() =>
 			expect(
 				screen.getByText(
-					"作り直しに失敗しました。少し時間をおいて、フィードバックをもう一度送信してください。",
+					"作り直しに失敗したため、少し時間をおいて、フィードバックをもう一度送信してください。",
 				),
 			).toBeInTheDocument(),
 		);
@@ -228,7 +228,7 @@ describe("ManualPage feedback and regeneration", () => {
 			await Promise.resolve();
 		});
 		expect(screen.getByRole("alert")).toHaveTextContent(
-			"作り直しに失敗しました。少し時間をおいて、フィードバックをもう一度送信してください。",
+			"作り直しに失敗したため、少し時間をおいて、フィードバックをもう一度送信してください。",
 		);
 		expect(screen.queryByText(/作り直しています/)).toBeNull();
 	});
