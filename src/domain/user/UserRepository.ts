@@ -17,4 +17,5 @@ export interface UserRepository {
 		userId: UserId;
 		passwordHash: string;
 	}): Promise<void>;
+	saveUsers(entries: { user: User; passwordHash: string }[]): Promise<void>;
 }

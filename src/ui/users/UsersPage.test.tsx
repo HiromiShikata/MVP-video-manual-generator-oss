@@ -611,4 +611,35 @@ describe("users page", () => {
 			fetchMock.mockRestore();
 		}
 	});
+
+	it("keeps the original header markup when bulk upload is off", () => {
+		render(
+			<UsersPage
+				users={[
+					{
+						displayName: "Alice",
+						loginEmail: "alice@example.com",
+						organizationNames: ["Sales"],
+						positionNames: ["Manager"],
+						roleName: "Owner",
+						todayUsageCount: 7,
+						accountStatus: "active",
+					},
+				]}
+			/>,
+		);
+		const header = screen.getByRole("heading", {
+			name: "ユーザー",
+		}).parentElement;
+		expect(header).toHaveClass(
+			"mb-6",
+			"flex",
+			"items-center",
+			"justify-between",
+		);
+		expect(header).not.toHaveClass("flex-wrap", "gap-3");
+		expect(
+			screen.getByRole("button", { name: "ユーザーを追加" }).parentElement,
+		).toBe(header);
+	});
 });

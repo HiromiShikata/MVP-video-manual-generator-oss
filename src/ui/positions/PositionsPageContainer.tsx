@@ -1,13 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
+import { positionCsvColumns } from "../../application/bulkImport/positionCsv";
+import { BulkUploadPanel } from "../bulk-upload/BulkUploadPanel";
+import { bulkDisplayColumns } from "../bulk-upload/bulkDisplayColumns";
+import { canManageBulkUpload } from "../bulk-upload/canManageBulkUpload";
 import type { CurrentUser } from "../currentUser";
 import { useEmptyStateFlag } from "../EmptyListLine";
 import { LIST_LOAD_FAILED_MESSAGE, requireOkResponseWhen } from "../listLoad";
 import type { TenantOption } from "../users/UsersPage";
+import { sendBulkImport } from "../users/UsersPageContainer";
 import { type PositionRow, PositionsPage } from "./PositionsPage";
 export function PositionsPageContainer({
 	currentUser,
+	bulkUploadEnabled = false,
 }: {
 	currentUser: CurrentUser;
+	bulkUploadEnabled?: boolean;
 }) {
 	const [positions, setPositions] = useState<PositionRow[]>([]);
 	const [tenants, setTenants] = useState<TenantOption[] | undefined>();
@@ -59,9 +66,38 @@ export function PositionsPageContainer({
 	useEffect(() => {
 		void load();
 	}, [load]);
+	const importTenantId =
+		currentUser.roleKind === "superUser" ? currentUser.tenantId : undefined;
 	return (
 		<PositionsPage
+			headerActions={
+				bulkUploadEnabled && canManageBulkUpload(currentUser) ? (
+					<BulkUploadPanel
+						resource="positions"
+						displayColumns={bulkDisplayColumns.positions}
+						columns={positionCsvColumns}
+						onValidate={(csvText) =>
+							sendBulkImport(
+								"/api/positions/import",
+								csvText,
+								false,
+								importTenantId,
+							)
+						}
+						onRegister={(csvText) =>
+							sendBulkImport(
+								"/api/positions/import",
+								csvText,
+								true,
+								importTenantId,
+							)
+						}
+						onRegistered={() => void load()}
+					/>
+				) : undefined
+			}
 			positions={positions}
+			bulkUploadEnabled={bulkUploadEnabled}
 			loaded={loaded}
 			onCreatePosition={async (input) => {
 				const response = await fetch("/api/positions", {

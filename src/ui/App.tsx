@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
 	BRAND_FEATURE_FLAG,
+	BULK_UPLOAD_FEATURE_FLAG,
 	EMPTY_STATE_FEATURE_FLAG,
 	MANUAL_FEATURE_FLAG,
 	RECORDING_FEATURE_FLAG,
@@ -35,11 +36,13 @@ export function App({
 	workSharingEnabled,
 	manualEnabled,
 	recordingEnabled,
+	bulkUploadEnabled,
 }: {
 	initialUser?: CurrentUser | null;
 	workSharingEnabled?: boolean;
 	manualEnabled?: boolean;
 	recordingEnabled?: boolean;
+	bulkUploadEnabled?: boolean;
 }) {
 	const { user, setUser, loaded } = useCurrentUser(initialUser);
 	const { activeRoute, activeDetailId, navigateTo } = useAppRoute();
@@ -50,7 +53,8 @@ export function App({
 		if (
 			workSharingEnabled !== undefined ||
 			manualEnabled !== undefined ||
-			recordingEnabled !== undefined
+			recordingEnabled !== undefined ||
+			bulkUploadEnabled !== undefined
 		)
 			return;
 		let active = true;
@@ -72,7 +76,7 @@ export function App({
 		return () => {
 			active = false;
 		};
-	}, [manualEnabled, recordingEnabled, workSharingEnabled]);
+	}, [bulkUploadEnabled, manualEnabled, recordingEnabled, workSharingEnabled]);
 	const enabledFeatureFlags = loadedFeatureFlags ?? [];
 	const brandEnabled = enabledFeatureFlags.includes(BRAND_FEATURE_FLAG);
 	useBrandTheme(brandEnabled);
@@ -115,6 +119,8 @@ export function App({
 		activeRoute === "manuals";
 	const recordingFeatureEnabled =
 		recordingEnabled ?? enabledFeatureFlags.includes(RECORDING_FEATURE_FLAG);
+	const bulkUploadFeatureEnabled =
+		bulkUploadEnabled ?? enabledFeatureFlags.includes(BULK_UPLOAD_FEATURE_FLAG);
 	const recordingScreenShown =
 		recordingFeatureEnabled && activeRoute === "recordings";
 	const settingsScreenShown = settingsEnabled && activeRoute === "settings";
@@ -150,13 +156,20 @@ export function App({
 						userEditEnabled={enabledFeatureFlags.includes(
 							USER_EDIT_FEATURE_FLAG,
 						)}
+						bulkUploadEnabled={bulkUploadFeatureEnabled}
 					/>
 				) : null}
 				{activeRoute === "organizations" ? (
-					<OrganizationsPageContainer currentUser={user} />
+					<OrganizationsPageContainer
+						currentUser={user}
+						bulkUploadEnabled={bulkUploadFeatureEnabled}
+					/>
 				) : null}
 				{activeRoute === "positions" ? (
-					<PositionsPageContainer currentUser={user} />
+					<PositionsPageContainer
+						currentUser={user}
+						bulkUploadEnabled={bulkUploadFeatureEnabled}
+					/>
 				) : null}
 				{activeRoute === "roles" ? (
 					<RolesPageContainer currentUser={user} />

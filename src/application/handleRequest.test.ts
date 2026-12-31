@@ -53,6 +53,9 @@ class FakeDependencies {
 	savedUsers: { user: User; passwordHash: string }[] = [];
 	updatedUsers: User[] = [];
 	savedRoles: Role[] = [];
+	savedUserBatches: unknown[][] = [];
+	savedOrganizationBatches: unknown[][] = [];
+	savedPositionBatches: unknown[][] = [];
 	readonly now = () => "2026-12-23T12:00:00Z" as UtcIso8601;
 
 	asDependencies(): ApplicationDependencies {
@@ -80,6 +83,9 @@ class FakeDependencies {
 						candidate.userId === user.userId ? user : candidate,
 					);
 				},
+				saveUsers: async (entries) => {
+					this.savedUserBatches.push(entries);
+				},
 			},
 			sessionRepository: {
 				saveSession: async (session) => {
@@ -105,6 +111,9 @@ class FakeDependencies {
 				saveOrganization: async (organization) => {
 					this.organizations.push(organization);
 				},
+				saveOrganizations: async (entries) => {
+					this.savedOrganizationBatches.push(entries);
+				},
 			},
 			positionRepository: {
 				listPositions: async ({ tenantId }) =>
@@ -115,6 +124,9 @@ class FakeDependencies {
 							),
 				savePosition: async (position) => {
 					this.positions.push(position);
+				},
+				savePositions: async (entries) => {
+					this.savedPositionBatches.push(entries);
 				},
 			},
 			roleRepository: {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { EmptyListLine, useEmptyStateFlag } from "../EmptyListLine";
 import { UserEditDialog } from "./UserEditDialog";
 export type UserRow = {
@@ -45,6 +45,7 @@ export function UsersPage({
 	tenants,
 	onCreateUser,
 	errorMessage,
+	headerActions,
 	userEditEnabled = false,
 	canEditUsers = false,
 	onUpdateUser,
@@ -57,6 +58,7 @@ export function UsersPage({
 	tenants?: TenantOption[];
 	onCreateUser?: (input: CreateUserInput) => void;
 	errorMessage?: string;
+	headerActions?: ReactNode;
 	userEditEnabled?: boolean;
 	canEditUsers?: boolean;
 	onUpdateUser?: (input: UpdateUserInput) => Promise<string | undefined>;
@@ -90,18 +92,34 @@ export function UsersPage({
 	];
 	const update = (field: keyof CreateUserInput, value: string) =>
 		setForm((current) => ({ ...current, [field]: value }));
+	const addUserButton = (
+		<button
+			type="button"
+			className="rounded-md bg-neutral-800 px-4 py-2 text-sm text-white"
+			onClick={() => setFormOpen(true)}
+		>
+			<span aria-hidden="true">＋ </span>ユーザーを追加
+		</button>
+	);
 	return (
 		<section>
 			{errorMessage ? <div role="alert">{errorMessage}</div> : null}
-			<div className="mb-6 flex items-center justify-between">
+			<div
+				className={
+					headerActions === undefined
+						? "mb-6 flex items-center justify-between"
+						: "mb-6 flex flex-wrap items-center justify-between gap-3"
+				}
+			>
 				<h1 className="text-2xl font-semibold">ユーザー</h1>
-				<button
-					type="button"
-					className="rounded-md bg-neutral-800 px-4 py-2 text-sm text-white"
-					onClick={() => setFormOpen(true)}
-				>
-					<span aria-hidden="true">＋ </span>ユーザーを追加
-				</button>
+				{headerActions === undefined ? (
+					addUserButton
+				) : (
+					<div className="flex flex-wrap items-center gap-3">
+						{headerActions}
+						{addUserButton}
+					</div>
+				)}
 			</div>
 			{formOpen ? (
 				<form
