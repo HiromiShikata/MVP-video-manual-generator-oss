@@ -226,8 +226,11 @@ export function ManualPage({
 			setActionErrorMessage(messageOf(error));
 		}
 	};
-	const onAskQuestion = async (stepNumber: number, questionText: string) => {
-		if (latestVersion === null) return;
+	const onAskQuestion = async (
+		stepNumber: number,
+		questionText: string,
+	): Promise<boolean> => {
+		if (latestVersion === null) return false;
 		try {
 			await manualQuestions.ask({
 				manualVersionNumber: latestVersion.manualVersionNumber,
@@ -235,19 +238,23 @@ export function ManualPage({
 				questionText,
 			});
 			setActionErrorMessage(null);
+			return true;
 		} catch (error) {
 			setActionErrorMessage(messageOf(error));
+			return false;
 		}
 	};
 	const onAnswerQuestion = async (
 		manualQuestionId: string,
 		answerText: string,
-	) => {
+	): Promise<boolean> => {
 		try {
 			await manualQuestions.answer(manualQuestionId, answerText);
 			setActionErrorMessage(null);
+			return true;
 		} catch (error) {
 			setActionErrorMessage(messageOf(error));
+			return false;
 		}
 	};
 	const onVoiceReuseChange = async (voiceReuseAllowed: boolean) => {
@@ -365,10 +372,10 @@ export function ManualPage({
 									? {
 											questions: manualQuestions.questions,
 											onAskQuestion: (stepNumber, questionText) => {
-												void onAskQuestion(stepNumber, questionText);
+												return onAskQuestion(stepNumber, questionText);
 											},
 											onAnswerQuestion: (manualQuestionId, answerText) => {
-												void onAnswerQuestion(manualQuestionId, answerText);
+												return onAnswerQuestion(manualQuestionId, answerText);
 											},
 										}
 									: undefined

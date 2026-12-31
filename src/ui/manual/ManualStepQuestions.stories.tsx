@@ -5,8 +5,8 @@ const meta = {
 	title: "Manual/ManualStepQuestions",
 	component: ManualStepQuestions,
 	args: {
-		onAskQuestion: () => undefined,
-		onAnswerQuestion: () => undefined,
+		onAskQuestion: async () => true,
+		onAnswerQuestion: async () => true,
 	},
 } satisfies Meta<typeof ManualStepQuestions>;
 

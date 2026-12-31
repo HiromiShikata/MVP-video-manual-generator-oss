@@ -19,8 +19,11 @@ export type ManualStepQuestionItem = {
 
 export type ManualStepQuestionsProperties = {
 	questions: ManualStepQuestionItem[];
-	onAskQuestion: (questionText: string) => void;
-	onAnswerQuestion: (manualQuestionId: string, answerText: string) => void;
+	onAskQuestion: (questionText: string) => Promise<boolean>;
+	onAnswerQuestion: (
+		manualQuestionId: string,
+		answerText: string,
+	) => Promise<boolean>;
 };
 
 const questionTag = (label: string) => (
@@ -32,7 +35,7 @@ const questionTag = (label: string) => (
 function ManualQuestionAnswerForm({
 	onAnswer,
 }: {
-	onAnswer: (answerText: string) => void;
+	onAnswer: (answerText: string) => Promise<boolean>;
 }) {
 	const [draftText, setDraftText] = useState("");
 	return (
@@ -46,9 +49,8 @@ function ManualQuestionAnswerForm({
 			<div className="flex justify-end">
 				<Button
 					disabled={draftText.trim() === ""}
-					onClick={() => {
-						onAnswer(draftText);
-						setDraftText("");
+					onClick={async () => {
+						if (await onAnswer(draftText)) setDraftText("");
 					}}
 					type="button"
 				>
@@ -110,8 +112,8 @@ export function ManualStepQuestions({
 					<div className="flex justify-end">
 						<Button
 							disabled={draftText.trim() === ""}
-							onClick={() => {
-								onAskQuestion(draftText);
+							onClick={async () => {
+								if (!(await onAskQuestion(draftText))) return;
 								setDraftText("");
 								setIsQuestionFormOpen(false);
 							}}

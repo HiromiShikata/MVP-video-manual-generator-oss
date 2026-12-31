@@ -57,8 +57,8 @@ export const WithSkillMap = {
 					canAnswer: false,
 				},
 			],
-			onAskQuestion: () => undefined,
-			onAnswerQuestion: () => undefined,
+			onAskQuestion: async () => true,
+			onAnswerQuestion: async () => true,
 		},
 	},
 };

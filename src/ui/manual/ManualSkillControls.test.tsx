@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ManualReadingControl } from "./ManualReadingControl";
 import {
@@ -62,8 +62,8 @@ describe("ManualStepQuestions", () => {
 	it("shows the question with its answer and no answer form when answered", () => {
 		render(
 			<ManualStepQuestions
-				onAnswerQuestion={() => undefined}
-				onAskQuestion={() => undefined}
+				onAnswerQuestion={async () => true}
+				onAskQuestion={async () => true}
 				questions={[answeredQuestion]}
 			/>,
 		);
@@ -79,8 +79,8 @@ describe("ManualStepQuestions", () => {
 	it("shows the answer form only for an open question the viewer can answer", () => {
 		render(
 			<ManualStepQuestions
-				onAnswerQuestion={() => undefined}
-				onAskQuestion={() => undefined}
+				onAnswerQuestion={async () => true}
+				onAskQuestion={async () => true}
 				questions={[openQuestion, readOnlyOpenQuestion]}
 			/>,
 		);
@@ -92,7 +92,7 @@ describe("ManualStepQuestions", () => {
 		render(
 			<ManualStepQuestions
 				onAnswerQuestion={onAnswerQuestion}
-				onAskQuestion={() => undefined}
+				onAskQuestion={async () => true}
 				questions={[openQuestion]}
 			/>,
 		);
@@ -106,11 +106,11 @@ describe("ManualStepQuestions", () => {
 		);
 	});
 
-	it("disables asking while the draft is blank and asks with the trimmed text", () => {
-		const onAskQuestion = vi.fn();
+	it("disables asking while the draft is blank and asks with the trimmed text", async () => {
+		const onAskQuestion = vi.fn(async () => true);
 		render(
 			<ManualStepQuestions
-				onAnswerQuestion={() => undefined}
+				onAnswerQuestion={async () => true}
 				onAskQuestion={onAskQuestion}
 				questions={[]}
 			/>,
@@ -127,6 +127,8 @@ describe("ManualStepQuestions", () => {
 		expect(submitButton).toBeEnabled();
 		fireEvent.click(submitButton);
 		expect(onAskQuestion).toHaveBeenCalledWith("  どこに申請するか  ");
-		expect(screen.queryByRole("textbox", { name: "質問" })).toBeNull();
+		await waitFor(() =>
+			expect(screen.queryByRole("textbox", { name: "質問" })).toBeNull(),
+		);
 	});
 });

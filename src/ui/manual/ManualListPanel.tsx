@@ -37,6 +37,7 @@ export function ManualListPanel({
 	onSelect,
 	showReadingStatus = false,
 }: ManualListPanelProperties) {
+	if (showReadingStatus && items.length === 0) return null;
 	return (
 		<nav
 			aria-label="マニュアル一覧"

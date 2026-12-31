@@ -45,8 +45,14 @@ export type ManualDocumentScreenProperties = {
 	};
 	stepQuestions?: {
 		questions: ManualStepQuestionItem[];
-		onAskQuestion: (stepNumber: number, questionText: string) => void;
-		onAnswerQuestion: (manualQuestionId: string, answerText: string) => void;
+		onAskQuestion: (
+			stepNumber: number,
+			questionText: string,
+		) => Promise<boolean>;
+		onAnswerQuestion: (
+			manualQuestionId: string,
+			answerText: string,
+		) => Promise<boolean>;
 	};
 };
 

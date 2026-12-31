@@ -3,6 +3,7 @@ import {
 	fireEvent,
 	render,
 	screen,
+	waitFor,
 	within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -114,8 +115,8 @@ describe("ManualDocumentScreen", () => {
 		);
 	});
 
-	it("keeps each skill-map question form closed until its step is selected", () => {
-		const onAskQuestion = vi.fn();
+	it("keeps each skill-map question form closed until its step is selected", async () => {
+		const onAskQuestion = vi.fn(async () => true);
 		render(
 			<ManualDocumentScreen
 				{...properties()}
@@ -152,7 +153,9 @@ describe("ManualDocumentScreen", () => {
 				.at(-1) as HTMLElement,
 		);
 		expect(onAskQuestion).toHaveBeenCalledWith(1, "確認したいこと");
-		expect(screen.queryByRole("textbox", { name: "質問" })).toBeNull();
+		await waitFor(() =>
+			expect(screen.queryByRole("textbox", { name: "質問" })).toBeNull(),
+		);
 	});
 
 	it("uses the skill-map layout for wide manual pages", () => {
