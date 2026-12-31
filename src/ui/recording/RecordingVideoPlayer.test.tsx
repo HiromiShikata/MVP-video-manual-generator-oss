@@ -76,6 +76,20 @@ describe("RecordingVideoPlayer", () => {
 		);
 	});
 
+	it("puts the seek track on its own first row on narrow screens", () => {
+		render(
+			<RecordingVideoPlayer
+				source="/recording.webm"
+				durationSeconds={280692}
+			/>,
+		);
+		const toolbar = screen.getByRole("toolbar", { name: "動画操作" });
+		const slider = screen.getByRole("slider", { name: "再生位置" });
+
+		expect(toolbar).toHaveClass("flex-wrap");
+		expect(slider).toHaveClass("max-sm:order-first", "max-sm:basis-full");
+	});
+
 	it("formats current time and follows video events", () => {
 		const { container } = render(
 			<RecordingVideoPlayer
