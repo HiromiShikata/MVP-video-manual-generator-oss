@@ -527,30 +527,17 @@ describe("manualGenerate", () => {
 			expect(writes).toEqual([]);
 		});
 
-		it("fails with stepSharingFrame and saves nothing when a frameless step separates two steps that share a frame", async () => {
-			const { dependencies, writes, stepWriterCalls } = createFakes({
-				recordingFrames: [frameAt(RECORDING_ID, 15)],
+		it("merges a frameless step into the preceding step with an image", async () => {
+			const {
+				dependencies,
+				writes,
+				savedDocuments,
+				stepWriterCalls,
+			} = createFakes({
+				recordingFrames: [frameAt(RECORDING_ID, 15), frameAt(RECORDING_ID, 20)],
 				drafts: [
-					stepDraft([openStep, noFrameStep, selectStep]),
-					stepDraft([openStep, noFrameStep, selectStep]),
-				],
-				stepScenesEnabled: true,
-			});
-
-			await expect(manualGenerate(dependencies)(request)).resolves.toEqual({
-				status: "error",
-				reason: "stepSharingFrame",
-			});
-			expect(stepWriterCalls).toHaveLength(2);
-			expect(writes).toEqual([]);
-		});
-
-		it("drops a step that still has no frame after the retry and saves the other steps", async () => {
-			const { dependencies, savedDocuments, stepWriterCalls } = createFakes({
-				recordingFrames: [frameAt(RECORDING_ID, 15)],
-				drafts: [
-					stepDraft([openStep, noFrameStep]),
-					stepDraft([openStep, noFrameStep]),
+					stepDraft([openStep, noFrameStep, confirmStep]),
+					stepDraft([openStep, noFrameStep, confirmStep]),
 				],
 				stepScenesEnabled: true,
 			});
@@ -559,11 +546,116 @@ describe("manualGenerate", () => {
 
 			expect(result).toMatchObject({ status: "ok" });
 			expect(stepWriterCalls).toHaveLength(2);
+			expect(writes).toEqual([
+				"saveManual",
+				"saveManualVersion",
+				"saveManualDocument",
+			]);
 			expect(savedDocuments[0]).toMatchObject({
 				steps: [
 					{
 						stepNumber: 1,
-						heading: "Open the menu",
+						heading: "Open the menu・Confirm",
+						instruction: "Open the menu\nConfirm",
+						sceneRecordingId: RECORDING_ID,
+						sceneRecordingOffsetSeconds: 15,
+					},
+					{
+						stepNumber: 2,
+						heading: "Confirm",
+						sceneRecordingId: RECORDING_ID,
+						sceneRecordingOffsetSeconds: 20,
+					},
+				],
+			});
+		});
+
+		it("keeps several consecutive frameless steps in the preceding step", async () => {
+			const secondNoFrameStep = {
+				...noFrameStep,
+				heading: "Explain",
+				instruction: "Explain",
+			};
+			const { dependencies, savedDocuments } = createFakes({
+				recordingFrames: [frameAt(RECORDING_ID, 15), frameAt(RECORDING_ID, 20)],
+				drafts: [
+					stepDraft([openStep, noFrameStep, secondNoFrameStep, confirmStep]),
+					stepDraft([openStep, noFrameStep, secondNoFrameStep, confirmStep]),
+				],
+				stepScenesEnabled: true,
+			});
+
+			await manualGenerate(dependencies)(request);
+
+			expect(savedDocuments[0]).toMatchObject({
+				steps: [
+					{
+						stepNumber: 1,
+						heading: "Open the menu・Confirm・Explain",
+						instruction: "Open the menu\nConfirm\nExplain",
+						sceneRecordingId: RECORDING_ID,
+						sceneRecordingOffsetSeconds: 15,
+					},
+					{ stepNumber: 2, sceneRecordingOffsetSeconds: 20 },
+				],
+			});
+		});
+
+		it("merges a frameless step at the start into the following step with an image", async () => {
+			const startNoFrameStep = {
+				...noFrameStep,
+				heading: "Explain",
+				instruction: "Explain",
+			};
+			const { dependencies, savedDocuments } = createFakes({
+				recordingFrames: [frameAt(RECORDING_ID, 15)],
+				drafts: [
+					stepDraft([startNoFrameStep, openStep]),
+					stepDraft([startNoFrameStep, openStep]),
+				],
+				stepScenesEnabled: true,
+			});
+
+			const result = await manualGenerate(dependencies)(request);
+
+			expect(result).toMatchObject({ status: "ok" });
+			expect(savedDocuments[0]).toMatchObject({
+				steps: [
+					{
+						stepNumber: 1,
+						heading: "Explain・Open the menu",
+						instruction: "Explain\nOpen the menu",
+						sceneRecordingId: RECORDING_ID,
+						sceneRecordingOffsetSeconds: 15,
+					},
+				],
+			});
+		});
+
+		it("merges a frame, frameless step, and the same frame into one step", async () => {
+			const repeatedFrameStep = {
+				...selectStep,
+				heading: "Select",
+				instruction: "Select",
+			};
+			const { dependencies, savedDocuments } = createFakes({
+				recordingFrames: [frameAt(RECORDING_ID, 15)],
+				drafts: [
+					stepDraft([openStep, noFrameStep, repeatedFrameStep]),
+					stepDraft([openStep, noFrameStep, repeatedFrameStep]),
+				],
+				stepScenesEnabled: true,
+			});
+
+			const result = await manualGenerate(dependencies)(request);
+
+			expect(result).toMatchObject({ status: "ok" });
+			expect(savedDocuments[0]).toMatchObject({
+				steps: [
+					{
+						stepNumber: 1,
+						heading: "Open the menu・Confirm・Select",
+						instruction: "Open the menu\nConfirm\nSelect",
 						sceneRecordingId: RECORDING_ID,
 						sceneRecordingOffsetSeconds: 15,
 					},
