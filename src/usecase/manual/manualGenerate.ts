@@ -355,20 +355,24 @@ export const manualGenerate =
 				rejectedSteps,
 			});
 			if (
-				stepScenesEnabled &&
-				draft.steps.some((step) => step.sceneRecordingId === null)
-			)
-				return { status: "error", reason: "stepWithoutFrame" };
-			if (
 				draft.steps.some((step) => !isStepInsideOccurrences(step, source)) ||
 				(stepScenesEnabled &&
 					frames !== undefined &&
-					draft.steps.some((step) => !isStepOnSuppliedFrame(step, frames)))
+					draft.steps.some(
+						(step) =>
+							step.sceneRecordingId !== null &&
+							!isStepOnSuppliedFrame(step, frames),
+					))
 			)
 				return { status: "error", reason: "stepOutsideOccurrence" };
 		}
 		if (stepScenesEnabled) {
-			const merged = mergeAdjacentStepsSharingFrame(draft.steps);
+			const stepsWithFrame = draft.steps.filter(
+				(step) => step.sceneRecordingId !== null,
+			);
+			if (stepsWithFrame.length === 0)
+				return { status: "error", reason: "stepWithoutFrame" };
+			const merged = mergeAdjacentStepsSharingFrame(stepsWithFrame);
 			if (merged.status === "error")
 				return { status: "error", reason: merged.reason };
 			draft = { ...draft, steps: merged.steps };
