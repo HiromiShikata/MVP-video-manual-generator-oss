@@ -545,6 +545,91 @@ describe("skill map use cases", () => {
 		expect(person).toMatchObject({ confirmed: { skillLevel: 3 } });
 	});
 
+	it("returns only the assessments and self reports of the requested skill in assessment history, newest first", async () => {
+		const staff = makeUser("staff");
+		const managerViewer = {
+			...viewer,
+			userOrganizations: [],
+			roleIds: ["manager-role"],
+			userOrganizationPositions: [
+				{
+					userId: "viewer",
+					organizationId: "organization",
+					positionId: "senior",
+				},
+			],
+		} as User;
+		const fixture = detailDependencies({
+			viewer: managerViewer,
+			users: [managerViewer, staff],
+			roles: [managerRole],
+			fixturePositions: positions,
+		});
+		const otherSkill = { ...makeSkill(), skillId: "skill-2" } as Skill;
+		fixture.deps.skillRepository.skills.push(otherSkill);
+		const assessment = (
+			skillAssessmentId: string,
+			skillId: string,
+			assessmentKind: "supervisorConfirmation" | "selfReport",
+			skillLevel: number,
+			assessedAt: string,
+		): SkillAssessment =>
+			({
+				skillAssessmentId,
+				skillId,
+				assessedUserId: staff.userId,
+				assessorUserId:
+					assessmentKind === "selfReport" ? staff.userId : managerViewer.userId,
+				assessmentKind,
+				skillLevel,
+				commentText: "",
+				assessedAt,
+			}) as SkillAssessment;
+		fixture.assessmentRepository.assessments.push(
+			assessment(
+				"a1",
+				"skill-1",
+				"supervisorConfirmation",
+				2,
+				"2026-12-01T00:00:00.000Z",
+			),
+			assessment("a2", "skill-1", "selfReport", 1, "2026-12-02T00:00:00.000Z"),
+			assessment(
+				"a3",
+				"skill-2",
+				"supervisorConfirmation",
+				3,
+				"2026-12-03T00:00:00.000Z",
+			),
+			assessment("a4", "skill-2", "selfReport", 2, "2026-12-04T00:00:00.000Z"),
+			assessment(
+				"a5",
+				"skill-1",
+				"supervisorConfirmation",
+				3,
+				"2026-12-05T00:00:00.000Z",
+			),
+		);
+		const detail = await createSkillGetUseCase(fixture.deps)({
+			viewer: managerViewer,
+			skillId: "skill-1",
+		});
+		expect(detail.status).toBe("ok");
+		if (detail.status === "ok") {
+			expect(
+				detail.assessmentHistory.map((item) => [
+					item.skillAssessmentId,
+					item.assessmentKind,
+					item.skillLevel,
+				]),
+			).toEqual([
+				["a5", "supervisorConfirmation", 3],
+				["a2", "selfReport", 1],
+				["a1", "supervisorConfirmation", 2],
+			]);
+		}
+	});
+
 	it("scopes skill detail and list data to visible people", async () => {
 		const managerViewer = {
 			...viewer,
