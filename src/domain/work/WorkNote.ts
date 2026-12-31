@@ -1,0 +1,73 @@
+import { canViewRecording } from "../permission/canViewRecording";
+import type { Position } from "../position/Position";
+import type { Role } from "../role/Role";
+import type { TenantId, UserId, WorkNoteId } from "../shared/ids";
+import type { UtcIso8601 } from "../shared/UtcIso8601";
+import type { User } from "../user/User";
+
+export type WorkNoteInputKind = "text" | "voice";
+
+export interface WorkNote {
+	workNoteId: WorkNoteId;
+	workId: string;
+	tenantId: TenantId;
+	authorUserId: UserId;
+	inputKind: WorkNoteInputKind;
+	noteText: string;
+	createdAt: UtcIso8601;
+}
+
+export type WorkNoteCreationResult =
+	| { status: "ok"; workNote: WorkNote }
+	| { status: "error"; reason: "emptyNoteText" };
+
+export const createWorkNote = (input: {
+	workNoteId: WorkNoteId;
+	workId: string;
+	tenantId: TenantId;
+	authorUserId: UserId;
+	inputKind: WorkNoteInputKind;
+	noteText: string;
+	createdAt: UtcIso8601;
+}): WorkNoteCreationResult => {
+	const noteText = input.noteText.trim();
+	if (noteText === "") return { status: "error", reason: "emptyNoteText" };
+	return {
+		status: "ok",
+		workNote: {
+			workNoteId: input.workNoteId,
+			workId: input.workId,
+			tenantId: input.tenantId,
+			authorUserId: input.authorUserId,
+			inputKind: input.inputKind,
+			noteText,
+			createdAt: input.createdAt,
+		},
+	};
+};
+
+export const canWriteWorkNote = (input: {
+	user: User;
+	roles: Role[];
+}): boolean =>
+	input.user.accountStatus === "active" &&
+	input.roles.some(
+		(role) =>
+			(role.tenantId === null || role.tenantId === input.user.tenantId) &&
+			role.roleId !== undefined &&
+			input.user.roleIds.includes(role.roleId) &&
+			role.permissionCodes.includes("shareKnowledge"),
+	);
+
+export const canViewWorkNote = (input: {
+	viewer: User;
+	noteAuthor: User;
+	positions: Position[];
+	roles: Role[];
+}): boolean =>
+	canViewRecording({
+		viewer: input.viewer,
+		recorder: input.noteAuthor,
+		positions: input.positions,
+		roles: input.roles,
+	});

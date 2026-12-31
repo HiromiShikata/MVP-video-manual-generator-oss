@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { EmptyListLine, useEmptyStateFlag } from "../EmptyListLine";
+import { SingleLineName } from "../object-table/SingleLineName";
 import type { TenantOption } from "../users/UsersPage";
 export type PermissionCode =
 	"shareKnowledge" | "registerUser" | "viewAcrossOrganizations";
@@ -120,7 +121,9 @@ export function RolesPage({
 					<tbody>
 						{roles.map((role) => (
 							<tr key={role.roleId}>
-								<td>{role.roleName}</td>
+								<td>
+									<SingleLineName name={role.roleName} />
+								</td>
 								<td>
 									{permissions.map(([label, code]) =>
 										role.permissionCodes.includes(code) ? (

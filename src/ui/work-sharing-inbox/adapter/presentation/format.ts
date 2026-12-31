@@ -1,5 +1,7 @@
 import type { WorkSharingRequestInboxStatus } from "../../domain/WorkSharingRequestInbox";
 
+export type DateDisplayZone = "utc" | "device";
+
 export const workSharingRequestStatusLabels: Record<
 	WorkSharingRequestInboxStatus,
 	string
@@ -9,17 +11,33 @@ export const workSharingRequestStatusLabels: Record<
 	manualReviewRequested: "マニュアル確認",
 };
 
-export const formatMonthDay = (utcIsoText: string): string => {
+export const formatMonthDay = (
+	utcIsoText: string,
+	zone: DateDisplayZone = "utc",
+): string => {
 	const date = new Date(utcIsoText);
-	const month = String(date.getUTCMonth() + 1).padStart(2, "0");
-	const day = String(date.getUTCDate()).padStart(2, "0");
+	const month = String(
+		(zone === "device" ? date.getMonth() : date.getUTCMonth()) + 1,
+	).padStart(2, "0");
+	const day = String(
+		zone === "device" ? date.getDate() : date.getUTCDate(),
+	).padStart(2, "0");
 	return `${month}/${day}`;
 };
 
-export const formatUtcDateTime = (utcIsoText: string): string => {
+export const formatUtcDateTime = (
+	utcIsoText: string,
+	zone: DateDisplayZone = "utc",
+): string => {
 	const date = new Date(utcIsoText);
-	const day = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
-	const time = `${String(date.getUTCHours()).padStart(2, "0")}:${String(date.getUTCMinutes()).padStart(2, "0")}`;
+	const isDevice = zone === "device";
+	const year = isDevice ? date.getFullYear() : date.getUTCFullYear();
+	const month = (isDevice ? date.getMonth() : date.getUTCMonth()) + 1;
+	const dayOfMonth = isDevice ? date.getDate() : date.getUTCDate();
+	const hours = isDevice ? date.getHours() : date.getUTCHours();
+	const minutes = isDevice ? date.getMinutes() : date.getUTCMinutes();
+	const day = `${year}-${String(month).padStart(2, "0")}-${String(dayOfMonth).padStart(2, "0")}`;
+	const time = `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
 	return `${day} ${time}`;
 };
 
