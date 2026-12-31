@@ -966,7 +966,7 @@ export const buildSkillMapSampleStatements = (
 	return statements;
 };
 
-const sqlLiteral = (value: string | number | null): string => {
+export const sqlLiteral = (value: string | number | null): string => {
 	if (value === null) return "NULL";
 	if (typeof value === "number") return String(value);
 	return `'${value.replaceAll("'", "''")}'`;
