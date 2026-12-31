@@ -1,5 +1,7 @@
 import type { WorkListGetResult } from "../../usecase/workList/WorkListGetUseCase";
+import { userFacingErrorMessage } from "../app/userFacingErrorMessage";
 import { EmptyListLine, useEmptyStateFlag } from "../EmptyListLine";
+import { LIST_LOAD_FAILED_MESSAGE } from "../listLoad";
 import type { SkillSummaryValue } from "../skill/skillRequests";
 import { WorkAnalysisPending } from "../work-analysis-pending/WorkAnalysisPending";
 import { WorkListSummary } from "./WorkListSummary";
@@ -36,7 +38,11 @@ export const WorkListPage = ({
 			<h1 className="text-xl font-semibold text-neutral-950">業務</h1>
 			{showsEmptyState ? <EmptyListLine objectName="業務" /> : null}
 			{loading ? <p>読み込み中</p> : null}
-			{error ? <div role="alert">{error.message}</div> : null}
+			{error ? (
+				<div role="alert">
+					{userFacingErrorMessage(error, LIST_LOAD_FAILED_MESSAGE)}
+				</div>
+			) : null}
 			{data?.status === "pending" ? (
 				<WorkAnalysisPending
 					recordedDayCount={data.recordedDayCount}

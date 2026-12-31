@@ -2,11 +2,15 @@ import { useCallback, useEffect, useState } from "react";
 import { positionCsvColumns } from "../../application/bulkImport/positionCsv";
 import { AdministrationPermissionLine } from "../administration/AdministrationPermissionLine";
 import { canManageAdministration } from "../administration/canManageAdministration";
+import { apiFetch } from "../app/apiFetch";
 import { BulkUploadPanel } from "../bulk-upload/BulkUploadPanel";
 import { bulkDisplayColumns } from "../bulk-upload/bulkDisplayColumns";
 import { canManageBulkUpload } from "../bulk-upload/canManageBulkUpload";
 import type { CurrentUser } from "../currentUser";
-import { LIST_LOAD_FAILED_MESSAGE, requireOkResponse } from "../listLoad";
+import {
+	ADMINISTRATION_LOAD_FAILED_MESSAGE,
+	requireOkResponse,
+} from "../listLoad";
 import type { TenantOption } from "../users/UsersPage";
 import { sendBulkImport } from "../users/UsersPageContainer";
 import { type PositionRow, PositionsPage } from "./PositionsPage";
@@ -25,7 +29,7 @@ export function PositionsPageContainer({
 	const load = useCallback(async () => {
 		if (!permitted) return;
 		try {
-			const response = requireOkResponse(await fetch("/api/positions"));
+			const response = requireOkResponse(await apiFetch("/api/positions"));
 			const body = (await response.json()) as {
 				positions: Array<{
 					positionId?: string;
@@ -52,7 +56,9 @@ export function PositionsPageContainer({
 					})),
 			);
 			if (currentUser.roleKind === "superUser") {
-				const tenantResponse = requireOkResponse(await fetch("/api/tenants"));
+				const tenantResponse = requireOkResponse(
+					await apiFetch("/api/tenants"),
+				);
 				setTenants(
 					((await tenantResponse.json()) as { tenants: TenantOption[] })
 						.tenants,
@@ -60,7 +66,7 @@ export function PositionsPageContainer({
 			}
 			setLoaded(true);
 		} catch {
-			setErrorMessage(LIST_LOAD_FAILED_MESSAGE);
+			setErrorMessage(ADMINISTRATION_LOAD_FAILED_MESSAGE);
 		}
 	}, [currentUser.roleKind, permitted]);
 	useEffect(() => {
@@ -101,7 +107,7 @@ export function PositionsPageContainer({
 			bulkUploadEnabled={bulkUploadEnabled}
 			loaded={loaded}
 			onCreatePosition={async (input) => {
-				const response = await fetch("/api/positions", {
+				const response = await apiFetch("/api/positions", {
 					method: "POST",
 					headers: { "content-type": "application/json" },
 					body: JSON.stringify(input),

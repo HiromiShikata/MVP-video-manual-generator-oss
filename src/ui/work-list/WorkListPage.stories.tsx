@@ -71,3 +71,11 @@ export const Screen04WithSkillMap: WorkListPageStory = {
 		},
 	},
 };
+
+export const LoadFailed: WorkListPageStory = {
+	args: {
+		loading: false,
+		error: new Error("業務一覧を取得できませんでした"),
+		data: null,
+	},
+};

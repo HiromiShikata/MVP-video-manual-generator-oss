@@ -1,4 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { apiFetch } from "../app/apiFetch";
+import {
+	actionFailedMessage,
+	userFacingErrorMessage,
+} from "../app/userFacingErrorMessage";
 import {
 	EditedVideoRenderPanel,
 	type EditedVideoRenderStatus,
@@ -41,7 +46,7 @@ const messageOf = (error: unknown): string => {
 		error.reason === "dailyLimitReached"
 	)
 		return "1日の操作の上限に達しました";
-	return error instanceof Error ? error.message : "操作できませんでした";
+	return userFacingErrorMessage(error, actionFailedMessage);
 };
 
 export function ManualPage({
@@ -176,7 +181,7 @@ export function ManualPage({
 	const onFeedbackSubmit = async () => {
 		if (detail === null || latestVersion === null) return;
 		try {
-			await postManualFeedback(fetch, {
+			await postManualFeedback(apiFetch, {
 				manualId: detail.manualId,
 				manualVersionNumber: latestVersion.manualVersionNumber,
 				feedbackText: feedbackDraftText,
@@ -197,7 +202,7 @@ export function ManualPage({
 	const onVideoEditSubmit = async (draft: VideoEditDraft) => {
 		if (detail === null || latestVersion === null) return;
 		try {
-			await postVideoEditInstruction(fetch, {
+			await postVideoEditInstruction(apiFetch, {
 				manualId: detail.manualId,
 				manualVersionNumber: latestVersion.manualVersionNumber,
 				...draft,
@@ -260,7 +265,7 @@ export function ManualPage({
 	const onVoiceReuseChange = async (voiceReuseAllowed: boolean) => {
 		if (detail === null) return;
 		try {
-			const updatedVoiceReuse = await putManualVoiceReuseAllowed(fetch, {
+			const updatedVoiceReuse = await putManualVoiceReuseAllowed(apiFetch, {
 				manualId: detail.manualId,
 				voiceReuseAllowed,
 			});
@@ -288,7 +293,7 @@ export function ManualPage({
 				includeAudio: detail.voiceReuseAllowed,
 			});
 			setRenderStatus("saving");
-			await postEditedVideo(fetch, {
+			await postEditedVideo(apiFetch, {
 				manualId: detail.manualId,
 				sourceManualVersionNumber: latestVersion.manualVersionNumber,
 				webm,

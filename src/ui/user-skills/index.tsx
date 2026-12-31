@@ -1,5 +1,8 @@
 import { useState } from "react";
 import type { SkillLevel } from "../../domain/skill/SkillLevel";
+import { apiFetch } from "../app/apiFetch";
+import { userFacingErrorMessage } from "../app/userFacingErrorMessage";
+import { LIST_LOAD_FAILED_MESSAGE } from "../listLoad";
 import { SkillAssessmentDialog } from "../skill-map/adapter/presentation/SkillAssessmentDialog";
 import {
 	postSkillAssessment,
@@ -28,7 +31,9 @@ export function UserSkillsScreen({ userId }: { userId: string }) {
 			<section className="flex flex-col gap-4">
 				<h1 className="text-2xl font-semibold">自分のスキル</h1>
 				<p className="text-neutral-600">
-					{state.error === null ? "読み込み中" : state.error.message}
+					{state.error === null
+						? "読み込み中"
+						: userFacingErrorMessage(state.error, LIST_LOAD_FAILED_MESSAGE)}
 				</p>
 			</section>
 		);
@@ -42,7 +47,7 @@ export function UserSkillsScreen({ userId }: { userId: string }) {
 		setSubmitting(true);
 		setDialogErrorMessage(null);
 		try {
-			await postSkillAssessment(fetch, target.skillId, {
+			await postSkillAssessment(apiFetch, target.skillId, {
 				assessedUserId: userId,
 				assessmentKind: "selfReport",
 				skillLevel,
