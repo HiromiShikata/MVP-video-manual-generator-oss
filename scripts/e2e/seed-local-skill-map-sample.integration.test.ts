@@ -30,10 +30,10 @@ const seedScript = fileURLToPath(
 const fakePnpmScript = [
 	"#!/usr/bin/env bash",
 	"{ printf '%s' \"$PWD\"; printf '\\t%s' \"$@\"; printf '\\n'; } >> \"$FAKE_PNPM_LOG\"",
-	"if [ \"$1\" = exec ] && [ \"$2\" = tsx ]; then",
-	"  output_dir=\"${@: -1}\"",
-	"  : > \"$output_dir/seed.sql\"",
-	"  printf 'recordings/sample-check.webm\\t%s\\n' \"$FAKE_SAMPLE_FILE\" > \"$output_dir/manifest.tsv\"",
+	'if [ "$1" = exec ] && [ "$2" = tsx ]; then',
+	'  for output_dir in "$@"; do :; done',
+	'  : > "$output_dir/seed.sql"',
+	'  printf \'recordings/sample-check.webm\\t%s\\n\' "$FAKE_SAMPLE_FILE" > "$output_dir/manifest.tsv"',
 	"fi",
 	"",
 ].join("\n");
