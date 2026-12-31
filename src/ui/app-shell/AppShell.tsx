@@ -122,7 +122,7 @@ export function AppShell({
 					<nav
 						aria-label="メインメニュー"
 						className={
-							skillMapEnabled
+							skillMapEnabled && !workNotesEnabled
 								? "flex flex-nowrap gap-1 overflow-x-auto md:block md:space-y-1"
 								: "flex flex-wrap gap-1 md:block md:space-y-1"
 						}
