@@ -64,6 +64,7 @@ export const buildOpenAiManualStepRequestBody = (
 	model: string,
 ): string =>
 	JSON.stringify({
+		store: false,
 		model,
 		instructions,
 		input: JSON.stringify({
