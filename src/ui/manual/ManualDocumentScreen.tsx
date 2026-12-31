@@ -185,11 +185,13 @@ export function ManualDocumentScreen({
 									step.sceneRecordingOffsetSeconds !== null ? (
 										<figure className="flex flex-col gap-1">
 											{step.sceneImageUrl !== null ? (
-												<img
-													alt={step.instruction}
-													className="w-full rounded-md border border-neutral-200"
-													src={step.sceneImageUrl}
-												/>
+												<div className="aspect-video w-full overflow-hidden rounded-md border border-neutral-200 bg-neutral-100">
+													<img
+														alt={step.instruction}
+														className="h-full w-full object-contain"
+														src={step.sceneImageUrl}
+													/>
+												</div>
 											) : null}
 											{step.sceneRecordingOffsetSeconds !== null ? (
 												<figcaption className="text-xs text-neutral-500">

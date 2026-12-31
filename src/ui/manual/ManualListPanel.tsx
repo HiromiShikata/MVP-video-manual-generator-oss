@@ -26,11 +26,14 @@ export function ManualListPanel({
 	onSelect,
 }: ManualListPanelProperties) {
 	return (
-		<nav aria-label="マニュアル一覧" className="flex flex-col gap-1">
+		<nav
+			aria-label="マニュアル一覧"
+			className="flex flex-col overflow-hidden rounded-md border border-neutral-200 bg-white"
+		>
 			{items.map((item) => (
 				<button
 					aria-pressed={item.manualId === selectedManualId}
-					className={`rounded px-3 py-2 text-left text-sm ${
+					className={`border-b border-neutral-200 px-3 py-2 text-left text-sm last:border-b-0 ${
 						item.manualId === selectedManualId
 							? "border-l-4 border-l-neutral-950 bg-neutral-100 font-semibold text-neutral-950"
 							: "bg-white text-black hover:bg-neutral-100"

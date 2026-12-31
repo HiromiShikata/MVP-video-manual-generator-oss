@@ -30,6 +30,18 @@ describe("RecordingListPage", () => {
 		expect(container.firstElementChild).not.toHaveClass("p-6");
 	});
 
+	it("frames the recording table like the works table, with a white body and clipped corners", () => {
+		const { container } = render(<RecordingListPage recordings={[]} />);
+		const wrapper = container.querySelector("table")
+			?.parentElement as HTMLElement;
+		expect(wrapper).toHaveClass(
+			"rounded-lg",
+			"border",
+			"bg-white",
+			"overflow-x-auto",
+		);
+	});
+
 	afterEach(() => vi.useRealTimers());
 
 	it("renders filters, columns, status labels and detail links", () => {

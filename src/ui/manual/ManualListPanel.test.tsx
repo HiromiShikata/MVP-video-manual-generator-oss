@@ -3,6 +3,19 @@ import { describe, expect, it, vi } from "vitest";
 import { ManualListPanel } from "./ManualListPanel";
 
 describe("ManualListPanel", () => {
+	it("frames the manual list as one bordered list like the other screens' tables", () => {
+		render(
+			<ManualListPanel
+				items={[{ manualId: "manual-a", workName: "支払処理" }]}
+				selectedManualId={null}
+				onSelect={vi.fn()}
+			/>,
+		);
+		expect(
+			screen.getByRole("navigation", { name: "マニュアル一覧" }),
+		).toHaveClass("rounded-md", "border", "bg-white");
+	});
+
 	it("marks the selected manual with the light selection colour used by other lists", () => {
 		render(
 			<ManualListPanel

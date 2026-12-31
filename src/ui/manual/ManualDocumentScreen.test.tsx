@@ -176,6 +176,25 @@ describe("ManualDocumentScreen", () => {
 		expect(instructionText).toBeInTheDocument();
 	});
 
+	it("reserves the step image area before the file arrives so the page does not jump when it loads", () => {
+		const { container } = render(
+			<ManualDocumentScreen
+				{...properties()}
+				steps={[
+					{
+						stepNumber: 1,
+						instruction: "取引一覧を開く",
+						sceneRecordingOffsetSeconds: 65,
+						sceneImageUrl: "/api/manuals/manual-1/steps/1/image",
+					},
+				]}
+			/>,
+		);
+		const image = container.querySelector("img") as HTMLImageElement;
+		expect(image.parentElement).toHaveClass("aspect-video");
+		expect(image).toHaveClass("h-full", "object-contain");
+	});
+
 	it("renders a step scene image when the step has an image URL", () => {
 		render(
 			<ManualDocumentScreen

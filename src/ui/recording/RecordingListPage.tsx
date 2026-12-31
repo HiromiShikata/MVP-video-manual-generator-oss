@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { EmptyListLine, useEmptyStateFlag } from "../EmptyListLine";
+import { framedTableWrapperClassName } from "../object-table/framedTableClasses";
 import type { RecordingApiValue } from "./recordingApiClient";
 
 type RecordingListPageProperties = {
@@ -119,7 +120,7 @@ export function RecordingListPage({
 				</div>
 			) : null}
 			{!showsEmptyState ? (
-				<div className="rounded-lg border border-neutral-200">
+				<div className={framedTableWrapperClassName}>
 					<table className="block w-full min-w-0 text-left text-sm text-neutral-950 md:table md:min-w-[44rem]">
 						<thead className="!hidden bg-neutral-50 text-xs text-neutral-500 md:!table-header-group">
 							<tr>
