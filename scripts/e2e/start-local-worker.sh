@@ -27,9 +27,6 @@ seed_sql="$state_dir/seed-local-account.sql"
 pnpm exec tsx scripts/e2e/seed-local-account.ts > "$seed_sql"
 pnpm exec wrangler d1 execute DB --local --env staging --persist-to "$state_dir" --file "$seed_sql"
 bash scripts/e2e/seed-local-manual-assets.sh "$state_dir"
-if [ "${E2E_SAMPLE_DATA:-}" = "skill-map" ]; then
-	bash scripts/e2e/seed-local-skill-map-sample.sh "$state_dir"
-fi
 
 node scripts/e2e/openai-stub.mjs &
 stub_pid=$!
