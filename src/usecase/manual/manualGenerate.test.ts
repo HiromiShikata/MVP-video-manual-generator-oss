@@ -528,19 +528,18 @@ describe("manualGenerate", () => {
 		});
 
 		it("merges a frameless step into the preceding step with an image", async () => {
-			const {
-				dependencies,
-				writes,
-				savedDocuments,
-				stepWriterCalls,
-			} = createFakes({
-				recordingFrames: [frameAt(RECORDING_ID, 15), frameAt(RECORDING_ID, 20)],
-				drafts: [
-					stepDraft([openStep, noFrameStep, confirmStep]),
-					stepDraft([openStep, noFrameStep, confirmStep]),
-				],
-				stepScenesEnabled: true,
-			});
+			const { dependencies, writes, savedDocuments, stepWriterCalls } =
+				createFakes({
+					recordingFrames: [
+						frameAt(RECORDING_ID, 15),
+						frameAt(RECORDING_ID, 20),
+					],
+					drafts: [
+						stepDraft([openStep, noFrameStep, confirmStep]),
+						stepDraft([openStep, noFrameStep, confirmStep]),
+					],
+					stepScenesEnabled: true,
+				});
 
 			const result = await manualGenerate(dependencies)(request);
 
