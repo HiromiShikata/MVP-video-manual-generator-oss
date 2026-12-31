@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { EmptyListLine, useEmptyStateFlag } from "../EmptyListLine";
+import { SingleLineName } from "../object-table/SingleLineName";
 import type { TenantOption } from "../users/UsersPage";
 export type PermissionCode =
 	| "shareKnowledge"
@@ -163,12 +164,8 @@ export function RolesPage({
 								}
 								key={role.roleId}
 							>
-								<td
-									className={
-										skillMapEnabled ? "whitespace-nowrap px-4 py-3" : undefined
-									}
-								>
-									{role.roleName}
+								<td className={skillMapEnabled ? "px-4 py-3" : undefined}>
+									<SingleLineName name={role.roleName} />
 								</td>
 								<td className={skillMapEnabled ? "px-4 py-3" : undefined}>
 									{skillMapEnabled ? (

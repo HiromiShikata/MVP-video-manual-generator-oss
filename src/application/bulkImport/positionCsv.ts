@@ -1,30 +1,34 @@
-import type { BulkValidationOutcome } from "./bulkImportTypes";
+import { validateTenantUniqueName } from "../../domain/shared/TenantUniqueName";
+import type { BulkRowError, BulkValidationOutcome } from "./bulkImportTypes";
 import { rowError, validateRows } from "./validation";
+
 export const positionCsvColumns = ["positionName", "positionRank"] as const;
+
 export function validatePositionCsv(input: {
 	csvText: string;
 	existingPositionNames: readonly string[];
 }): BulkValidationOutcome<{ positionName: string; positionRank: number }> {
 	const seen = new Set<string>();
-	const existing = new Set(input.existingPositionNames);
 	return validateRows(
 		input.csvText,
 		positionCsvColumns,
 		(values) => {
-			const name = values.positionName.trim();
-			const rank = values.positionRank.trim();
-			const errors = [];
-			if (!name)
-				errors.push(rowError("positionName", "required", "役職名は必須です"));
-			else if (existing.has(name))
+			const errors: BulkRowError[] = [];
+			const nameResult = validateTenantUniqueName({
+				label: "役職名",
+				name: values.positionName,
+				existingNames: input.existingPositionNames,
+			});
+			let name = "";
+			if (nameResult.status === "error")
 				errors.push(
 					rowError(
 						"positionName",
-						"duplicateInDatabase",
-						"同じ役職名が登録済みです",
+						nameResult.error.code,
+						nameResult.error.message,
 					),
 				);
-			else if (seen.has(name))
+			else if (seen.has(nameResult.name))
 				errors.push(
 					rowError(
 						"positionName",
@@ -32,7 +36,11 @@ export function validatePositionCsv(input: {
 						"ファイル内で重複しています",
 					),
 				);
-			if (name) seen.add(name);
+			else {
+				name = nameResult.name;
+				seen.add(name);
+			}
+			const rank = values.positionRank.trim();
 			if (!rank)
 				errors.push(rowError("positionRank", "required", "順位は必須です"));
 			else if (!/^\d+$/.test(rank))

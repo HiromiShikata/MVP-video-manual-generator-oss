@@ -21,7 +21,8 @@ export type BulkRowErrorCode =
 	| "roleNotAssignable"
 	| "membershipCountMismatch"
 	| "duplicateMembership"
-	| "passwordTooShort";
+	| "passwordTooShort"
+	| "tooLong";
 export type BulkRowError = {
 	column: string;
 	code: BulkRowErrorCode;
