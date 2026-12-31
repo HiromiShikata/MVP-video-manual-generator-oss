@@ -34,7 +34,19 @@ import type {
 	WorkNoteTranscriber,
 } from "./workNotePorts";
 
+export type WorkManualLink = {
+	workId: string;
+	manualId: string | null;
+	manualDraftId: string | null;
+};
+
 export type WorkNoteUseCaseDependencies = {
+	workManualLinkReader?: {
+		listWorkManualLinks(input: {
+			tenantId: TenantId;
+			workIds: string[];
+		}): Promise<WorkManualLink[]>;
+	};
 	workNoteRepository: WorkNoteRepository;
 	userRegisteredWorkRepository: UserRegisteredWorkRepository;
 	userRegisteredWorkWriter: UserRegisteredWorkWriter;
@@ -158,7 +170,13 @@ export type ListWorkNoteWorksResult =
 	| { status: "forbidden" }
 	| {
 			status: "ok";
-			works: Array<VisibleWork & { workNoteCount: number }>;
+			works: Array<
+				VisibleWork & {
+					workNoteCount: number;
+					manualId: string | null;
+					manualDraftId: string | null;
+				}
+			>;
 	  };
 
 export const listWorkNoteWorks =
@@ -177,11 +195,19 @@ export const listWorkNoteWorks =
 				note.workId,
 				(noteCountByWorkId.get(note.workId) ?? 0) + 1,
 			);
+		const links =
+			(await dependencies.workManualLinkReader?.listWorkManualLinks({
+				tenantId: context.tenantId,
+				workIds: works.map((work) => work.workId),
+			})) ?? [];
+		const linkByWorkId = new Map(links.map((link) => [link.workId, link]));
 		return {
 			status: "ok",
 			works: works.map((work) => ({
 				...work,
 				workNoteCount: noteCountByWorkId.get(work.workId) ?? 0,
+				manualId: linkByWorkId.get(work.workId)?.manualId ?? null,
+				manualDraftId: linkByWorkId.get(work.workId)?.manualDraftId ?? null,
 			})),
 		};
 	};

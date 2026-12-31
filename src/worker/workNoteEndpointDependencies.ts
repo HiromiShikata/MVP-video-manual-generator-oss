@@ -2,6 +2,7 @@ import type { D1Database } from "../adapter/d1/D1Database";
 import { D1UsageCountRepository } from "../adapter/d1/D1UsageCountRepository";
 import { D1UserDirectory } from "../adapter/d1/D1UserDirectory";
 import { D1WorkListRepository } from "../adapter/d1/D1WorkListRepository";
+import { D1WorkManualLinkReader } from "../adapter/d1/D1WorkManualLinkReader";
 import {
 	D1UserRegisteredWorkRepository,
 	D1WorkNoteRepository,
@@ -38,6 +39,7 @@ export const createWorkNoteEndpointDependencies = (input: {
 		viewerResolver: input.viewerResolver,
 		workNote: {
 			workNoteRepository: new D1WorkNoteRepository(input.database),
+			workManualLinkReader: new D1WorkManualLinkReader(input.database),
 			userRegisteredWorkRepository,
 			userRegisteredWorkWriter,
 			workListRepository: new D1WorkListRepository(input.database),

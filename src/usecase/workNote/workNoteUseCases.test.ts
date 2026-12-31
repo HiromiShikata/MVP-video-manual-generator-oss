@@ -75,6 +75,8 @@ describe("listing work note works", () => {
 					workName: "work work-a",
 					workOrigin: "userRegistration",
 					workNoteCount: 2,
+					manualId: null,
+					manualDraftId: null,
 				},
 			],
 		});

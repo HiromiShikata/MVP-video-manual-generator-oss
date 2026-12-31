@@ -103,8 +103,8 @@ const handleWorkNoteWorks = async (
 			workName: work.workName,
 			workOrigin: work.workOrigin,
 			workNoteCount: work.workNoteCount,
-			manualId: null,
-			manualDraftId: null,
+			manualId: work.manualId,
+			manualDraftId: work.manualDraftId,
 		})),
 	});
 };
