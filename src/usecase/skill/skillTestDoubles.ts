@@ -419,6 +419,9 @@ export class InMemoryOrganizationRepository implements OrganizationRepository {
 	async saveOrganization(organization: Organization) {
 		this.organizations.push(organization);
 	}
+	async saveOrganizations(organizations: Organization[]) {
+		this.organizations.push(...organizations);
+	}
 }
 
 export const fixedNow = () => "2026-12-30T00:00:00.000Z" as never;

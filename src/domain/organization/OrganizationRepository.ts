@@ -5,4 +5,5 @@ export interface OrganizationRepository {
 		tenantId: TenantId | null;
 	}): Promise<Organization[]>;
 	saveOrganization(organization: Organization): Promise<void>;
+	saveOrganizations(organizations: Organization[]): Promise<void>;
 }
