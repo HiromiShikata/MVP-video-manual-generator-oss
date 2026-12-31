@@ -22,7 +22,7 @@ export const WorkListPage = ({
 		emptyStateEnabled && data?.status === "analyzed" && data.rows.length === 0;
 	return (
 		<section className="flex flex-col gap-6">
-			<h1 className="text-xl font-semibold text-neutral-950">業務</h1>
+			<h1 className="text-2xl font-semibold text-neutral-950">業務</h1>
 			{showsEmptyState ? <EmptyListLine objectName="業務" /> : null}
 			{loading ? <p>読み込み中</p> : null}
 			{error ? (

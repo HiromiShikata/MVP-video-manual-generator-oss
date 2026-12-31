@@ -22,6 +22,13 @@ const localTime = (iso: string) =>
 	}).format(new Date(iso));
 
 describe("RecordingListPage", () => {
+	it("uses the same page heading size as the other screens", () => {
+		render(<RecordingListPage recordings={[]} />);
+		expect(screen.getByRole("heading", { level: 1, name: "録画" })).toHaveClass(
+			"text-2xl",
+		);
+	});
+
 	afterEach(() => vi.useRealTimers());
 
 	it("renders filters, columns, status labels and detail links", () => {
