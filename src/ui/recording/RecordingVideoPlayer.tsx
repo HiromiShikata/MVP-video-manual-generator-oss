@@ -118,7 +118,7 @@ export function RecordingVideoPlayer({
 			<div
 				role="toolbar"
 				aria-label="動画操作"
-				className="[grid-area:1/1] self-end flex min-w-0 items-center gap-2 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-3 pb-3 pt-8 text-white"
+				className="[grid-area:1/1] self-end flex min-w-0 flex-wrap items-center gap-2 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-3 pb-3 pt-8 text-white"
 			>
 				<button
 					type="button"
@@ -149,7 +149,7 @@ export function RecordingVideoPlayer({
 					style={{
 						background: `linear-gradient(to right, white ${progress}%, #737373 ${progress}%) center / 100% 4px no-repeat`,
 					}}
-					className="min-w-0 flex-1 appearance-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-white [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:size-0 [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-white [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:size-0 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white hover:[&::-moz-range-thumb]:size-3 focus-visible:[&::-moz-range-thumb]:size-3 hover:[&::-webkit-slider-thumb]:size-3 focus-visible:[&::-webkit-slider-thumb]:size-3 h-4"
+					className="max-sm:order-first max-sm:basis-full min-w-0 flex-1 appearance-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-white [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:size-0 [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-white [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:size-0 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white hover:[&::-moz-range-thumb]:size-3 focus-visible:[&::-moz-range-thumb]:size-3 hover:[&::-webkit-slider-thumb]:size-3 focus-visible:[&::-webkit-slider-thumb]:size-3 h-4"
 				/>
 				<span className="shrink-0 whitespace-nowrap text-xs tabular-nums">{`${currentTimeText} / ${durationText}`}</span>
 				<button
