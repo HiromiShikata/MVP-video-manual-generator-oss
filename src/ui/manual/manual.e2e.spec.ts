@@ -126,7 +126,13 @@ test("manual step headings follow the manual-step-scenes feature flag", async ({
 		});
 	});
 
+	const featureFlagsResponse = page.waitForResponse(
+		(response) =>
+			response.request().method() === "GET" &&
+			response.url().endsWith("/api/feature-flags"),
+	);
 	await page.goto("/");
+	await featureFlagsResponse;
 	test.skip(
 		!serverFeatureFlags?.includes("manual") ||
 			!serverFeatureFlags.includes("manual-step-scenes"),
