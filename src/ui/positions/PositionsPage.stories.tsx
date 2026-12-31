@@ -1,8 +1,13 @@
 import { positionCsvColumns } from "../../application/bulkImport/positionCsv";
 import { BulkUploadPanel } from "../bulk-upload/BulkUploadPanel";
 import { bulkDisplayColumns } from "../bulk-upload/bulkDisplayColumns";
+import { withEmptyStateFlagOn } from "../EmptyListLine";
 import { PositionsPage } from "./PositionsPage";
-export default { title: "Pages/PositionsPage", component: PositionsPage };
+export default {
+	title: "Pages/PositionsPage",
+	component: PositionsPage,
+	decorators: [withEmptyStateFlagOn],
+};
 export const Default = {
 	args: {
 		positions: [
@@ -28,5 +33,12 @@ export const WithCsvButton = {
 				onRegistered={() => undefined}
 			/>
 		),
+	},
+};
+
+export const Empty = {
+	args: {
+		positions: [],
+		tenants: [{ tenantId: "tenant-1", tenantName: "Tenant One" }],
 	},
 };

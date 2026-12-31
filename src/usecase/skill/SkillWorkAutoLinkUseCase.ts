@@ -28,20 +28,22 @@ export const createSkillWorkAutoLinkUseCase =
 			tenantId: input.tenantId,
 		});
 		const linkedWorkIds: string[] = [];
-		for (const skill of skills) {
-			const existing = await deps.skillRepository.listSkillWorks({
+		if (
+			!deps.skillRepository.listSkillWorksByTenant ||
+			!deps.workAnalysisWorkReader?.listWorksByTenantId
+		)
+			throw new Error("Skill auto-link batch readers are required");
+		const allSkillWorks = await deps.skillRepository.listSkillWorksByTenant({
+			tenantId: input.tenantId,
+		});
+		const existingWorkNames =
+			await deps.workAnalysisWorkReader.listWorksByTenantId({
 				tenantId: input.tenantId,
-				skillId: skill.skillId,
 			});
-			const existingWorkNames = deps.workLookup
-				? await deps.workLookup.listWorksByTenantId({
-						tenantId: input.tenantId,
-					})
-				: deps.workAnalysisWorkReader?.listWorksByTenantId
-					? await deps.workAnalysisWorkReader.listWorksByTenantId({
-							tenantId: input.tenantId,
-						})
-					: [];
+		for (const skill of skills) {
+			const existing = allSkillWorks.filter(
+				(skillWork) => skillWork.skillId === skill.skillId,
+			);
 			const existingWorkNamesById = new Map(
 				existingWorkNames.map((work) => [work.workId, work.workName]),
 			);

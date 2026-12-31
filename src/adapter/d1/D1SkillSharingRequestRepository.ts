@@ -55,8 +55,21 @@ export class D1SkillSharingRequestRepository
 		await this.database.batch([
 			this.database
 				.prepare(
-					`INSERT OR IGNORE INTO work_sharing_requests (work_sharing_request_id, recipient_user_id, work_id, delivered_at, estimated_required_minutes, request_status)
-					SELECT ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (
+					`INSERT INTO work_sharing_requests (work_sharing_request_id, recipient_user_id, work_id, delivered_at, estimated_required_minutes, request_status)
+					SELECT ?, ?, ?, ?, ?, ?`,
+				)
+				.bind(
+					workSharingRequest.workSharingRequestId,
+					workSharingRequest.recipientUserId,
+					workSharingRequest.workId,
+					workSharingRequest.deliveredAt,
+					workSharingRequest.estimatedRequiredMinutes,
+					workSharingRequest.requestStatus,
+				),
+			this.database
+				.prepare(
+					`INSERT INTO skill_sharing_requests (skill_sharing_request_id, tenant_id, skill_id, requester_user_id, recipient_user_id, requested_at, work_sharing_request_id)
+					SELECT ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (
 						SELECT 1 FROM skill_sharing_requests s
 						WHERE s.tenant_id = ? AND s.skill_id = ? AND s.recipient_user_id = ?
 							AND NOT EXISTS (
@@ -66,30 +79,22 @@ export class D1SkillSharingRequestRepository
 					)`,
 				)
 				.bind(
-					workSharingRequest.workSharingRequestId,
-					workSharingRequest.recipientUserId,
-					workSharingRequest.workId,
-					workSharingRequest.deliveredAt,
-					workSharingRequest.estimatedRequiredMinutes,
-					workSharingRequest.requestStatus,
-					tenantId,
-					request.skillId,
-					request.recipientUserId,
-				),
-			this.database
-				.prepare(
-					`INSERT INTO skill_sharing_requests (skill_sharing_request_id, tenant_id, skill_id, requester_user_id, recipient_user_id, requested_at, work_sharing_request_id)
-					SELECT ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (
-						SELECT 1 FROM work_sharing_requests WHERE work_sharing_request_id = ?
-					)`,
-				)
-				.bind(
 					request.skillSharingRequestId,
 					tenantId,
 					request.skillId,
 					request.requesterUserId,
 					request.recipientUserId,
 					request.requestedAt,
+					workSharingRequest.workSharingRequestId,
+					tenantId,
+					request.skillId,
+					request.recipientUserId,
+				),
+			this.database
+				.prepare(
+					"DELETE FROM work_sharing_requests WHERE work_sharing_request_id = ? AND NOT EXISTS (SELECT 1 FROM skill_sharing_requests WHERE work_sharing_request_id = ?)",
+				)
+				.bind(
 					workSharingRequest.workSharingRequestId,
 					workSharingRequest.workSharingRequestId,
 				),
@@ -141,6 +146,18 @@ export class D1SkillSharingRequestRepository
 				`${selectColumns} WHERE ${conditions.join(" AND ")} ORDER BY requested_at, skill_sharing_request_id`,
 			)
 			.bind(...values)
+			.all<SkillSharingRequestRow>();
+		return result.results.map(mapSkillSharingRequest);
+	}
+
+	async listSkillSharingRequestsByTenant(input: {
+		tenantId: TenantId;
+	}): Promise<SkillSharingRequest[]> {
+		const result = await this.database
+			.prepare(
+				`${selectColumns} WHERE tenant_id = ? ORDER BY requested_at, skill_sharing_request_id`,
+			)
+			.bind(input.tenantId)
 			.all<SkillSharingRequestRow>();
 		return result.results.map(mapSkillSharingRequest);
 	}

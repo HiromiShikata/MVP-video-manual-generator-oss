@@ -1,9 +1,14 @@
 import { userCsvColumns } from "../../application/bulkImport/userCsv";
 import { BulkUploadPanel } from "../bulk-upload/BulkUploadPanel";
 import { bulkDisplayColumns } from "../bulk-upload/bulkDisplayColumns";
+import { withEmptyStateFlagOn } from "../EmptyListLine";
 import { UsersPage } from "./UsersPage";
 
-export default { title: "Pages/UsersPage", component: UsersPage };
+export default {
+	title: "Pages/UsersPage",
+	component: UsersPage,
+	decorators: [withEmptyStateFlagOn],
+};
 
 export const Default = {
 	args: {
@@ -69,5 +74,12 @@ export const WithCsvButton = {
 				onRegistered={() => undefined}
 			/>
 		),
+	},
+};
+
+export const Empty = {
+	args: {
+		users: [],
+		tenants: [{ tenantId: "tenant-1", tenantName: "Tenant One" }],
 	},
 };

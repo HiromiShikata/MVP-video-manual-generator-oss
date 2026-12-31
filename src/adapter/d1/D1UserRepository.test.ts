@@ -256,27 +256,26 @@ describe("D1UserRepository", () => {
 					account_status: "active",
 				},
 			],
-			"SELECT user_id, role_id FROM user_roles WHERE user_id = ?": (values) =>
-				values[0] === "user-1"
-					? [{ user_id: "user-1", role_id: "role-a" }]
-					: [{ user_id: "user-2", role_id: "role-b" }],
-			"SELECT user_id, organization_id, position_id FROM user_organization_positions WHERE user_id = ?":
-				(values) =>
-					values[0] === "user-1"
-						? [
-								{
-									user_id: "user-1",
-									organization_id: "org-1",
-									position_id: "pos-1",
-								},
-							]
-						: [
-								{
-									user_id: "user-2",
-									organization_id: "org-2",
-									position_id: "pos-2",
-								},
-							],
+			"SELECT ur.user_id, ur.role_id FROM user_roles ur INNER JOIN users u ON u.user_id = ur.user_id WHERE u.tenant_id = ?":
+				[
+					{ user_id: "user-1", role_id: "role-a" },
+					{ user_id: "user-2", role_id: "role-b" },
+				],
+			"SELECT uop.user_id, uop.organization_id, uop.position_id FROM user_organization_positions uop INNER JOIN users u ON u.user_id = uop.user_id WHERE u.tenant_id = ?":
+				[
+					{
+						user_id: "user-1",
+						organization_id: "org-1",
+						position_id: "pos-1",
+					},
+					{
+						user_id: "user-2",
+						organization_id: "org-2",
+						position_id: "pos-2",
+					},
+				],
+			"SELECT uo.user_id, uo.organization_id FROM user_organizations uo INNER JOIN users u ON u.user_id = uo.user_id WHERE u.tenant_id = ?":
+				[],
 		});
 		const users = await new D1UserRepository(
 			database as unknown as D1Database,

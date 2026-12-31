@@ -18,6 +18,7 @@ import { handleSettingsRequest } from "../adapter/endpoint/settings/settingsEndp
 import { handleWorkListRequest } from "../adapter/endpoint/workList/workListEndpoint";
 import { OpenAiGptLiveGateway } from "../adapter/openai/OpenAiGptLiveGateway";
 import { OpenAiSharingTextReplyWriter } from "../adapter/openai/OpenAiSharingTextReplyWriter";
+import { createR2ManualDocumentStore } from "../adapter/r2/R2ManualDocumentStore";
 import { createD1RecordingRepository } from "../adapter/repository/D1RecordingRepository";
 import { createR2RecordingCaptureStorage } from "../adapter/storage/R2RecordingCaptureStorage";
 import { createR2RecordingSegmentStorage } from "../adapter/storage/R2RecordingSegmentStorage";
@@ -222,6 +223,9 @@ const worker = {
 		) {
 			const skillResponse = await handleSkillRequest(request, {
 				database: environment.DB,
+				manualDocumentStore: createR2ManualDocumentStore(
+					environment.RECORDINGS,
+				),
 				viewerResolver:
 					environment.viewerResolver ?? createD1ViewerResolver(environment.DB),
 			});

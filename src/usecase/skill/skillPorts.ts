@@ -1,19 +1,9 @@
 import type { Manual } from "../../domain/manual/Manual";
-import type { TenantId, UserId } from "../../domain/shared/ids";
+import type { TenantId } from "../../domain/shared/ids";
 import type { WorkUserStatistics } from "../../domain/workAnalysis/computeWorkUserStatistics";
 
 export interface SkillManualLister {
 	listManualsByTenantId(input: { tenantId: TenantId }): Promise<Manual[]>;
-}
-
-export interface WorkSharingRequestDeliverer {
-	deliver(input: {
-		tenantId: TenantId;
-		requesterUserId: UserId;
-		recipientUserId: UserId;
-		workId: string;
-		estimatedRequiredMinutes: number;
-	}): Promise<{ workSharingRequestId: string }>;
 }
 
 export interface SkillWorkLookup {

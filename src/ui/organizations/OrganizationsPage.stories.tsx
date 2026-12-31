@@ -1,10 +1,12 @@
 import { organizationCsvColumns } from "../../application/bulkImport/organizationCsv";
 import { BulkUploadPanel } from "../bulk-upload/BulkUploadPanel";
 import { bulkDisplayColumns } from "../bulk-upload/bulkDisplayColumns";
+import { withEmptyStateFlagOn } from "../EmptyListLine";
 import { OrganizationsPage } from "./OrganizationsPage";
 export default {
 	title: "Pages/OrganizationsPage",
 	component: OrganizationsPage,
+	decorators: [withEmptyStateFlagOn],
 };
 export const Default = {
 	args: {
@@ -31,5 +33,12 @@ export const WithCsvButton = {
 				onRegistered={() => undefined}
 			/>
 		),
+	},
+};
+
+export const Empty = {
+	args: {
+		organizations: [],
+		tenants: [{ tenantId: "tenant-1", tenantName: "Tenant One" }],
 	},
 };

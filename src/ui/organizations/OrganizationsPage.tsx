@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from "react";
+import { EmptyListLine, useEmptyStateFlag } from "../EmptyListLine";
 import {
 	framedTableBodyCellClassName,
 	framedTableBodyRowClassName,
@@ -13,6 +14,7 @@ export type OrganizationRow = {
 };
 export function OrganizationsPage({
 	organizations,
+	loaded = true,
 	tenants,
 	errorMessage,
 	headerActions,
@@ -20,6 +22,7 @@ export function OrganizationsPage({
 	bulkUploadEnabled = false,
 }: {
 	organizations: OrganizationRow[];
+	loaded?: boolean;
 	tenants?: TenantOption[];
 	errorMessage?: string;
 	headerActions?: ReactNode;
@@ -32,6 +35,9 @@ export function OrganizationsPage({
 	const [open, setOpen] = useState(false);
 	const [name, setName] = useState("");
 	const [tenantId, setTenantId] = useState("");
+	const emptyStateEnabled = useEmptyStateFlag();
+	const showsEmptyState =
+		emptyStateEnabled && loaded && organizations.length === 0;
 	return (
 		<section>
 			{errorMessage ? <div role="alert">{errorMessage}</div> : null}
@@ -88,7 +94,8 @@ export function OrganizationsPage({
 					<button type="submit">保存</button>
 				</form>
 			) : null}
-			{bulkUploadEnabled ? (
+			{showsEmptyState ? <EmptyListLine objectName="組織" /> : null}
+			{showsEmptyState ? null : bulkUploadEnabled ? (
 				<div className={framedTableWrapperClassName}>
 					<table className="w-full text-left text-sm">
 						<thead className={framedTableHeaderRowClassName}>
