@@ -1,5 +1,12 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { UnansweredManualQuestionTable } from "./adapter/presentation/UnansweredManualQuestionTable";
 import { WorkSharingRequestInboxPage } from "./index";
 
 describe("WorkSharingRequestInboxPage with the skill-map flag on", () => {
@@ -60,5 +67,47 @@ describe("WorkSharingRequestInboxPage with the skill-map flag on", () => {
 		await waitFor(() =>
 			expect(screen.getByText("未回答の質問はありません")).toBeInTheDocument(),
 		);
+	});
+
+	it("keeps question table labels, names, and dates on one line", () => {
+		render(
+			<UnansweredManualQuestionTable
+				questions={[
+					{
+						manualQuestionId: "question-1",
+						manualId: "manual-1",
+						manualName: "経費精算の確認",
+						manualVersionNumber: 2,
+						stepNumber: 3,
+						stepTitle: "立替の上限の確認",
+						questionText: "立替の上限を超えたとき、どこに申請するか",
+						askedByUserId: "user-2",
+						askedByUserName: "林 翔太",
+						askedAt: "2026-12-14T00:00:00Z",
+						answer: null,
+						canAnswer: false,
+					},
+				]}
+				onAnswerQuestion={() => undefined}
+			/>,
+		);
+		const row = screen
+			.getAllByRole("row")
+			.find((candidate) => candidate.textContent?.includes("経費精算の確認"));
+		expect(row).toBeDefined();
+		for (const cell of [
+			within(row as HTMLElement)
+				.getByText("経費精算の確認")
+				.closest("td"),
+			within(row as HTMLElement)
+				.getByText("林 翔太")
+				.closest("td"),
+			within(row as HTMLElement)
+				.getByText("2026/12/14")
+				.closest("td"),
+			...Array.from((row as HTMLElement).querySelectorAll("td[data-label]")),
+		]) {
+			expect(cell?.className).toContain("whitespace-nowrap");
+		}
 	});
 });

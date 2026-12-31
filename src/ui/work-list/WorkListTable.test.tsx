@@ -195,4 +195,27 @@ describe("WorkListTable", () => {
 		const fill = container.querySelector("span.block.h-2.rounded");
 		expect(fill?.classList.contains("bg-slate-500")).toBe(true);
 	});
+
+	it("keeps the selection checkbox eight pixels left of the work name", () => {
+		render(
+			<WorkListTable
+				onToggleWork={vi.fn()}
+				rows={[
+					{
+						workId: "work-expense",
+						workName: "経費精算のチェック",
+						userStatistics: [],
+						manualStatus: "none",
+					},
+				]}
+			/>,
+		);
+		const checkbox = screen.getByRole("checkbox", {
+			name: "経費精算のチェックを選ぶ",
+		});
+		const workName = screen.getByText("経費精算のチェック");
+		expect(checkbox.parentElement?.className).toContain("gap-2");
+		expect(checkbox.parentElement?.className).toContain("items-center");
+		expect(checkbox.nextElementSibling).toBe(workName);
+	});
 });

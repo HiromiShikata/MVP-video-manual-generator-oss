@@ -98,6 +98,8 @@ describe("ManualPage with the skill-map flag on", () => {
 		);
 		expect(screen.getByText("未読")).toBeInTheDocument();
 		expect(screen.getByText("どのフォルダを開くか")).toBeInTheDocument();
+		expect(screen.queryByRole("textbox", { name: "質問" })).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "質問する" }));
 
 		fireEvent.click(screen.getByRole("button", { name: "読み終えた" }));
 		await waitFor(() =>

@@ -564,6 +564,34 @@ describe("WorkSharingRequestInboxPage", () => {
 		).toBeInTheDocument();
 	});
 
+	it("formats the fallback request text with the work name and estimate", async () => {
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			const url = String(input);
+			if (url === "/api/work-sharing-requests")
+				return jsonResponse([request("request-1", "work-1", 30)]);
+			if (url === "/api/works")
+				return jsonResponse({
+					rows: [{ workId: "work-1", workName: "備品を発注する" }],
+				});
+			if (url === "/api/work-sharing-requests/request-1")
+				return jsonResponse({
+					...request("request-1", "work-1", 30),
+					recordingClips: [],
+					workStatistics: null,
+					requestText: null,
+				});
+			return jsonResponse({});
+		});
+		render(
+			<WorkSharingRequestInboxPage selectedWorkSharingRequestId="request-1" />,
+		);
+		expect(
+			await screen.findByText(
+				"「備品を発注する」の手順を共有してください。見込みは 30 分です。",
+			),
+		).toBeInTheDocument();
+	});
+
 	it("shows an error and stays in the inbox when an existing session rejects the reply", async () => {
 		vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
 			const url = String(input);

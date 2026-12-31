@@ -88,6 +88,17 @@ test.describe("existing screens with the skill-map feature flag on", () => {
 			name: `${e2eWorkName}を選ぶ`,
 		});
 		await expect(workCheckbox).not.toBeChecked();
+		const workName = page.getByText(e2eWorkName, { exact: true }).first();
+		for (const width of viewportWidths) {
+			await page.setViewportSize({ width, height: 800 });
+			const checkboxBox = await workCheckbox.boundingBox();
+			const workNameBox = await workName.boundingBox();
+			expect(checkboxBox).not.toBeNull();
+			expect(workNameBox).not.toBeNull();
+			expect(workNameBox?.x).toBe(
+				(checkboxBox?.x ?? 0) + (checkboxBox?.width ?? 0) + 8,
+			);
+		}
 		await assertNoOverflowAtBothWidths(page);
 
 		const memberContext = await browser.newContext({
@@ -112,14 +123,30 @@ test.describe("existing screens with the skill-map feature flag on", () => {
 			await expect(
 				member.getByRole("heading", { name: "E2E 業務" }),
 			).toBeVisible();
+			await member.setViewportSize({ width: 1280, height: 800 });
+			const stepImage = member.locator("img").first();
+			const stepImageBox = await stepImage.boundingBox();
+			expect(stepImageBox?.width).toBeGreaterThanOrEqual(560);
+			await member.setViewportSize({ width: 390, height: 800 });
+			const manualTitleBox = await member
+				.getByRole("heading", { name: "E2E 業務" })
+				.boundingBox();
+			const manualControlsBox = await member
+				.getByRole("button", { name: "読み終えた" })
+				.boundingBox();
+			expect(manualTitleBox?.y).not.toBeUndefined();
+			expect(manualControlsBox?.y).not.toBeUndefined();
+			expect(
+				(manualTitleBox?.y ?? 0) + (manualTitleBox?.height ?? 0),
+			).toBeLessThanOrEqual(manualControlsBox?.y ?? 0);
 			await member.getByRole("button", { name: "読み終えた" }).click();
 			await expect(
 				member.getByText(`読了 ${todayLabel()}`, { exact: true }),
 			).toBeVisible();
 
+			await member.getByRole("button", { name: "質問する" }).first().click();
 			await member
 				.getByRole("textbox", { name: "質問", exact: true })
-				.first()
 				.fill(questionText);
 			await member.getByRole("button", { name: "質問する" }).first().click();
 			await expect(
