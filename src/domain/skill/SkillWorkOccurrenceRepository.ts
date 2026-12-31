@@ -11,4 +11,7 @@ export interface SkillWorkOccurrenceRepository {
 		tenantId: TenantId;
 		workIds: string[];
 	}): Promise<SkillWorkOccurrence[]>;
+	listSkillWorkOccurrencesByTenant?(input: {
+		tenantId: TenantId;
+	}): Promise<SkillWorkOccurrence[]>;
 }

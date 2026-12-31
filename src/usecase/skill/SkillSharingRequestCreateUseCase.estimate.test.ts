@@ -85,8 +85,6 @@ describe("skill sharing request estimate", () => {
 				linkStatus: "linked",
 			});
 			const requests = new InMemorySkillSharingRequestRepository();
-			const deliveredWorkSharingRequestId = `${workId}-sharing-request`;
-			const delivered: Array<{ workId: string }> = [];
 			const useCase = createSkillSharingRequestCreateUseCase({
 				skillRepository,
 				skillSharingRequestRepository: requests,
@@ -110,12 +108,6 @@ describe("skill sharing request estimate", () => {
 							workingTimeSharePercent: 100,
 						},
 					],
-				},
-				workSharingRequestDeliverer: {
-					deliver: async (input) => {
-						delivered.push(input);
-						return { workSharingRequestId: deliveredWorkSharingRequestId };
-					},
 				},
 				now: fixedNow,
 				newId: fixedId,
@@ -143,10 +135,11 @@ describe("skill sharing request estimate", () => {
 			})[0];
 			expect(expected?.estimatedRequiredMinutes).toBeGreaterThan(0);
 			expect(requests.workSharingRequests[0]).toMatchObject({
-				workSharingRequestId: deliveredWorkSharingRequestId,
+				workSharingRequestId: fixedId(),
+				workId,
+				recipientUserId: recipient.userId,
 				estimatedRequiredMinutes: expected?.estimatedRequiredMinutes,
 			});
-			expect(delivered[0]?.workId).toBe(workId);
 		},
 	);
 });
