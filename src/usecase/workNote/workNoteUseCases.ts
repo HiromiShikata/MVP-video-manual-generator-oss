@@ -219,7 +219,10 @@ export type WorkNoteTarget = { workId: string } | { newWorkName: string };
 export type CreateWorkNoteResult =
 	| { status: "forbidden" }
 	| { status: "workNotFound" }
-	| { status: "invalid"; reason: "emptyNoteText" | "emptyWorkName" }
+	| {
+			status: "invalid";
+			reason: "emptyNoteText" | "noteTextTooLong" | "emptyWorkName";
+	  }
 	| { status: "created"; workNote: WorkNoteWithNames };
 
 export const createWorkNoteForViewer =

@@ -3,11 +3,12 @@ import type { InquiryReplyDraft } from "../../../domain/inquiry/InquiryReplyDraf
 import type {
 	InquiryId,
 	InquiryReplyDraftId,
-	ManualId,
 } from "../../../domain/shared/ids";
 import type { User } from "../../../domain/user/User";
 import type { InquiryUseCaseDependencies } from "../../../usecase/inquiry/inquiryPorts";
 import {
+	citationKey,
+	type InquiryNames,
 	inquiryCreate,
 	inquiryGet,
 	inquiryList,
@@ -27,18 +28,17 @@ const MAXIMUM_LIMIT = 100;
 const json = (body: unknown, status = 200): Response =>
 	Response.json(body, { status });
 
-const inquiryResponse = (inquiry: Inquiry) => ({
+const inquiryResponse = (inquiry: Inquiry, names: InquiryNames) => ({
 	inquiryId: inquiry.inquiryId,
 	inquiryText: inquiry.inquiryText,
 	askedByUserId: inquiry.askedByUserId,
+	askedByDisplayName:
+		names.displayNameByUserId.get(inquiry.askedByUserId) ?? null,
 	askedAt: inquiry.askedAt,
 	status: inquiry.status,
 });
 
-const replyDraftResponse = (
-	draft: InquiryReplyDraft,
-	manualNamesById: ReadonlyMap<ManualId, string>,
-) => ({
+const replyDraftResponse = (draft: InquiryReplyDraft, names: InquiryNames) => ({
 	inquiryReplyDraftId: draft.inquiryReplyDraftId,
 	inquiryId: draft.inquiryId,
 	author: draft.author,
@@ -46,11 +46,16 @@ const replyDraftResponse = (
 	createdAt: draft.createdAt,
 	citedManualSteps: draft.citedManualSteps.map((step) => ({
 		manualId: step.manualId,
-		manualName: manualNamesById.get(step.manualId) ?? null,
+		manualName: names.manualNamesById.get(step.manualId) ?? null,
 		manualVersionNumber: step.manualVersionNumber,
 		stepNumber: step.stepNumber,
+		stepTitle: names.stepTitleByCitation.get(citationKey(step)) ?? null,
 	})),
 	approvedByUserId: draft.approvedByUserId,
+	approvedByDisplayName:
+		draft.approvedByUserId === null
+			? null
+			: (names.displayNameByUserId.get(draft.approvedByUserId) ?? null),
 });
 
 const parsePagination = (
@@ -151,7 +156,9 @@ export const handleInquiryRequest = async (
 			offset: pagination.offset,
 		});
 		return json({
-			inquiries: result.inquiries.map(inquiryResponse),
+			inquiries: result.inquiries.map((inquiry) =>
+				inquiryResponse(inquiry, result.names),
+			),
 			total: result.total,
 			limit: pagination.limit,
 			offset: pagination.offset,
@@ -166,7 +173,10 @@ export const handleInquiryRequest = async (
 			return json({ error: "emptyInquiryText" }, 400);
 		if (result.status === "inquiryTextTooLong")
 			return json({ error: "inquiryTextTooLong" }, 400);
-		return json({ inquiry: inquiryResponse(result.inquiry) }, 201);
+		return json(
+			{ inquiry: inquiryResponse(result.inquiry, result.names) },
+			201,
+		);
 	}
 
 	if (detailMatch !== null && request.method === "GET") {
@@ -176,9 +186,9 @@ export const handleInquiryRequest = async (
 		});
 		if (result.status === "notFound") return json({ error: "notFound" }, 404);
 		return json({
-			inquiry: inquiryResponse(result.inquiry),
+			inquiry: inquiryResponse(result.inquiry, result.names),
 			replyDrafts: result.replyDrafts.map((draft) =>
-				replyDraftResponse(draft, result.manualNamesById),
+				replyDraftResponse(draft, result.names),
 			),
 		});
 	}
@@ -197,11 +207,8 @@ export const handleInquiryRequest = async (
 				case "created":
 					return json(
 						{
-							inquiry: inquiryResponse(result.inquiry),
-							replyDraft: replyDraftResponse(
-								result.draft,
-								result.manualNamesById,
-							),
+							inquiry: inquiryResponse(result.inquiry, result.names),
+							replyDraft: replyDraftResponse(result.draft, result.names),
 						},
 						201,
 					);
@@ -221,17 +228,14 @@ export const handleInquiryRequest = async (
 			case "created":
 				return json(
 					{
-						inquiry: inquiryResponse(result.inquiry),
-						replyDraft: replyDraftResponse(
-							result.draft,
-							result.manualNamesById,
-						),
+						inquiry: inquiryResponse(result.inquiry, result.names),
+						replyDraft: replyDraftResponse(result.draft, result.names),
 					},
 					201,
 				);
 			case "needsPersonReply":
 				return json({
-					inquiry: inquiryResponse(result.inquiry),
+					inquiry: inquiryResponse(result.inquiry, result.names),
 					replyDraft: null,
 				});
 			case "notFound":
@@ -258,8 +262,8 @@ export const handleInquiryRequest = async (
 		switch (result.status) {
 			case "approved":
 				return json({
-					inquiry: inquiryResponse(result.inquiry),
-					replyDraft: replyDraftResponse(result.draft, result.manualNamesById),
+					inquiry: inquiryResponse(result.inquiry, result.names),
+					replyDraft: replyDraftResponse(result.draft, result.names),
 				});
 			case "notFound":
 				return json({ error: "notFound" }, 404);

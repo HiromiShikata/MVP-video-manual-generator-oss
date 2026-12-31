@@ -127,5 +127,6 @@ export const createManualUsageSummaryGetUseCase =
 			usageUserCount: summary.distinctUserCount,
 			usageCount: summary.usageCount,
 			mostFrequentStuckStepNumber: summary.mostFrequentStuckStepNumber,
+			mostFrequentStuckCount: summary.mostFrequentStuckCount,
 		};
 	};

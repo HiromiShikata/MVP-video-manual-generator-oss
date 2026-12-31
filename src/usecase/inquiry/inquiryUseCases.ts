@@ -33,6 +33,21 @@ export const REPLY_TEXT_MAXIMUM_CHARACTERS = 4000;
 
 export type ManualNamesById = ReadonlyMap<ManualId, string>;
 
+export type InquiryNames = {
+	manualNamesById: ManualNamesById;
+	displayNameByUserId: ReadonlyMap<UserId, string>;
+	stepTitleByCitation: ReadonlyMap<string, string>;
+};
+
+type CitedStepKey = {
+	manualId: ManualId;
+	manualVersionNumber: number;
+	stepNumber: number;
+};
+
+export const citationKey = (citation: CitedStepKey): string =>
+	`${citation.manualId}:${citation.manualVersionNumber}:${citation.stepNumber}`;
+
 const loadVisibilityContext = async (
 	deps: InquiryUseCaseDependencies,
 	viewer: User,
@@ -77,17 +92,66 @@ const loadManualNames = async (
 		),
 	);
 
-export type InquiryListResult = { inquiries: Inquiry[]; total: number };
+const loadInquiryNames = async (
+	deps: InquiryUseCaseDependencies,
+	tenantId: TenantId,
+	citations: CitedStepKey[],
+): Promise<InquiryNames> => {
+	const [users, manualNamesById] = await Promise.all([
+		deps.userRepository.listUsers({ tenantId }),
+		loadManualNames(deps, tenantId),
+	]);
+	const versions = new Map(
+		citations.map((citation) => [
+			`${citation.manualId}:${citation.manualVersionNumber}`,
+			citation,
+		]),
+	);
+	const stepTitleByCitation = new Map<string, string>();
+	for (const version of versions.values()) {
+		const document = await deps.manualDocumentStore.findManualDocument({
+			manualId: version.manualId,
+			manualVersionNumber: version.manualVersionNumber,
+		});
+		if (document === null) continue;
+		for (const step of document.steps)
+			stepTitleByCitation.set(
+				citationKey({
+					manualId: version.manualId,
+					manualVersionNumber: version.manualVersionNumber,
+					stepNumber: step.stepNumber,
+				}),
+				step.instruction,
+			);
+	}
+	return {
+		manualNamesById,
+		displayNameByUserId: new Map(
+			users.map((user) => [user.userId, user.displayName]),
+		),
+		stepTitleByCitation,
+	};
+};
+
+const citationsOf = (drafts: InquiryReplyDraft[]): CitedStepKey[] =>
+	drafts.flatMap((draft) => draft.citedManualSteps);
+
+export type InquiryListResult = {
+	inquiries: Inquiry[];
+	total: number;
+	names: InquiryNames;
+};
 
 export const inquiryList = async (
 	deps: InquiryUseCaseDependencies,
 	input: { viewer: User; limit: number; offset: number },
 ): Promise<InquiryListResult> => {
-	const [inquiries, context] = await Promise.all([
+	const [inquiries, context, names] = await Promise.all([
 		deps.inquiryRepository.listInquiriesByTenant({
 			tenantId: input.viewer.tenantId,
 		}),
 		loadVisibilityContext(deps, input.viewer),
+		loadInquiryNames(deps, input.viewer.tenantId, []),
 	]);
 	const visible = inquiries.filter((inquiry) =>
 		isInquiryVisible(input.viewer, inquiry, context),
@@ -95,6 +159,7 @@ export const inquiryList = async (
 	return {
 		inquiries: visible.slice(input.offset, input.offset + input.limit),
 		total: visible.length,
+		names,
 	};
 };
 
@@ -103,7 +168,7 @@ export type InquiryGetResult =
 			status: "ok";
 			inquiry: Inquiry;
 			replyDrafts: InquiryReplyDraft[];
-			manualNamesById: ManualNamesById;
+			names: InquiryNames;
 	  }
 	| { status: "notFound" };
 
@@ -119,18 +184,21 @@ export const inquiryGet = async (
 	const context = await loadVisibilityContext(deps, input.viewer);
 	if (!isInquiryVisible(input.viewer, inquiry, context))
 		return { status: "notFound" };
-	const [replyDrafts, manualNamesById] = await Promise.all([
-		deps.inquiryRepository.listInquiryReplyDraftsByInquiry({
+	const replyDrafts =
+		await deps.inquiryRepository.listInquiryReplyDraftsByInquiry({
 			tenantId: input.viewer.tenantId,
 			inquiryId: inquiry.inquiryId,
-		}),
-		loadManualNames(deps, input.viewer.tenantId),
-	]);
-	return { status: "ok", inquiry, replyDrafts, manualNamesById };
+		});
+	const names = await loadInquiryNames(
+		deps,
+		input.viewer.tenantId,
+		citationsOf(replyDrafts),
+	);
+	return { status: "ok", inquiry, replyDrafts, names };
 };
 
 export type InquiryCreateResult =
-	| { status: "created"; inquiry: Inquiry }
+	| { status: "created"; inquiry: Inquiry; names: InquiryNames }
 	| { status: "emptyInquiryText" }
 	| { status: "inquiryTextTooLong" };
 
@@ -151,7 +219,11 @@ export const inquiryCreate = async (
 		status: "needsPersonReply",
 	};
 	await deps.inquiryRepository.saveInquiry({ inquiry });
-	return { status: "created", inquiry };
+	return {
+		status: "created",
+		inquiry,
+		names: await loadInquiryNames(deps, input.viewer.tenantId, []),
+	};
 };
 
 export type InquiryReplyDraftCreateResult =
@@ -159,9 +231,9 @@ export type InquiryReplyDraftCreateResult =
 			status: "created";
 			inquiry: Inquiry;
 			draft: InquiryReplyDraft;
-			manualNamesById: ManualNamesById;
+			names: InquiryNames;
 	  }
-	| { status: "needsPersonReply"; inquiry: Inquiry }
+	| { status: "needsPersonReply"; inquiry: Inquiry; names: InquiryNames }
 	| { status: "notFound" }
 	| { status: "limitReached"; availableAt: UtcIso8601 }
 	| { status: "emptyReplyText" }
@@ -207,7 +279,11 @@ export const inquiryReplyDraftCreate = async (
 			status: "needsPersonReply",
 		};
 		await deps.inquiryRepository.saveInquiry({ inquiry: needsPersonInquiry });
-		return { status: "needsPersonReply", inquiry: needsPersonInquiry };
+		return {
+			status: "needsPersonReply",
+			inquiry: needsPersonInquiry,
+			names: await loadInquiryNames(deps, input.viewer.tenantId, []),
+		};
 	}
 
 	const counted = await consumeDailyOperation({
@@ -232,7 +308,11 @@ export const inquiryReplyDraftCreate = async (
 			status: "needsPersonReply",
 		};
 		await deps.inquiryRepository.saveInquiry({ inquiry: needsPersonInquiry });
-		return { status: "needsPersonReply", inquiry: needsPersonInquiry };
+		return {
+			status: "needsPersonReply",
+			inquiry: needsPersonInquiry,
+			names: await loadInquiryNames(deps, input.viewer.tenantId, []),
+		};
 	}
 
 	const citedManualSteps: InquiryReplyDraftManualStep[] = [];
@@ -261,11 +341,17 @@ export const inquiryReplyDraftCreate = async (
 				status: "created",
 				inquiry: decided.inquiry,
 				draft: decided.draft,
-				manualNamesById: await loadManualNames(deps, input.viewer.tenantId),
+				names: await loadInquiryNames(deps, input.viewer.tenantId, [
+					...decided.draft.citedManualSteps,
+				]),
 			};
 		case "needsPersonReply":
 			await deps.inquiryRepository.saveInquiry({ inquiry: decided.inquiry });
-			return { status: "needsPersonReply", inquiry: decided.inquiry };
+			return {
+				status: "needsPersonReply",
+				inquiry: decided.inquiry,
+				names: await loadInquiryNames(deps, input.viewer.tenantId, []),
+			};
 		case "error":
 			return { status: "aiOutputRejected", reason: decided.reason };
 	}
@@ -276,7 +362,7 @@ export type InquiryPersonReplyDraftCreateResult =
 			status: "created";
 			inquiry: Inquiry;
 			draft: InquiryReplyDraft;
-			manualNamesById: ManualNamesById;
+			names: InquiryNames;
 	  }
 	| { status: "notFound" }
 	| { status: "emptyReplyText" }
@@ -303,7 +389,9 @@ export const inquiryPersonReplyDraftCreate = async (
 		status: "created",
 		inquiry,
 		draft: result.draft,
-		manualNamesById: await loadManualNames(deps, input.viewer.tenantId),
+		names: await loadInquiryNames(deps, input.viewer.tenantId, [
+			...result.draft.citedManualSteps,
+		]),
 	};
 };
 
@@ -332,7 +420,7 @@ export type InquiryReplyDraftApproveResult =
 			status: "approved";
 			inquiry: Inquiry;
 			draft: InquiryReplyDraft;
-			manualNamesById: ManualNamesById;
+			names: InquiryNames;
 	  }
 	| { status: "notFound" }
 	| { status: "forbidden" }
@@ -350,9 +438,15 @@ export const inquiryReplyDraftApprove = async (
 	const inquiry = await findVisibleInquiry(deps, input.viewer, draft.inquiryId);
 	if (inquiry === null) return { status: "notFound" };
 	const context = await loadVisibilityContext(deps, input.viewer);
-	const manualNamesById = await loadManualNames(deps, input.viewer.tenantId);
 	if (draft.approvedByUserId !== null)
-		return { status: "approved", inquiry, draft, manualNamesById };
+		return {
+			status: "approved",
+			inquiry,
+			draft,
+			names: await loadInquiryNames(deps, input.viewer.tenantId, [
+				...draft.citedManualSteps,
+			]),
+		};
 	if (draft.author.kind === "ai" && draft.citedManualSteps.length === 0)
 		return { status: "noEvidence" };
 	const result = approveInquiryReplyDraft({
@@ -368,6 +462,8 @@ export const inquiryReplyDraftApprove = async (
 		status: "approved",
 		inquiry: approvedInquiry,
 		draft: result.draft,
-		manualNamesById,
+		names: await loadInquiryNames(deps, input.viewer.tenantId, [
+			...result.draft.citedManualSteps,
+		]),
 	};
 };

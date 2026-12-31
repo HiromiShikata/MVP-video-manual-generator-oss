@@ -83,6 +83,7 @@ const handleSummaryGet = async (
 				usageUserCount: result.usageUserCount,
 				usageCount: result.usageCount,
 				mostFrequentStuckStepNumber: result.mostFrequentStuckStepNumber,
+				mostFrequentStuckCount: result.mostFrequentStuckCount,
 			});
 		case "notFound":
 			return json({ error: "notFound" }, 404);
