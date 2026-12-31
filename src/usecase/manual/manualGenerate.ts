@@ -1,24 +1,37 @@
 import {
 	createManualDocument,
 	type ManualDocumentErrorReason,
+	toStepHeading,
 } from "../../domain/manual/createManualDocument";
 import type { Manual } from "../../domain/manual/Manual";
 import {
 	appendManualVersion,
 	type ManualVersion,
 } from "../../domain/manual/ManualVersion";
-import type { ManualId, UserId } from "../../domain/shared/ids";
+import type { ManualId, RecordingId, UserId } from "../../domain/shared/ids";
+import type { RecordingFrame } from "../workAnalysis/workAnalysisPorts";
 import type {
 	ConsumeDailyOperation,
 	ManualClock,
 	ManualDocumentStore,
 	ManualIdGenerator,
+	ManualRecordingFrameSource,
+	ManualRecordingSegmentSource,
 	ManualRepository,
 	ManualSource,
 	ManualSourceReader,
 	ManualStepDraft,
 	ManualStepWriter,
+	RecordingAudioSource,
+	RecordingSegmentTranscriber,
 } from "./manualPorts";
+import {
+	type ManualFrame,
+	maxManualStepFrames,
+	mergeAdjacentStepsSharingFrame,
+	selectManualStepFrames,
+} from "./manualStepFrames";
+import { selectManualTranscriptSegments } from "./manualTranscriptSegments";
 
 export type ManualGenerateInput = {
 	workId: string;
@@ -38,6 +51,8 @@ export type ManualGenerateResult =
 				| "noOccurrences"
 				| "dailyLimitReached"
 				| "stepOutsideOccurrence"
+				| "stepWithoutFrame"
+				| "noRecordingFrames"
 				| "unexpectedError"
 				| `document_${ManualDocumentErrorReason}`;
 	  };
@@ -47,6 +62,12 @@ export type ManualGenerateDependencies = {
 	stepWriter: ManualStepWriter;
 	manualRepository: ManualRepository;
 	documentStore: ManualDocumentStore;
+	frameSource: ManualRecordingFrameSource;
+	recordingSegmentSource: ManualRecordingSegmentSource;
+	recordingAudioSource: RecordingAudioSource;
+	recordingSegmentTranscriber: RecordingSegmentTranscriber;
+	logError: (message: string) => void;
+	stepScenesEnabled?: boolean;
 	consumeDailyOperation: ConsumeDailyOperation;
 	manualIdGenerator: ManualIdGenerator;
 	clock: ManualClock;
@@ -54,20 +75,188 @@ export type ManualGenerateDependencies = {
 
 const versionWriteAttempts = 3;
 
+const encodeBase64 = (bytes: Uint8Array): string => {
+	const chunkSize = 0x8000;
+	let binary = "";
+	for (let index = 0; index < bytes.length; index += chunkSize) {
+		binary += String.fromCharCode(...bytes.subarray(index, index + chunkSize));
+	}
+	return btoa(binary);
+};
+
+const toManualFrame = (frame: RecordingFrame): ManualFrame => ({
+	recordingId: frame.recordingId as RecordingId,
+	offsetSeconds: frame.offsetSeconds,
+	imageDataUrl: `data:${frame.imageMimeType};base64,${encodeBase64(frame.imageBytes)}`,
+});
+
+const readSuppliedFrames = async (
+	frameSource: ManualRecordingFrameSource,
+	source: ManualSource,
+): Promise<ManualFrame[]> => {
+	const recordingIds = [
+		...new Set(source.occurrences.map((occurrence) => occurrence.recordingId)),
+	];
+	const offsetsByRecording = await Promise.all(
+		recordingIds.map(async (recordingId) =>
+			(await frameSource.listRecordingFrameOffsets({ recordingId })).map(
+				(offsetSeconds) => ({ recordingId, offsetSeconds }),
+			),
+		),
+	);
+	const selected = selectManualStepFrames({
+		frames: offsetsByRecording.flat(),
+		occurrences: source.occurrences,
+		maxFrames: maxManualStepFrames,
+	});
+	return Promise.all(
+		selected.map(async ({ recordingId, offsetSeconds }) => {
+			const imageBytes = await frameSource.readRecordingFrame({
+				recordingId,
+				offsetSeconds,
+			});
+			if (imageBytes === null)
+				throw new Error(
+					`Missing recording frame: ${recordingId} at ${offsetSeconds}`,
+				);
+			return toManualFrame({
+				recordingId,
+				offsetSeconds,
+				imageBytes,
+				imageMimeType: "image/jpeg",
+			});
+		}),
+	);
+};
+
+const isStepOnSuppliedFrame = (
+	step: ManualStepDraft["steps"][number],
+	frames: ManualFrame[],
+): boolean =>
+	step.sceneRecordingId === null || step.sceneRecordingOffsetSeconds === null
+		? false
+		: frames.some(
+				(frame) =>
+					frame.recordingId === step.sceneRecordingId &&
+					frame.offsetSeconds === step.sceneRecordingOffsetSeconds,
+			);
+
 const isStepInsideOccurrences = (
 	step: ManualStepDraft["steps"][number],
 	source: ManualSource,
 ): boolean =>
-	source.occurrences.some(
-		(occurrence) =>
-			occurrence.recordingId === step.sceneRecordingId &&
-			step.sceneRecordingOffsetSeconds >= occurrence.startOffsetSeconds &&
-			step.sceneRecordingOffsetSeconds <= occurrence.endOffsetSeconds,
+	step.sceneRecordingId === null || step.sceneRecordingOffsetSeconds === null
+		? true
+		: source.occurrences.some(
+				(occurrence) =>
+					occurrence.recordingId === step.sceneRecordingId &&
+					(step.sceneRecordingOffsetSeconds as number) >=
+						occurrence.startOffsetSeconds &&
+					(step.sceneRecordingOffsetSeconds as number) <=
+						occurrence.endOffsetSeconds,
+			);
+
+const isStepSharingFrame = (
+	step: ManualStepDraft["steps"][number],
+	earlierSteps: Array<
+		Pick<
+			ManualStepDraft["steps"][number],
+			"sceneRecordingId" | "sceneRecordingOffsetSeconds"
+		>
+	>,
+): boolean =>
+	step.sceneRecordingId === null || step.sceneRecordingOffsetSeconds === null
+		? false
+		: earlierSteps.some(
+				(earlierStep) =>
+					earlierStep.sceneRecordingId === step.sceneRecordingId &&
+					earlierStep.sceneRecordingOffsetSeconds ===
+						step.sceneRecordingOffsetSeconds,
+			);
+
+const readSuppliedTranscripts = async (
+	dependencies: Pick<
+		ManualGenerateDependencies,
+		| "recordingSegmentSource"
+		| "recordingAudioSource"
+		| "recordingSegmentTranscriber"
+	>,
+	source: ManualSource,
+): Promise<ManualSource["transcripts"]> => {
+	const transcripts: NonNullable<ManualSource["transcripts"]> = [];
+	const failures: string[] = [];
+	const recordingIds = [
+		...new Set(source.occurrences.map((occurrence) => occurrence.recordingId)),
+	];
+	for (const recordingId of recordingIds) {
+		const segments =
+			await dependencies.recordingSegmentSource.listSegments(recordingId);
+		const selectedSegments = selectManualTranscriptSegments({
+			segments,
+			occurrences: source.occurrences.filter(
+				(occurrence) => occurrence.recordingId === recordingId,
+			),
+		});
+		if (selectedSegments.length === 0) continue;
+		const selectedSegmentSequenceNumbers = selectedSegments.map(
+			(segment) => segment.segmentSequenceNumber,
+		);
+		let audioSegments: Awaited<
+			ReturnType<RecordingAudioSource["readRecordingSegments"]>
+		>;
+		try {
+			audioSegments =
+				await dependencies.recordingAudioSource.readRecordingSegments(
+					recordingId,
+					selectedSegmentSequenceNumbers,
+				);
+		} catch {
+			for (const segmentSequenceNumber of selectedSegmentSequenceNumbers)
+				failures.push(
+					`recording ${recordingId}, segment ${segmentSequenceNumber}: missing recording audio`,
+				);
+			continue;
+		}
+		for (const segment of selectedSegments) {
+			const audio = audioSegments.find(
+				(audioSegment) =>
+					audioSegment.segmentSequenceNumber === segment.segmentSequenceNumber,
+			);
+			if (audio === undefined) {
+				failures.push(
+					`recording ${recordingId}, segment ${segment.segmentSequenceNumber}: missing recording audio`,
+				);
+				continue;
+			}
+			try {
+				const text =
+					await dependencies.recordingSegmentTranscriber.transcribeRecordingSegment(
+						audio,
+					);
+				transcripts.push({
+					recordingId,
+					startOffsetSeconds: segment.startOffsetSeconds,
+					endOffsetSeconds: segment.endOffsetSeconds,
+					text,
+				});
+			} catch {
+				failures.push(
+					`recording ${recordingId}, segment ${segment.segmentSequenceNumber}: transcription failed`,
+				);
+			}
+		}
+	}
+	if (failures.length > 0)
+		throw new Error(`Manual transcript failures: ${failures.join("; ")}`);
+	return transcripts.sort(
+		(left, right) => left.startOffsetSeconds - right.startOffsetSeconds,
 	);
+};
 
 export const manualGenerate =
 	(dependencies: ManualGenerateDependencies) =>
 	async (input: ManualGenerateInput): Promise<ManualGenerateResult> => {
+		const stepScenesEnabled = dependencies.stepScenesEnabled === true;
 		const source = await dependencies.sourceReader.readManualSource({
 			workId: input.workId,
 		});
@@ -86,6 +275,13 @@ export const manualGenerate =
 		if (existingManual && input.createOnly === true) {
 			return { status: "skipped", reason: "manualExists" };
 		}
+		const frames = stepScenesEnabled
+			? await readSuppliedFrames(dependencies.frameSource, source)
+			: undefined;
+		if (frames !== undefined && frames.length === 0) {
+			return { status: "error", reason: "noRecordingFrames" };
+		}
+
 		if (existingManual && input.countRegeneration !== false) {
 			const consumed = await dependencies.consumeDailyOperation({
 				userId: input.requestedByUserId,
@@ -96,6 +292,13 @@ export const manualGenerate =
 				return { status: "error", reason: "dailyLimitReached" };
 			}
 		}
+
+		const transcripts = stepScenesEnabled
+			? await readSuppliedTranscripts(dependencies, source)
+			: undefined;
+		const sceneSource: ManualSource = stepScenesEnabled
+			? { ...source, frames, transcripts }
+			: source;
 
 		const manual: Manual = existingManual ?? {
 			manualId: dependencies.manualIdGenerator.generateManualId(),
@@ -130,20 +333,54 @@ export const manualGenerate =
 				.map((feedback) => feedback.feedbackText);
 		}
 		let draft = await dependencies.stepWriter.writeManualStepDraft({
-			...source,
+			...sceneSource,
 			feedbackTexts,
 		});
-		if (draft.steps.some((step) => !isStepInsideOccurrences(step, source))) {
-			const rejectedSteps = draft.steps.filter(
-				(step) => !isStepInsideOccurrences(step, source),
-			);
+		const invalidStepHeading = (step: ManualStepDraft["steps"][number]) =>
+			step.heading !== undefined && toStepHeading(step.heading) === null;
+		const rejectsStep = (
+			step: ManualStepDraft["steps"][number],
+			earlierSteps: ManualStepDraft["steps"],
+		): boolean =>
+			!isStepInsideOccurrences(step, source) ||
+			(stepScenesEnabled &&
+				frames !== undefined &&
+				(!isStepOnSuppliedFrame(step, frames) ||
+					isStepSharingFrame(step, earlierSteps)));
+		const rejectedSteps = draft.steps.filter((step, index) =>
+			rejectsStep(step, draft.steps.slice(0, index)),
+		);
+		if (rejectedSteps.length > 0) {
 			draft = await dependencies.stepWriter.writeManualStepDraft({
-				...source,
+				...sceneSource,
 				feedbackTexts,
 				rejectedSteps,
 			});
-			if (draft.steps.some((step) => !isStepInsideOccurrences(step, source)))
+			if (
+				draft.steps.some((step) => !isStepInsideOccurrences(step, source)) ||
+				(stepScenesEnabled &&
+					frames !== undefined &&
+					draft.steps.some(
+						(step) =>
+							step.sceneRecordingId !== null &&
+							!isStepOnSuppliedFrame(step, frames),
+					))
+			)
 				return { status: "error", reason: "stepOutsideOccurrence" };
+		}
+		if (stepScenesEnabled) {
+			if (draft.steps.some(invalidStepHeading))
+				return { status: "error", reason: "document_emptyHeading" };
+			const merged = mergeAdjacentStepsSharingFrame(draft.steps);
+			if (
+				!merged.some(
+					(step) =>
+						step.sceneRecordingId !== null &&
+						step.sceneRecordingOffsetSeconds !== null,
+				)
+			)
+				return { status: "error", reason: "stepWithoutFrame" };
+			draft = { ...draft, steps: merged };
 		}
 
 		const initialDocument = createManualDocument({
@@ -154,6 +391,7 @@ export const manualGenerate =
 				occurredAt,
 			).manualVersionNumber,
 			...draft,
+			stepScenesEnabled,
 		});
 		if (initialDocument.status === "error") {
 			return {
@@ -196,6 +434,7 @@ export const manualGenerate =
 				manualId,
 				manualVersionNumber: nextVersion.manualVersionNumber,
 				...draft,
+				stepScenesEnabled,
 			});
 			if (nextDocument.status === "error") {
 				return {

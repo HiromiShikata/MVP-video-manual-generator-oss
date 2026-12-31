@@ -55,10 +55,12 @@ export function ManualPage({
 	selectedManualId = null,
 	onSelectManual = () => {},
 	creationFailureEnabled = false,
+	stepScenesEnabled = false,
 }: {
 	selectedManualId?: string | null;
 	onSelectManual?: (manualId: string) => void;
 	creationFailureEnabled?: boolean;
+	stepScenesEnabled?: boolean;
 }) {
 	const { summaries, reload: reloadSummaries } = useManualSummaries();
 	const {
@@ -349,6 +351,7 @@ export function ManualPage({
 							prerequisites={detail.document?.prerequisites ?? []}
 							steps={(detail.document?.steps ?? []).map((step) => ({
 								stepNumber: step.stepNumber,
+								heading: stepScenesEnabled ? (step.heading ?? null) : null,
 								instruction: step.instruction,
 								sceneRecordingOffsetSeconds: step.sceneRecordingOffsetSeconds,
 								sceneImageUrl: step.sceneImageUrl ?? null,

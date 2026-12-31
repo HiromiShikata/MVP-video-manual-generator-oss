@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ManualFeedback } from "../../domain/manual/ManualFeedback";
 import type { ManualVersion } from "../../domain/manual/ManualVersion";
 import type { ManualId } from "../../domain/shared/ids";
 import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
+import type { RecordingFrame } from "../workAnalysis/workAnalysisPorts";
 import { manualGenerate } from "./manualGenerate";
 import type {
 	ManualDocumentStore,
@@ -39,6 +40,15 @@ const draft: ManualStepDraft = {
 		},
 	],
 };
+
+const defaultRecordingFrames: RecordingFrame[] = [
+	{
+		recordingId: "recording-1",
+		offsetSeconds: 10,
+		imageBytes: new Uint8Array([1, 2, 3]),
+		imageMimeType: "image/png",
+	},
+];
 
 const createFakes = (
 	feedbacks: ManualFeedback[],
@@ -83,7 +93,44 @@ const createFakes = (
 		stepWriterInputs,
 		savedVersions,
 		deps: {
+			stepScenesEnabled: true,
 			sourceReader: { readManualSource: async () => source },
+			frameSource: {
+				listRecordingFrameOffsets: async () =>
+					defaultRecordingFrames.map((frame) => frame.offsetSeconds),
+				readRecordingFrame: async ({
+					offsetSeconds,
+				}: {
+					offsetSeconds: number;
+				}) =>
+					defaultRecordingFrames.find(
+						(frame) => frame.offsetSeconds === offsetSeconds,
+					)?.imageBytes ?? null,
+			},
+			recordingSegmentSource: {
+				listSegments: async () => [
+					{
+						segmentSequenceNumber: 1,
+						segmentByteSize: 1,
+						receivedAt: "2026-12-26T01:00:00Z",
+						durationSeconds: 100,
+					},
+				],
+			},
+			recordingAudioSource: {
+				readRecordingSegments: async () => [
+					{
+						recordingId: "recording-1",
+						segmentSequenceNumber: 1,
+						audioBytes: new Uint8Array([1]),
+						audioMimeType: "audio/webm",
+					},
+				],
+			},
+			recordingSegmentTranscriber: {
+				transcribeRecordingSegment: async () => "transcript",
+			},
+			logError: vi.fn(),
 			stepWriter: {
 				writeManualStepDraft: async (input: ManualSource) => {
 					stepWriterInputs.push(input);

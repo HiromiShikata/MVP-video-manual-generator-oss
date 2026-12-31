@@ -5,6 +5,7 @@ import { createManualGenerationRunner } from "./manualEndpointDependencies";
 
 export const createSharingEndManualGeneration = (
 	environment: WorkerEnvironment,
+	stepScenesEnabled: boolean = false,
 ):
 	| ((input: { workId: string; requestedByUserId: UserId }) => Promise<unknown>)
 	| undefined => {
@@ -15,6 +16,7 @@ export const createSharingEndManualGeneration = (
 		recordingsBucket: environment.RECORDINGS,
 		openAiApiKey: environment.OPENAI_API_KEY,
 		now: () => new Date().toISOString() as UtcIso8601,
+		stepScenesEnabled,
 	});
 	return (input) =>
 		runManualGeneration({
