@@ -139,6 +139,36 @@ const modeArguments = (mode: SeedMode, environment: NodeJS.ProcessEnv) =>
 			]
 		: ["--remote"];
 
+export const buildDatabaseCommandArguments = (
+	subcommand: string[],
+	mode: SeedMode,
+	environment: NodeJS.ProcessEnv,
+): string[] => [
+	"d1",
+	...subcommand,
+	seedDatabaseBinding,
+	"--env",
+	seedTargetEnvironment,
+	...modeArguments(mode, environment),
+];
+
+export const buildR2PutArguments = (
+	objectKey: string,
+	filePath: string,
+	mode: SeedMode,
+	environment: NodeJS.ProcessEnv,
+): string[] => [
+	"r2",
+	"object",
+	"put",
+	`${sampleR2Bucket}/${objectKey}`,
+	"--file",
+	filePath,
+	"--env",
+	seedTargetEnvironment,
+	...modeArguments(mode, environment),
+];
+
 const runWithConcurrency = async <T>(
 	items: T[],
 	limit: number,
@@ -174,6 +204,7 @@ export const runStagingSampleSeed = async (
 	argumentsList: string[],
 	environment: NodeJS.ProcessEnv,
 	log: (line: string) => void,
+	selectedObjects?: SampleObject[],
 ): Promise<number> => {
 	const parsed = parseSeedArguments(argumentsList[0], argumentsList[1]);
 	if (!parsed.ok) {
@@ -187,7 +218,7 @@ export const runStagingSampleSeed = async (
 		);
 		return 1;
 	}
-	const objects = buildSkillMapSampleObjects();
+	const objects = selectedObjects ?? buildSkillMapSampleObjects();
 	try {
 		await assertSourceFilesExist(objects);
 	} catch {
@@ -201,23 +232,19 @@ export const runStagingSampleSeed = async (
 	const childEnv = childEnvironment(environment);
 	const workDirectory = await mkdtemp(join(tmpdir(), "staging-sample-seed-"));
 	try {
-		const databaseArguments = (...rest: string[]) => [
-			"d1",
-			...rest,
-			seedDatabaseBinding,
-			"--env",
-			seedTargetEnvironment,
-			...modeArguments(mode, environment),
-		];
 		await runWranglerCommand(
-			databaseArguments("migrations", "apply"),
+			buildDatabaseCommandArguments(["migrations", "apply"], mode, environment),
 			childEnv,
 		);
 		for (const [index, chunk] of sqlChunks.entries()) {
 			const sqlPath = join(workDirectory, `chunk-${index}.sql`);
 			await writeFile(sqlPath, `${chunk}\n`);
 			await runWranglerCommand(
-				[...databaseArguments("execute"), "--file", sqlPath],
+				[
+					...buildDatabaseCommandArguments(["execute"], mode, environment),
+					"--file",
+					sqlPath,
+				],
 				childEnv,
 			);
 		}
@@ -233,17 +260,7 @@ export const runStagingSampleSeed = async (
 					await writeFile(filePath, object.source.text);
 				}
 				await runWranglerCommand(
-					[
-						"r2",
-						"object",
-						"put",
-						`${sampleR2Bucket}/${object.key}`,
-						"--file",
-						filePath,
-						"--env",
-						seedTargetEnvironment,
-						...modeArguments(mode, environment),
-					],
+					buildR2PutArguments(object.key, filePath, mode, environment),
 					childEnv,
 				);
 			},
