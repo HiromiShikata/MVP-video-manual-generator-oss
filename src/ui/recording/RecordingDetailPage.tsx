@@ -1,4 +1,5 @@
 import type { MouseEvent } from "react";
+import { RecordingVideoPlayer } from "./RecordingVideoPlayer";
 import type { RecordingApiValue } from "./recordingApiClient";
 
 export type WorkOccurrence = {
@@ -96,20 +97,17 @@ export function RecordingDetailPage({
 			{recording.interrupted ? <p>途中で終わった録画</p> : null}
 			<div className="grid min-w-0 max-w-full gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
 				<div className="flex min-w-0 flex-col gap-3">
-					<div className="flex aspect-video items-center justify-center overflow-hidden rounded-lg bg-neutral-950">
-						{videoUnavailable ? (
+					{videoUnavailable ? (
+						<div className="flex aspect-video items-center justify-center overflow-hidden rounded-lg bg-neutral-950">
 							<p className="text-sm text-white">この録画には動画がありません</p>
-						) : (
-							<video
-								controls
-								preload="metadata"
-								src={playableVideoSource}
-								className="h-full w-full object-contain"
-							>
-								<track kind="captions" label="日本語" />
-							</video>
-						)}
-					</div>
+						</div>
+					) : (
+						<RecordingVideoPlayer
+							key={playableVideoSource}
+							source={playableVideoSource}
+							durationSeconds={recording.durationSeconds}
+						/>
+					)}
 					<section
 						aria-label="タイムライン"
 						className="flex min-w-0 flex-col gap-1"

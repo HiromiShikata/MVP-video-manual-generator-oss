@@ -9,6 +9,7 @@ const recording: RecordingApiValue = {
 	recorderDisplayName: "利用者 C",
 	stoppedAt: "2026-12-22T13:48:00",
 	recordingStatus: "saved",
+	durationSeconds: 28092,
 };
 
 const recordingDetailPageMeta = {
