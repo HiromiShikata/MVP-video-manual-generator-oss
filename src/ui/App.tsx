@@ -5,7 +5,6 @@ import {
 	EMPTY_STATE_FEATURE_FLAG,
 	MANUAL_FEATURE_FLAG,
 	RECORDING_FEATURE_FLAG,
-	RECORDING_PLAYBACK_FEATURE_FLAG,
 	SETTINGS_FEATURE_FLAG,
 	SKILL_MAP_FEATURE_FLAG,
 	USER_EDIT_FEATURE_FLAG,
@@ -239,9 +238,6 @@ export function App({
 						key={activeDetailId}
 						recordingId={activeDetailId}
 						onNavigateToList={() => navigateTo("recordings")}
-						playbackControlsEnabled={enabledFeatureFlags.includes(
-							RECORDING_PLAYBACK_FEATURE_FLAG,
-						)}
 					/>
 				) : null}
 				{showsManualPage ? (

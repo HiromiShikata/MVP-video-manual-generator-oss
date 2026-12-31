@@ -1,4 +1,4 @@
-import { type MouseEvent, useRef, useState } from "react";
+import type { MouseEvent } from "react";
 import type { RecordingApiValue } from "./recordingApiClient";
 
 export type WorkOccurrence = {
@@ -10,16 +10,6 @@ export type WorkOccurrence = {
 	endMinuteOfDay?: number;
 };
 
-const formatPlaybackTime = (totalSeconds: number): string => {
-	const hours = Math.floor(totalSeconds / 3600);
-	const minutes = Math.floor((totalSeconds % 3600) / 60);
-	const seconds = Math.floor(totalSeconds % 60);
-	const clock = [minutes, seconds]
-		.map((part) => part.toString().padStart(2, "0"))
-		.join(":");
-	return hours === 0 ? clock : `${hours}:${clock}`;
-};
-
 type RecordingDetailPageProperties = {
 	recording: RecordingApiValue;
 	date: string;
@@ -27,7 +17,6 @@ type RecordingDetailPageProperties = {
 	workOccurrences?: WorkOccurrence[];
 	videoSource?: string;
 	videoUnavailable?: boolean;
-	playbackControlsEnabled?: boolean;
 	dayStartMinuteOfDay?: number;
 	dayEndMinuteOfDay?: number;
 	onNavigateToList?: () => void;
@@ -40,14 +29,10 @@ export function RecordingDetailPage({
 	workOccurrences = [],
 	videoSource,
 	videoUnavailable = false,
-	playbackControlsEnabled = false,
 	dayStartMinuteOfDay = 9 * 60,
 	dayEndMinuteOfDay = 17 * 60,
 	onNavigateToList,
 }: RecordingDetailPageProperties) {
-	const videoReference = useRef<HTMLVideoElement>(null);
-	const [playbackSeconds, setPlaybackSeconds] = useState(0);
-	const durationSeconds = recording.durationSeconds;
 	const playableVideoSource =
 		videoSource ??
 		`/api/recordings/${encodeURIComponent(recording.recordingId)}/video`;
@@ -118,10 +103,6 @@ export function RecordingDetailPage({
 							<video
 								controls
 								preload="metadata"
-								ref={videoReference}
-								onTimeUpdate={(event) =>
-									setPlaybackSeconds(event.currentTarget.currentTime)
-								}
 								src={playableVideoSource}
 								className="h-full w-full object-contain"
 							>
@@ -129,28 +110,6 @@ export function RecordingDetailPage({
 							</video>
 						)}
 					</div>
-					{durationSeconds === undefined || !playbackControlsEnabled ? null : (
-						<div className="flex min-w-0 items-center gap-3 text-sm text-neutral-700">
-							<input
-								type="range"
-								aria-label="再生位置"
-								min={0}
-								max={durationSeconds}
-								step={1}
-								value={Math.min(playbackSeconds, durationSeconds)}
-								onChange={(event) => {
-									const seconds = Number(event.currentTarget.value);
-									setPlaybackSeconds(seconds);
-									if (videoReference.current !== null)
-										videoReference.current.currentTime = seconds;
-								}}
-								className="min-w-0 flex-1"
-							/>
-							<span className="shrink-0 tabular-nums">
-								{`${formatPlaybackTime(playbackSeconds)} / ${formatPlaybackTime(durationSeconds)}`}
-							</span>
-						</div>
-					)}
 					<section
 						aria-label="タイムライン"
 						className="flex min-w-0 flex-col gap-1"
