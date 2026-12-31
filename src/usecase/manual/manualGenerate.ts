@@ -356,19 +356,27 @@ export const manualGenerate =
 				feedbackTexts,
 				rejectedSteps,
 			});
-			if (
-				draft.steps.some((step) => !isStepInsideOccurrences(step, source)) ||
-				(stepScenesEnabled &&
-					frames !== undefined &&
-					draft.steps.some(
-						(step) =>
-							step.sceneRecordingId !== null &&
-							!isStepOnSuppliedFrame(step, frames),
-					))
-			)
-				return { status: "error", reason: "stepOutsideOccurrence" };
+			if (!stepScenesEnabled) {
+				if (draft.steps.some((step) => !isStepInsideOccurrences(step, source)))
+					return { status: "error", reason: "stepOutsideOccurrence" };
+			}
 		}
 		if (stepScenesEnabled) {
+			draft = {
+				...draft,
+				steps: draft.steps.map((step) =>
+					step.sceneRecordingId === null ||
+					step.sceneRecordingOffsetSeconds === null ||
+					(isStepInsideOccurrences(step, source) &&
+						(frames === undefined || isStepOnSuppliedFrame(step, frames)))
+						? step
+						: {
+								...step,
+								sceneRecordingId: null,
+								sceneRecordingOffsetSeconds: null,
+							},
+				),
+			};
 			if (draft.steps.some(invalidStepHeading))
 				return { status: "error", reason: "document_emptyHeading" };
 			const merged = mergeAdjacentStepsSharingFrame(draft.steps);
