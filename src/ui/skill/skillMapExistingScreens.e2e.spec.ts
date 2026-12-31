@@ -85,6 +85,12 @@ const assertMainMenuFitsViewport = async (page: Page) => {
 		const linkBox = await links.nth(index).boundingBox();
 		if (linkBox === null)
 			throw new Error("Every main menu link must be measurable");
+		const textLineCount = await links.nth(index).evaluate((link) => {
+			const textRange = document.createRange();
+			textRange.selectNodeContents(link);
+			return textRange.getClientRects().length;
+		});
+		expect(textLineCount).toBe(1);
 		expect(linkBox.x).toBeGreaterThanOrEqual(mainMenuBox.x);
 		expect(linkBox.x + linkBox.width).toBeLessThanOrEqual(
 			mainMenuBox.x + mainMenuBox.width,
