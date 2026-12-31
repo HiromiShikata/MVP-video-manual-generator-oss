@@ -553,6 +553,63 @@ describe("manualGenerate", () => {
 			expect(stepWriterCalls[1]?.rejectedSteps).toEqual([laterDuplicateStep]);
 		});
 
+		it("assigns an unused five-second frame after the retry when one remains", async () => {
+			const firstStep = {
+				...defaultStep,
+				heading: "Open the menu",
+				instruction: "Open the menu",
+			};
+			const laterDuplicateStep = {
+				...defaultStep,
+				heading: "Select the menu item",
+				instruction: "Select the menu item",
+			};
+			const duplicateDraft = createDraft(firstStep);
+			duplicateDraft.steps.push(laterDuplicateStep);
+			const { dependencies, savedDocuments, stepWriterCalls } = createFakes({
+				recordingFrames: [
+					frameAt(RECORDING_ID, 10),
+					frameAt(RECORDING_ID, 15),
+					frameAt(RECORDING_ID, 20),
+					frameAt(RECORDING_ID, 25),
+				],
+				source: {
+					...validSource,
+					occurrences: [
+						{
+							recordingId: RECORDING_ID,
+							startOffsetSeconds: 10,
+							endOffsetSeconds: 25,
+						},
+					],
+				},
+				drafts: [duplicateDraft, duplicateDraft],
+				stepScenesEnabled: true,
+			});
+
+			const result = await manualGenerate(dependencies)(request);
+
+			expect(result).toMatchObject({ status: "ok" });
+			expect(stepWriterCalls).toHaveLength(2);
+			expect(savedDocuments[0]).toMatchObject({
+				steps: [
+					{ sceneRecordingOffsetSeconds: 15 },
+					{
+						heading: "Select the menu item",
+						sceneRecordingId: RECORDING_ID,
+					},
+				],
+			});
+			const savedSteps = (
+				savedDocuments[0] as {
+					steps: { sceneRecordingOffsetSeconds: number | null }[];
+				}
+			).steps;
+			expect([10, 20, 25]).toContain(
+				savedSteps[1]?.sceneRecordingOffsetSeconds,
+			);
+		});
+
 		it("keeps the earlier step's frame and drops only the later duplicate after the one re-ask", async () => {
 			const firstStep = {
 				...defaultStep,

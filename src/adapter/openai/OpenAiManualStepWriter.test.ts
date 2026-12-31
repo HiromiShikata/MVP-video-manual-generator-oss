@@ -58,6 +58,46 @@ const validDraft = {
 	],
 };
 
+const originManualStepDraftSchema = {
+	type: "object",
+	additionalProperties: false,
+	required: ["prerequisites", "completionCriteria", "steps"],
+	properties: {
+		prerequisites: { type: "array", items: { type: "string" } },
+		completionCriteria: { type: "string" },
+		steps: {
+			type: "array",
+			items: {
+				type: "object",
+				additionalProperties: false,
+				required: [
+					"instruction",
+					"sceneRecordingId",
+					"sceneRecordingOffsetSeconds",
+				],
+				properties: {
+					instruction: { type: "string" },
+					sceneRecordingId: { type: "string" },
+					sceneRecordingOffsetSeconds: { type: "number" },
+				},
+			},
+		},
+	},
+} as const;
+
+const originInstructions = [
+	"You write an operation manual from a recorded screen-sharing session.",
+	"Write one numbered step per single operation, in the order performed.",
+	"Each step names the recording and the offset in seconds, within a work occurrence, where the operation is visible.",
+	"sceneRecordingOffsetSeconds MUST lie between startOffsetSeconds and endOffsetSeconds of an occurrence with the same recordingId.",
+	"rejectedSteps were out of range and must be corrected.",
+	"prerequisites MUST be an empty array when the messages state none.",
+	"Use only the recording ids given in the occurrences. Do not invent operations that the messages do not describe.",
+	"When feedbackTexts is not empty, they are the reader's feedback on the previous version of this manual: reflect each of them in the new steps.",
+	"The reader-facing text in instruction, prerequisites, and completionCriteria must contain only the work procedure; omit recording references, offsets, seconds, placeholders, and any detail not determinable from the messages.",
+	"Return the prerequisites, the completion criteria and the steps as the JSON schema requires.",
+].join("\n");
+
 const wrapOutputText = (text: string) => ({
 	output: [{ type: "message", content: [{ type: "output_text", text }] }],
 });
@@ -100,6 +140,34 @@ const requestPayload = (input: RequestInputItem[]): Record<string, unknown> => {
 };
 
 describe("OpenAiManualStepWriter request", () => {
+	it("builds exactly the origin request when step scenes are disabled", async () => {
+		const { fetch, calls } = createFetch({
+			status: 200,
+			body: JSON.stringify(wrapOutputText(JSON.stringify(validDraft))),
+		});
+
+		await createWriter(fetch, false).writeManualStepDraft(source);
+
+		expect(JSON.parse(calls[0]?.init.body ?? "{}")).toEqual({
+			model: openAiManualStepModel,
+			instructions: originInstructions,
+			input: JSON.stringify({
+				messages: source.messages,
+				occurrences: source.occurrences,
+				feedbackTexts: [],
+				rejectedSteps: [],
+			}),
+			text: {
+				format: {
+					type: "json_schema",
+					name: "manual_step_draft",
+					strict: true,
+					schema: originManualStepDraftSchema,
+				},
+			},
+		});
+	});
+
 	it("includes rejected steps and instructions for occurrence-bounded offsets and absent prerequisites", () => {
 		const rejectedSteps = [
 			{
@@ -466,6 +534,26 @@ describe("parseManualStepDraft headings", () => {
 			parseManualStepDraft(
 				JSON.stringify({ ...validDraft, steps: [step] }),
 				true,
+			),
+		).toThrow("OpenAI manual step has an invalid shape");
+	});
+});
+
+describe("parseManualStepDraft with step scenes disabled", () => {
+	it("rejects null scene fields", () => {
+		expect(() =>
+			parseManualStepDraft(
+				JSON.stringify({
+					...validDraft,
+					steps: [
+						{
+							instruction: "Click save",
+							sceneRecordingId: null,
+							sceneRecordingOffsetSeconds: null,
+						},
+					],
+				}),
+				false,
 			),
 		).toThrow("OpenAI manual step has an invalid shape");
 	});
