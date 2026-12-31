@@ -564,33 +564,47 @@ describe("WorkSharingRequestInboxPage", () => {
 		).toBeInTheDocument();
 	});
 
-	it("formats the fallback request text with the work name and estimate", async () => {
-		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-			const url = String(input);
-			if (url === "/api/work-sharing-requests")
-				return jsonResponse([request("request-1", "work-1", 30)]);
-			if (url === "/api/works")
-				return jsonResponse({
-					rows: [{ workId: "work-1", workName: "備品を発注する" }],
-				});
-			if (url === "/api/work-sharing-requests/request-1")
-				return jsonResponse({
-					...request("request-1", "work-1", 30),
-					recordingClips: [],
-					workStatistics: null,
-					requestText: null,
-				});
-			return jsonResponse({});
-		});
-		render(
-			<WorkSharingRequestInboxPage selectedWorkSharingRequestId="request-1" />,
-		);
-		expect(
-			await screen.findByText(
+	it.each([
+		{
+			skillMapEnabled: true,
+			expectedText:
 				"「備品を発注する」の手順を共有してください。見込みは 30 分です。",
-			),
-		).toBeInTheDocument();
-	});
+		},
+		{
+			skillMapEnabled: false,
+			expectedText: "備品を発注するについて、30分の手順を共有してください。",
+		},
+	])(
+		"formats the fallback request text with the work name and estimate when skill map is $skillMapEnabled",
+		async ({ skillMapEnabled, expectedText }) => {
+			vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+				const url = String(input);
+				if (url === "/api/work-sharing-requests")
+					return jsonResponse([request("request-1", "work-1", 30)]);
+				if (url === "/api/works")
+					return jsonResponse({
+						rows: [{ workId: "work-1", workName: "備品を発注する" }],
+					});
+				if (url === "/api/work-sharing-requests/request-1")
+					return jsonResponse({
+						...request("request-1", "work-1", 30),
+						recordingClips: [],
+						workStatistics: null,
+						requestText: null,
+					});
+				if (url === "/api/manual-questions?status=unanswered")
+					return jsonResponse({ questions: [] });
+				return jsonResponse({});
+			});
+			render(
+				<WorkSharingRequestInboxPage
+					selectedWorkSharingRequestId="request-1"
+					skillMapEnabled={skillMapEnabled}
+				/>,
+			);
+			expect(await screen.findByText(expectedText)).toBeInTheDocument();
+		},
+	);
 
 	it("shows an error and stays in the inbox when an existing session rejects the reply", async () => {
 		vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {

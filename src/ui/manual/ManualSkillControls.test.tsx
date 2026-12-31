@@ -116,12 +116,17 @@ describe("ManualStepQuestions", () => {
 			/>,
 		);
 		const askButton = screen.getByRole("button", { name: "質問する" });
-		expect(askButton).toBeDisabled();
-		fireEvent.change(screen.getByLabelText("質問"), {
-			target: { value: "  どこに申請するか  " },
-		});
 		expect(askButton).toBeEnabled();
 		fireEvent.click(askButton);
+		const questionTextbox = screen.getByRole("textbox", { name: "質問" });
+		const submitButton = screen.getByRole("button", { name: "質問する" });
+		expect(submitButton).toBeDisabled();
+		fireEvent.change(questionTextbox, {
+			target: { value: "  どこに申請するか  " },
+		});
+		expect(submitButton).toBeEnabled();
+		fireEvent.click(submitButton);
 		expect(onAskQuestion).toHaveBeenCalledWith("  どこに申請するか  ");
+		expect(screen.queryByRole("textbox", { name: "質問" })).toBeNull();
 	});
 });

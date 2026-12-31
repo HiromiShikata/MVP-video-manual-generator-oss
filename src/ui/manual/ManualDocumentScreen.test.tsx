@@ -136,17 +136,22 @@ describe("ManualDocumentScreen", () => {
 		const askButtons = screen.getAllByRole("button", { name: "質問する" });
 		expect(askButtons).toHaveLength(2);
 		fireEvent.click(askButtons[0]);
-		expect(screen.getAllByRole("textbox", { name: "質問" })).toHaveLength(1);
+		const stepOne = within(
+			screen.getByText("取引一覧を開く").closest("li") as HTMLElement,
+		);
+		expect(stepOne.getAllByRole("textbox", { name: "質問" })).toHaveLength(1);
 		expect(
-			screen.getAllByRole("button", { name: "質問する" }).at(-1),
+			stepOne.getAllByRole("button", { name: "質問する" }).at(-1),
 		).toBeDisabled();
-		fireEvent.change(screen.getByRole("textbox", { name: "質問" }), {
+		fireEvent.change(stepOne.getByRole("textbox", { name: "質問" }), {
 			target: { value: "確認したいこと" },
 		});
 		fireEvent.click(
-			screen.getAllByRole("button", { name: "質問する" }).at(-1) as HTMLElement,
+			stepOne
+				.getAllByRole("button", { name: "質問する" })
+				.at(-1) as HTMLElement,
 		);
-		expect(onAskQuestion).toHaveBeenCalledWith("確認したいこと");
+		expect(onAskQuestion).toHaveBeenCalledWith(1, "確認したいこと");
 		expect(screen.queryByRole("textbox", { name: "質問" })).toBeNull();
 	});
 
