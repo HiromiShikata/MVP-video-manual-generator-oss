@@ -25,6 +25,12 @@ describe("skill name normalization for matching", () => {
 			expected: "Expense check",
 		},
 		{
+			title:
+				"keeps capital letters, so a name with other capitals is another name",
+			input: "Expense CHECK",
+			expected: "Expense CHECK",
+		},
+		{
 			title: "returns an empty string for a blank name",
 			input: "   ",
 			expected: "",
