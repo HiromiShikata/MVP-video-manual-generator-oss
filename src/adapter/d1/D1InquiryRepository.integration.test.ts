@@ -38,18 +38,23 @@ beforeAll(async () => {
 		environment: "staging",
 		persist: { path: persistDirectory },
 	});
-	for (const file of migrationFiles) {
-		const statements = readFileSync(
-			join(process.cwd(), "migrations", file),
-			"utf8",
-		)
+	const statements = migrationFiles.flatMap((file) =>
+		readFileSync(join(process.cwd(), "migrations", file), "utf8")
 			.split(";")
 			.map((statement) => statement.trim())
-			.filter((statement) => statement.length > 0);
-		for (const statement of statements) {
-			await proxy.env.DB.prepare(statement).bind().run();
-		}
-	}
+			.filter((statement) => statement.length > 0),
+	);
+	const isPragma = (statement: string) => /^PRAGMA\b/i.test(statement);
+	for (const statement of statements.filter(isPragma))
+		await proxy.env.DB.prepare(statement).run();
+	const database = proxy.env.DB;
+	if (database.batch === undefined)
+		throw new Error("D1 batch is not available in the test database");
+	await database.batch(
+		statements
+			.filter((statement) => !isPragma(statement))
+			.map((statement) => database.prepare(statement)),
+	);
 	for (const tenantId of [tenant, otherTenant])
 		await proxy.env.DB.prepare(
 			"INSERT INTO tenants (tenant_id, tenant_name) VALUES (?, ?)",

@@ -30,11 +30,35 @@ const manualId = "manual-usage-1" as ManualId;
 const at = (value: string) => value as UtcIso8601;
 
 const runSql = async (sql: string) => {
-	for (const statement of sql
-		.split(";")
-		.map((part) => part.trim())
-		.filter((part) => part.length > 0))
-		await proxy.env.DB.prepare(statement).bind().run();
+	const database = proxy.env.DB;
+	if (database.batch === undefined)
+		throw new Error("D1 batch is not available in the test database");
+	await database.batch(
+		sql
+			.split(";")
+			.map((part) => part.trim())
+			.filter((part) => part.length > 0)
+			.map((statement) => database.prepare(statement)),
+	);
+};
+
+const applyMigrations = async (database: D1Database, fileNames: string[]) => {
+	const statements = fileNames.flatMap((fileName) =>
+		readFileSync(join(migrationsDirectory, fileName), "utf8")
+			.split(";")
+			.map((part) => part.trim())
+			.filter((part) => part.length > 0),
+	);
+	const isPragma = (statement: string) => /^PRAGMA\b/i.test(statement);
+	for (const statement of statements.filter(isPragma))
+		await database.prepare(statement).run();
+	if (database.batch === undefined)
+		throw new Error("D1 batch is not available in the test database");
+	await database.batch(
+		statements
+			.filter((statement) => !isPragma(statement))
+			.map((statement) => database.prepare(statement)),
+	);
 };
 
 beforeAll(async () => {
@@ -42,10 +66,7 @@ beforeAll(async () => {
 		environment: "staging",
 		persist: { path: persistDirectory },
 	});
-	for (const migrationFile of migrationFiles)
-		await runSql(
-			readFileSync(join(migrationsDirectory, migrationFile), "utf8"),
-		);
+	await applyMigrations(proxy.env.DB, migrationFiles);
 	await runSql(`
 		INSERT INTO tenants (tenant_id, tenant_name) VALUES ('${tenantId}', 'Tenant'), ('${otherTenantId}', 'Other');
 		INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES
