@@ -2422,3 +2422,65 @@ describe("user account stop and resume through PATCH /api/users/{userId}", () =>
 		).toBe("active");
 	});
 });
+
+describe("user edit by a registrar without the Owner role", () => {
+	const registrarRole: Role = {
+		roleId: "registrar",
+		roleKind: "tenantDefined",
+		tenantId: tenantOne,
+		roleName: "Registrar",
+		permissionCodes: ["registerUser"],
+	};
+	const ownerUser: User = {
+		...activeUser,
+		userId: "owner-target" as UserId,
+		displayName: "Owner Target",
+		loginEmail: "owner-target@example.com",
+		roleIds: ["owner"],
+	};
+	const registrarCaller: User = {
+		...activeUser,
+		userId: "registrar-caller" as UserId,
+		displayName: "Registrar",
+		loginEmail: "registrar@example.com",
+		roleIds: ["registrar"],
+	};
+	const signedInRegistrar = () => {
+		const dependencies = new FakeDependencies();
+		dependencies.roles = [ownerRole, registrarRole];
+		dependencies.users = [registrarCaller, ownerUser];
+		dependencies.sessions.set(
+			createHash("sha256").update("known").digest("hex"),
+			{
+				userId: registrarCaller.userId,
+				expiresAt: "2026-12-24T00:00:00Z" as UtcIso8601,
+			},
+		);
+		return dependencies;
+	};
+
+	it("refuses a registrar that stops an Owner, so the last-Owner branch is not reached by a registrar", async () => {
+		const dependencies = signedInRegistrar();
+		const response = await handleRequest(
+			request(
+				"PATCH",
+				"/api/users/owner-target",
+				{
+					roleIds: ["owner"],
+					userOrganizationPositions: [],
+					userOrganizations: [],
+					accountStatus: "stopped",
+				},
+				"session=known",
+			),
+			dependencies.asDependencies(),
+			new Set(["user-edit"]),
+		);
+		expect(response.status).toBe(403);
+		expect(dependencies.updatedUsers).toEqual([]);
+		expect(
+			dependencies.users.find((user) => user.userId === "owner-target")
+				?.accountStatus,
+		).toBe("active");
+	});
+});

@@ -17,6 +17,7 @@ import {
 } from "../listLoad";
 import { toUserEditForm } from "./toUserEditForm";
 import { toUserRows, type UserResponseItem } from "./toUserRows";
+import { toUserUpdateRefusalMessage } from "./toUserUpdateRefusalMessage";
 import {
 	type CreateUserInput,
 	type OrganizationOption,
@@ -40,11 +41,6 @@ export const sendBulkImport = async (
 	const body = (await response.json().catch(() => ({}))) as BulkImportResponse;
 	return { status: response.status, body };
 };
-const userUpdateRefusalMessages: Record<string, string> = {
-	cannotStopSelf: "自分自身は停止できません",
-	cannotStopLastActiveOwner: "利用中の最後の Owner は停止できません",
-};
-
 export function UsersPageContainer({
 	currentUser,
 	userEditEnabled = false,
@@ -225,16 +221,8 @@ export function UsersPageContainer({
 			}),
 		});
 		if (!response.ok) {
-			const body = (await response.json()) as {
-				error?: string;
-				message?: string;
-			};
-			return (
-				(body.error === undefined
-					? undefined
-					: userUpdateRefusalMessages[body.error]) ??
-				body.message ??
-				"保存できませんでした"
+			return toUserUpdateRefusalMessage(
+				(await response.json()) as { error?: string; message?: string },
 			);
 		}
 		await load();
