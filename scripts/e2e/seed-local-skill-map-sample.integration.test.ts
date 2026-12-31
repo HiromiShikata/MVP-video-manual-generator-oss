@@ -7,12 +7,14 @@ import {
 	readFileSync,
 	realpathSync,
 	rmSync,
+	statSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, it } from "vitest";
+import { buildSkillMapSampleObjects } from "./skill-map-sample/sampleCompany";
 
 type Fixture = {
 	base: string;
@@ -25,6 +27,12 @@ type Fixture = {
 
 const seedScript = fileURLToPath(
 	new URL("./seed-local-skill-map-sample.sh", import.meta.url),
+);
+
+const repositoryRoot = fileURLToPath(new URL("../../", import.meta.url));
+
+const seedTsPath = fileURLToPath(
+	new URL("./seed-local-skill-map-sample.ts", import.meta.url),
 );
 
 const fakePnpmScript = [
@@ -164,4 +172,51 @@ it("passes an existing relative persist directory to every local wrangler comman
 		exitStatus: 0,
 		calls: expectedSeedCalls(fixture.stateDir),
 	});
+});
+
+it("runs the seed TypeScript for real and writes a seed.sql and a manifest whose every object file exists and is non-empty", {
+	timeout: 120000,
+}, () => {
+	const outputDirectory = mkdtempSync(join(tmpdir(), "seed-skill-map-ts-"));
+	try {
+		const result = spawnSync(
+			"pnpm",
+			["exec", "tsx", seedTsPath, outputDirectory],
+			{ cwd: repositoryRoot, encoding: "utf8", env: process.env },
+		);
+		expect(result.status).toBe(0);
+		const summary = /statements=(\d+) objects=(\d+) output=/.exec(
+			result.stdout,
+		);
+		expect(summary).not.toBeNull();
+		const manifestEntries = readFileSync(
+			join(outputDirectory, "manifest.tsv"),
+			"utf8",
+		)
+			.split("\n")
+			.filter((line) => line !== "")
+			.map((line) => {
+				const [key, file] = line.split("\t");
+				return { key, file };
+			});
+		const r2Directory = join(outputDirectory, "r2");
+		expect(Number(summary?.[2])).toBe(manifestEntries.length);
+		expect(manifestEntries.length).toBe(buildSkillMapSampleObjects().length);
+		expect(new Set(manifestEntries.map(({ key }) => key)).size).toBe(
+			manifestEntries.length,
+		);
+		for (const { file } of manifestEntries) {
+			expect(file.startsWith(`${r2Directory}/`)).toBe(true);
+			expect(existsSync(file)).toBe(true);
+			expect(statSync(file).size).toBeGreaterThan(0);
+		}
+		const seedSqlPath = join(outputDirectory, "seed.sql");
+		expect(statSync(seedSqlPath).size).toBeGreaterThan(0);
+		const dropLines = readFileSync(seedSqlPath, "utf8")
+			.split("\n")
+			.filter((line) => /\bdrop\b/i.test(line));
+		expect(dropLines).toEqual([]);
+	} finally {
+		rmSync(outputDirectory, { recursive: true, force: true });
+	}
 });
