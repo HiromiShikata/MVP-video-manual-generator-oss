@@ -13,6 +13,29 @@ describe("RecordingDetailPage", () => {
 		cleanup();
 	});
 
+	it("shows the recorded length and lets the reader move the playback position", () => {
+		render(
+			<RecordingDetailPage
+				recording={{
+					recordingId: "recording-1",
+					recorderUserId: "user-1",
+					startedAt: "2026-12-23T00:00:00Z",
+					stoppedAt: "2026-12-23T00:01:07Z",
+					recordingStatus: "saved",
+					durationSeconds: 67,
+				}}
+				date="2026-12-23"
+				person="User 1"
+			/>,
+		);
+		expect(screen.getByText("00:00 / 01:07")).toBeInTheDocument();
+		const seek = screen.getByRole("slider", { name: "再生位置" });
+		expect(seek).toHaveAttribute("max", "67");
+		fireEvent.change(seek, { target: { value: "30" } });
+		expect(seek).toHaveValue("30");
+		expect(screen.getByText("00:30 / 01:07")).toBeInTheDocument();
+	});
+
 	it("renders breadcrumb, video route and supplied work occurrences", () => {
 		const { container } = render(
 			<RecordingDetailPage

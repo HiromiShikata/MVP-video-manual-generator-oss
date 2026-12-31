@@ -7,6 +7,7 @@ import {
 	waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { ApiRequestError } from "../app/apiFetch";
 import { RecordingControlContainer } from "./RecordingControlContainer";
 import {
 	RecordingUploadRejectedError,
@@ -477,6 +478,55 @@ describe("RecordingControlContainer open recording of this user", () => {
 		expect(recovery.uploadSegment).not.toHaveBeenCalled();
 		expect(recovery.stop).not.toHaveBeenCalled();
 		expect(recovery.deleteRecording).not.toHaveBeenCalled();
+	});
+
+	it("shows the short-recording reason and returns to idle when the server rejects a stop with 409", async () => {
+		const openRecording = {
+			recordingId: "rec-open",
+			recorderUserId: "user-1",
+			startedAt: new Date().toISOString(),
+			stoppedAt: null,
+			recordingStatus: "recording" as const,
+		};
+		vi.spyOn(recordingApiClient, "list").mockResolvedValue({
+			recordings: [openRecording],
+		});
+		vi.spyOn(recordingApiClient, "detail").mockResolvedValue({
+			recording: openRecording,
+			segments: [],
+		});
+		vi.spyOn(recordingApiClient, "stop").mockRejectedValue(
+			new ApiRequestError(409),
+		);
+		render(<RecordingControlContainer currentUserId="user-1" />);
+		fireEvent.click(await screen.findByRole("button", { name: "停止" }));
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"録画が短すぎたため保存できませんでした",
+		);
+		expect(
+			screen.getByRole("button", { name: "録画を開始" }),
+		).toBeInTheDocument();
+		expect(screen.queryByText(/status 409/)).not.toBeInTheDocument();
+	});
+
+	it("explains in Japanese when the screen share is refused by the user", async () => {
+		vi.stubGlobal("MediaRecorder", FakeMediaRecorder);
+		Object.defineProperty(navigator, "mediaDevices", {
+			configurable: true,
+			value: {
+				getDisplayMedia: vi
+					.fn()
+					.mockRejectedValue(
+						new DOMException("Permission denied", "NotAllowedError"),
+					),
+			},
+		});
+		render(<RecordingControlContainer />);
+		fireEvent.click(screen.getByRole("button", { name: "録画を開始" }));
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"画面共有が許可されなかったため、録画を始められませんでした。",
+		);
+		expect(screen.queryByText(/Permission denied/)).not.toBeInTheDocument();
 	});
 
 	it("discards recovery data after a 409 and does not retry it", async () => {

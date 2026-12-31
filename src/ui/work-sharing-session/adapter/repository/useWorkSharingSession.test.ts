@@ -1,4 +1,4 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useWorkSharingSession } from "./useWorkSharingSession";
 
@@ -125,6 +125,41 @@ describe("useWorkSharingSession", () => {
 			await vi.advanceTimersByTimeAsync(122_000);
 		});
 		expect(result.current.aiReplyPending).toBe(false);
+	});
+
+	it("tells the user and keeps the typed text when no AI reply arrives in time", async () => {
+		vi.useFakeTimers();
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) =>
+			init?.method === "POST" ? response([]) : userMessageOnly(),
+		);
+		const { result } = renderHook(() =>
+			useWorkSharingSession("session-1", "chat"),
+		);
+		await act(async () => {
+			await result.current.sendMessage("確認します");
+		});
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(122_000);
+		});
+		expect(result.current.aiReplyPending).toBe(false);
+		expect(result.current.errorMessage).toBe(
+			"返信を作れませんでした。もう一度送ってください。",
+		);
+		expect(result.current.chatDraft).toBe("確認します");
+	});
+
+	it("explains a lost connection in Japanese instead of the English exception text", async () => {
+		vi.spyOn(globalThis, "fetch").mockRejectedValue(
+			new TypeError("Failed to fetch"),
+		);
+		const { result } = renderHook(() =>
+			useWorkSharingSession("session-1", "chat"),
+		);
+		await waitFor(() =>
+			expect(result.current.errorMessage).toBe(
+				"通信に失敗しました。通信環境を確かめて、もう一度操作してください。",
+			),
+		);
 	});
 
 	const sessionMessage = (

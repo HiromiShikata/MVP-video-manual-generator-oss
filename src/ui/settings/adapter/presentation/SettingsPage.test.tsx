@@ -7,6 +7,7 @@ const renderSettingsPage = (tenantName: string | null = "Tenant") => {
 		onSaveDisplayName: vi.fn(),
 		onSavePassword: vi.fn(),
 		onSaveTenantName: vi.fn(),
+		onSignOut: vi.fn(),
 	};
 	render(
 		<SettingsPage
@@ -22,6 +23,12 @@ const renderSettingsPage = (tenantName: string | null = "Tenant") => {
 };
 
 describe("SettingsPage", () => {
+	it("signs the user out from the settings page", () => {
+		const handlers = renderSettingsPage();
+		fireEvent.click(screen.getByRole("button", { name: "ログアウト" }));
+		expect(handlers.onSignOut).toHaveBeenCalledOnce();
+	});
+
 	it("submits display name, password, and tenant name values", () => {
 		const handlers = renderSettingsPage();
 		fireEvent.change(screen.getByLabelText("表示名"), {
