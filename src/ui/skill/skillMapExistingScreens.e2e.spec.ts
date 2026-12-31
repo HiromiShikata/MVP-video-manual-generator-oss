@@ -131,6 +131,9 @@ test.describe("existing screens with the skill-map feature flag on", () => {
 				name: new RegExp(questionText),
 			});
 			await expect(questionRow).toHaveCount(1);
+			await expect(questionRow).toContainText("E2E 業務");
+			await expect(questionRow).toContainText("操作手順");
+			await expect(questionRow).toContainText(e2eMemberDisplayName);
 			await questionRow.getByRole("button", { name: "答える" }).click();
 			await page
 				.getByRole("textbox", { name: "回答", exact: true })
@@ -141,6 +144,18 @@ test.describe("existing screens with the skill-map feature flag on", () => {
 
 			await member.reload();
 			await expect(member.getByText(answerText, { exact: true })).toBeVisible();
+			await expect(
+				member.getByRole("heading", { name: "E2E 業務" }),
+			).toBeVisible();
+			await expect(member.getByText("操作手順", { exact: true })).toBeVisible();
+			await expect(
+				member
+					.getByText(`${e2eMemberDisplayName} ・`, { exact: false })
+					.first(),
+			).toBeVisible();
+			await expect(
+				member.getByText(`${e2eDisplayName} ・`, { exact: false }).first(),
+			).toBeVisible();
 			await assertNoOverflowAtBothWidths(member);
 
 			await page
