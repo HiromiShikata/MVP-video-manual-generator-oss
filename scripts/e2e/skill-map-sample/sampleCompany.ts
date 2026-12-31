@@ -838,6 +838,19 @@ export const buildSkillMapSampleStatements = (
 		});
 	});
 
+	// One work sharing request still unanswered, so the requests screen of the supervisor shows a request.
+	add(
+		"INSERT INTO work_sharing_requests (work_sharing_request_id, recipient_user_id, work_id, delivered_at, estimated_required_minutes, request_status) VALUES (?, ?, ?, ?, ?, ?)",
+		[
+			"work-sharing-request-sample-pending-takahashi",
+			userId(supervisor.key),
+			skills[0].works[0].workId,
+			dateAt("2026/12/29", 0, "02:00:00"),
+			30,
+			"unanswered",
+		],
+	);
+
 	// Self report of 林 翔太 for 入金の消込, the same level as the design shows.
 	add(
 		"INSERT INTO skill_assessments (skill_assessment_id, tenant_id, skill_id, assessed_user_id, assessor_user_id, assessment_kind, skill_level, comment_text, assessed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
