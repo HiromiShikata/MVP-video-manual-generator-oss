@@ -1034,31 +1034,54 @@ describe("manualGenerate", () => {
 		);
 
 		it.each([true, false])(
-			"returns stepOutsideOccurrence without writing after the one re-ask also fails with step scenes %s",
+			"handles an unplaceable retried step with step scenes %s",
 			async (stepScenesEnabled) => {
 				const rejectedStep = {
 					...defaultStep,
 					sceneRecordingOffsetSeconds: 21,
 				};
-				const { dependencies, writes, stepWriterCalls } = createFakes({
-					drafts: [createDraft(rejectedStep), createDraft(rejectedStep)],
-					stepScenesEnabled,
-				});
+				const { dependencies, writes, savedDocuments, stepWriterCalls } =
+					createFakes({
+						drafts: [createDraft(rejectedStep), createDraft(rejectedStep)],
+						stepScenesEnabled,
+					});
 
-				await expect(manualGenerate(dependencies)(request)).resolves.toEqual({
-					status: "error",
-					reason: "stepOutsideOccurrence",
-				});
+				const result = await manualGenerate(dependencies)(request);
 				expect(stepWriterCalls).toHaveLength(2);
 				expect(stepWriterCalls[1]).toMatchObject({
 					rejectedSteps: [rejectedStep],
 				});
-				expect(writes).toEqual([]);
+				if (stepScenesEnabled) {
+					expect(result).toMatchObject({
+						status: "ok",
+						manualVersionNumber: 1,
+					});
+					expect(writes).toEqual([
+						"saveManual",
+						"saveManualVersion",
+						"saveManualDocument",
+					]);
+					expect(savedDocuments[0]).toMatchObject({
+						steps: [
+							{
+								instruction: defaultStep.instruction,
+								sceneRecordingId: null,
+								sceneRecordingOffsetSeconds: null,
+							},
+						],
+					});
+				} else {
+					expect(result).toEqual({
+						status: "error",
+						reason: "stepOutsideOccurrence",
+					});
+					expect(writes).toEqual([]);
+				}
 			},
 		);
 
-		it("returns stepOutsideOccurrence and writes nothing when the step recording is not an occurrence", async () => {
-			const { dependencies, writes } = createFakes({
+		it("saves a frameless step when its recording is not an occurrence", async () => {
+			const { dependencies, writes, savedDocuments } = createFakes({
 				draft: createDraft({
 					...defaultStep,
 					sceneRecordingId: OTHER_RECORDING_ID,
@@ -1068,17 +1091,27 @@ describe("manualGenerate", () => {
 
 			const result = await manualGenerate(dependencies)(request);
 
-			expect(result).toEqual({
-				status: "error",
-				reason: "stepOutsideOccurrence",
+			expect(result).toMatchObject({ status: "ok", manualVersionNumber: 1 });
+			expect(savedDocuments[0]).toMatchObject({
+				steps: [
+					{
+						instruction: defaultStep.instruction,
+						sceneRecordingId: null,
+						sceneRecordingOffsetSeconds: null,
+					},
+				],
 			});
-			expect(writes).toEqual([]);
+			expect(writes).toEqual([
+				"saveManual",
+				"saveManualVersion",
+				"saveManualDocument",
+			]);
 		});
 
 		it.each([{ offset: -1 }, { offset: 9.999 }, { offset: 20.001 }])(
-			"returns stepOutsideOccurrence and writes nothing when the step offset is $offset",
+			"saves a frameless step when its offset is $offset",
 			async ({ offset }) => {
-				const { dependencies, writes } = createFakes({
+				const { dependencies, writes, savedDocuments } = createFakes({
 					draft: createDraft({
 						...defaultStep,
 						sceneRecordingOffsetSeconds: offset,
@@ -1088,11 +1121,21 @@ describe("manualGenerate", () => {
 
 				const result = await manualGenerate(dependencies)(request);
 
-				expect(result).toEqual({
-					status: "error",
-					reason: "stepOutsideOccurrence",
+				expect(result).toMatchObject({ status: "ok", manualVersionNumber: 1 });
+				expect(savedDocuments[0]).toMatchObject({
+					steps: [
+						{
+							instruction: defaultStep.instruction,
+							sceneRecordingId: null,
+							sceneRecordingOffsetSeconds: null,
+						},
+					],
 				});
-				expect(writes).toEqual([]);
+				expect(writes).toEqual([
+					"saveManual",
+					"saveManualVersion",
+					"saveManualDocument",
+				]);
 			},
 		);
 
@@ -1528,19 +1571,120 @@ describe("manualGenerate step scene frames", () => {
 		]);
 	});
 
-	it("still fails when the retry names a frame that was not supplied", async () => {
+	it("saves the retry with a frameless step when its frame was not supplied", async () => {
 		const rejectedStep = { ...defaultStep, sceneRecordingOffsetSeconds: 15 };
-		const { dependencies, writes, stepWriterCalls } = createFakes({
+		const { dependencies, writes, savedDocuments, stepWriterCalls } =
+			createFakes({
+				stepScenesEnabled: true,
+				recordingFrames: scenesFrames,
+				drafts: [createDraft(rejectedStep), createDraft(rejectedStep)],
+			});
+
+		const result = await manualGenerate(dependencies)(request);
+
+		expect(result).toMatchObject({ status: "ok", manualVersionNumber: 1 });
+		expect(stepWriterCalls).toHaveLength(2);
+		expect(savedDocuments[0]).toMatchObject({
+			steps: [
+				{
+					instruction: defaultStep.instruction,
+					sceneRecordingId: null,
+					sceneRecordingOffsetSeconds: null,
+				},
+			],
+		});
+		expect(writes).toEqual([
+			"saveManual",
+			"saveManualVersion",
+			"saveManualDocument",
+		]);
+	});
+
+	it("saves some unplaceable steps frameless after the retry", async () => {
+		const framedStep = {
+			...defaultStep,
+			heading: "Open the menu",
+			sceneRecordingOffsetSeconds: 12,
+		};
+		const unsuppliedFrameStep = {
+			...defaultStep,
+			heading: "Type the value",
+			sceneRecordingOffsetSeconds: 15,
+		};
+		const outsideOccurrenceStep = {
+			...defaultStep,
+			heading: "Submit the form",
+			sceneRecordingOffsetSeconds: 25,
+		};
+		const draft = createDraft(framedStep);
+		draft.steps.push(unsuppliedFrameStep, outsideOccurrenceStep);
+		const { dependencies, savedDocuments, writes } = createFakes({
+			stepScenesEnabled: true,
+			recordingFrames: [
+				frameAt(RECORDING_ID, 12),
+				frameAt(RECORDING_ID, 18),
+				frameAt(RECORDING_ID, 25),
+			],
+			drafts: [draft, draft],
+		});
+
+		const result = await manualGenerate(dependencies)(request);
+
+		expect(result).toMatchObject({ status: "ok", manualVersionNumber: 1 });
+		expect(savedDocuments[0]).toMatchObject({
+			steps: [
+				{
+					heading: "Open the menu",
+					instruction: defaultStep.instruction,
+					sceneRecordingId: RECORDING_ID,
+					sceneRecordingOffsetSeconds: 12,
+				},
+				{
+					heading: "Type the value",
+					instruction: defaultStep.instruction,
+					sceneRecordingId: null,
+					sceneRecordingOffsetSeconds: null,
+				},
+				{
+					heading: "Submit the form",
+					instruction: defaultStep.instruction,
+					sceneRecordingId: null,
+					sceneRecordingOffsetSeconds: null,
+				},
+			],
+		});
+		expect(writes).toEqual([
+			"saveManual",
+			"saveManualVersion",
+			"saveManualDocument",
+		]);
+	});
+
+	it("returns stepWithoutFrame and saves nothing when every step is unplaceable", async () => {
+		const firstStep = {
+			...defaultStep,
+			heading: "Type the value",
+			sceneRecordingOffsetSeconds: 15,
+		};
+		const secondStep = {
+			...defaultStep,
+			heading: "Submit the form",
+			sceneRecordingId: OTHER_RECORDING_ID,
+			sceneRecordingOffsetSeconds: 25,
+		};
+		const draft = createDraft(firstStep);
+		draft.steps.push(secondStep);
+		const { dependencies, savedDocuments, writes } = createFakes({
 			stepScenesEnabled: true,
 			recordingFrames: scenesFrames,
-			drafts: [createDraft(rejectedStep), createDraft(rejectedStep)],
+			drafts: [draft, draft],
 		});
 
 		await expect(manualGenerate(dependencies)(request)).resolves.toEqual({
 			status: "error",
-			reason: "stepOutsideOccurrence",
+			reason: "stepWithoutFrame",
 		});
-		expect(stepWriterCalls).toHaveLength(2);
+		expect(savedDocuments).toEqual([]);
 		expect(writes).toEqual([]);
 	});
 
