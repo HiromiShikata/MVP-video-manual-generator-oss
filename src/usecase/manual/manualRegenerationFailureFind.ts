@@ -6,7 +6,6 @@ export const manualRegenerationFailureFind =
 	async (input: {
 		workId: string;
 		versionCreatedAts: UtcIso8601[];
-		feedbackSubmittedAts: UtcIso8601[];
 	}): Promise<UtcIso8601 | null> => {
 		const failureOccurredAt =
 			await deps.failureRepository.findLatestManualGenerationFailureOccurredAt({
@@ -17,12 +16,6 @@ export const manualRegenerationFailureFind =
 		if (
 			input.versionCreatedAts.some(
 				(createdAt) => failureOccurredAt <= createdAt,
-			)
-		)
-			return null;
-		if (
-			input.feedbackSubmittedAts.some(
-				(submittedAt) => failureOccurredAt < submittedAt,
 			)
 		)
 			return null;

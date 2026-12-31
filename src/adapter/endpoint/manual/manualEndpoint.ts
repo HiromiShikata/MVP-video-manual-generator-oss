@@ -256,9 +256,6 @@ const handleManualGet = async (
 		versionCreatedAts: versions.map(
 			(version) => version.createdAt,
 		) as UtcIso8601[],
-		feedbackSubmittedAts: feedbacksByVersion
-			.flat()
-			.map((feedback) => feedback.submittedAt) as UtcIso8601[],
 	});
 	return json({
 		manualId,
