@@ -122,19 +122,43 @@ export const mergeAdjacentStepsSharingFrame = <T extends StepFrameReference>(
 	| { status: "ok"; steps: T[] }
 	| { status: "error"; reason: "stepSharingFrame" } => {
 	const merged: T[] = [];
+	const frameless = [] as T[];
+	const mergeInto = (target: T, source: T): T => ({
+		...target,
+		heading: joinHeadings(target.heading, source.heading),
+		instruction: `${target.instruction}\n${source.instruction}`,
+	});
+
 	for (const step of steps) {
-		const last = merged[merged.length - 1];
-		if (last !== undefined && isSameFrame(last, step)) {
-			merged[merged.length - 1] = {
-				...last,
-				heading: joinHeadings(last.heading, step.heading),
-				instruction: `${last.instruction}\n${step.instruction}`,
-			};
+		if (step.sceneRecordingId === null) {
+			const last = merged[merged.length - 1];
+			if (last === undefined) {
+				frameless.push(step);
+			} else {
+				merged[merged.length - 1] = mergeInto(last, step);
+			}
 			continue;
 		}
-		if (merged.some((earlier) => isSameFrame(earlier, step)))
+		let currentStep = step;
+		if (frameless.length > 0) {
+			for (let index = frameless.length - 1; index >= 0; index -= 1) {
+				const precedingStep = frameless[index] as T;
+				currentStep = {
+					...currentStep,
+					heading: joinHeadings(precedingStep.heading, currentStep.heading),
+					instruction: `${precedingStep.instruction}\n${currentStep.instruction}`,
+				};
+			}
+			frameless.length = 0;
+		}
+		const last = merged[merged.length - 1];
+		if (last !== undefined && isSameFrame(last, currentStep)) {
+			merged[merged.length - 1] = mergeInto(last, currentStep);
+			continue;
+		}
+		if (merged.some((earlier) => isSameFrame(earlier, currentStep)))
 			return { status: "error", reason: "stepSharingFrame" };
-		merged.push(step);
+		merged.push(currentStep);
 	}
 	return { status: "ok", steps: merged };
 };

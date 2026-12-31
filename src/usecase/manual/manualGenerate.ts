@@ -370,12 +370,9 @@ export const manualGenerate =
 			const merged = mergeAdjacentStepsSharingFrame(draft.steps);
 			if (merged.status === "error")
 				return { status: "error", reason: merged.reason };
-			const stepsWithFrame = merged.steps.filter(
-				(step) => step.sceneRecordingId !== null,
-			);
-			if (stepsWithFrame.length === 0)
+			if (merged.steps.length === 0)
 				return { status: "error", reason: "stepWithoutFrame" };
-			draft = { ...draft, steps: stepsWithFrame };
+			draft = { ...draft, steps: merged.steps };
 		}
 
 		const initialDocument = createManualDocument({
