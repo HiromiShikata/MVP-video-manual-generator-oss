@@ -96,7 +96,7 @@ export function RecordingVideoPlayer({
 	return (
 		<div
 			ref={playerReference}
-			className="grid grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] aspect-video w-full overflow-hidden rounded-lg bg-neutral-950 [&:fullscreen]:h-screen [&:fullscreen]:w-screen [&:fullscreen]:rounded-none [&:fullscreen>video]:h-full [&:fullscreen>video]:w-full"
+			className="group grid grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] aspect-video w-full overflow-hidden rounded-lg bg-neutral-950 [&:fullscreen]:h-screen [&:fullscreen]:w-screen [&:fullscreen]:rounded-none [&:fullscreen>video]:h-full [&:fullscreen>video]:w-full"
 		>
 			<video
 				ref={videoReference}
@@ -120,7 +120,7 @@ export function RecordingVideoPlayer({
 					aria-hidden="true"
 					tabIndex={-1}
 					onClick={handlePlayToggle}
-					className="[grid-area:1/1] place-self-center max-sm:size-12 max-sm:self-start max-sm:mt-6 flex size-16 items-center justify-center rounded-full bg-neutral-700/80 text-white shadow-lg"
+					className="[grid-area:1/1] place-self-center max-sm:size-12 max-sm:self-start max-sm:mt-6 group-[:fullscreen]:self-center group-[:fullscreen]:mt-0 flex size-16 items-center justify-center rounded-full bg-neutral-700/80 text-white shadow-lg"
 				>
 					<Play fill="currentColor" size={28} />
 				</button>
