@@ -34,7 +34,6 @@ export const createManualDraftEndpointDependencies = (input: {
 			workId,
 		);
 		if (result.status !== "ok") return result;
-		// A work with no visible note has no name here; callers treat it as noWorkNotes or a missing draft.
 		return {
 			status: "ok",
 			workName: result.workNotes[0]?.workName ?? "",

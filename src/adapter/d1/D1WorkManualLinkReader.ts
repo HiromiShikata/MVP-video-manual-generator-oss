@@ -4,8 +4,6 @@ import type { D1Database } from "./D1Database";
 
 type Row = Record<string, unknown>;
 
-// manuals.work_id has no foreign key, so a manual is found by its work id in the
-// same tenant's works. A draft is found by its work id and tenant.
 export class D1WorkManualLinkReader {
 	constructor(private readonly database: D1Database) {}
 

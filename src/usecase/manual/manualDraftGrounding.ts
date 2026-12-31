@@ -5,7 +5,6 @@ const normalizeDigits = (text: string): string => text.normalize("NFKC");
 const numbersIn = (text: string): string[] =>
 	normalizeDigits(text).match(NUMBER_PATTERN) ?? [];
 
-// Every number the draft writes must appear in a work note that was given to the writer.
 export const findNumbersNotInWorkNotes = (input: {
 	draftTexts: string[];
 	workNoteTexts: string[];
