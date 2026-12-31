@@ -3,10 +3,11 @@ import type {
 	WorkSharingRequestDetail,
 	WorkSharingRequestInboxItem,
 } from "../../domain/WorkSharingRequestInbox";
+import {
+	toWorkSharingRequestInboxItem,
+	type WorkSharingRequestRecord,
+} from "./workSharingRequestInboxItem";
 
-type WorkSharingRequestRecord = Omit<WorkSharingRequestInboxItem, "title"> & {
-	workId: string;
-};
 type SelectedWorkSharingRequestDetail = Omit<
 	WorkSharingRequestDetail,
 	"requestText" | "title"
@@ -39,6 +40,9 @@ export const useWorkSharingRequestInbox = (
 		title: string,
 		ended: boolean,
 	) => void,
+	// true when the skill-map flag is on: titles come from the server's workName.
+	// false keeps the titles of the work list, as before the flag existed.
+	workNameTitles = false,
 ) => {
 	const [items, setItems] = useState<WorkSharingRequestInboxItem[]>([]);
 	const [loaded, setLoaded] = useState(false);
@@ -50,14 +54,20 @@ export const useWorkSharingRequestInbox = (
 	const selectedDetailIdRef = useRef<string | null>(null);
 	const load = useCallback(async () => {
 		try {
-			const requestBody = await fetchJson("/api/work-sharing-requests");
+			const requests = (await fetchJson(
+				"/api/work-sharing-requests",
+			)) as WorkSharingRequestRecord[];
+			if (workNameTitles) {
+				setItems(requests.map(toWorkSharingRequestInboxItem));
+				setLoaded(true);
+				return;
+			}
 			let workBody: unknown = { rows: [] };
 			try {
 				workBody = await fetchJson("/api/works");
 			} catch {
 				workBody = { rows: [] };
 			}
-			const requests = requestBody as WorkSharingRequestRecord[];
 			const rows = (workBody as WorkListResponse).rows ?? [];
 			const names = Object.fromEntries(
 				rows.map((row) => [row.workId, row.workName]),
@@ -76,22 +86,30 @@ export const useWorkSharingRequestInbox = (
 		} catch (error) {
 			setErrorMessage(error instanceof Error ? error.message : String(error));
 		}
-	}, []);
+	}, [workNameTitles]);
 	const derivedSelectedDetail = useMemo<WorkSharingRequestDetail | null>(
 		() =>
 			selectedDetail === null
 				? null
-				: {
-						...selectedDetail,
-						title:
-							selectedDetail.workName ??
-							workNames[selectedDetail.workId] ??
-							selectedDetail.workId,
-						requestText:
-							selectedDetail.requestText ??
-							`${selectedDetail.workName ?? workNames[selectedDetail.workId] ?? selectedDetail.workId}について、${selectedDetail.estimatedRequiredMinutes}分の手順を共有してください。`,
-					},
-		[selectedDetail, workNames],
+				: workNameTitles
+					? {
+							...selectedDetail,
+							title: selectedDetail.workName ?? "",
+							requestText:
+								selectedDetail.requestText ??
+								`${selectedDetail.workName ?? ""}について、${selectedDetail.estimatedRequiredMinutes}分の手順を共有してください。`,
+						}
+					: {
+							...selectedDetail,
+							title:
+								selectedDetail.workName ??
+								workNames[selectedDetail.workId] ??
+								selectedDetail.workId,
+							requestText:
+								selectedDetail.requestText ??
+								`${selectedDetail.workName ?? workNames[selectedDetail.workId] ?? selectedDetail.workId}について、${selectedDetail.estimatedRequiredMinutes}分の手順を共有してください。`,
+						},
+		[selectedDetail, workNames, workNameTitles],
 	);
 	useEffect(() => {
 		void load();
@@ -101,7 +119,7 @@ export const useWorkSharingRequestInbox = (
 		try {
 			const body = (await fetchJson(
 				`/api/work-sharing-requests/${encodeURIComponent(workSharingRequestId)}`,
-			)) as WorkSharingRequestRecord & {
+			)) as Omit<WorkSharingRequestRecord, "workName"> & {
 				requestText?: string;
 				recordingClips?: WorkSharingRequestDetail["recordingClips"];
 				workStatistics?: WorkSharingRequestDetail["workStatistics"];

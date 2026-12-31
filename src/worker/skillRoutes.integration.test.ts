@@ -252,6 +252,19 @@ beforeAll(async () => {
 			"",
 			"2026-12-30T00:00:00.000Z",
 		),
+		proxy.env.DB.prepare(
+			"INSERT INTO skill_assessments (skill_assessment_id, tenant_id, skill_id, assessed_user_id, assessor_user_id, assessment_kind, skill_level, comment_text, assessed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		).bind(
+			"assessment-other-skill",
+			"tenant-1",
+			"skill-no-work",
+			"user-4",
+			"user-1",
+			"supervisorConfirmation",
+			1,
+			"",
+			"2026-12-30T00:00:00.000Z",
+		),
 	]);
 }, 120000);
 
@@ -400,7 +413,10 @@ describe("skill sharing request route", () => {
 		const detail = (await detailResponse.json()) as {
 			people: Array<{ userId: string }>;
 			manual: { readPersonCount: number };
-			assessmentHistory: Array<{ assessedUserId: string }>;
+			assessmentHistory: Array<{
+				skillAssessmentId: string;
+				assessedUserId: string;
+			}>;
 		};
 		expect(detailResponse.status).toBe(200);
 		expect(detail.people.map((person) => person.userId)).toContain("user-4");
@@ -411,6 +427,11 @@ describe("skill sharing request route", () => {
 		expect(
 			detail.assessmentHistory.map((assessment) => assessment.assessedUserId),
 		).not.toContain("user-3");
+		expect(
+			detail.assessmentHistory.map(
+				(assessment) => assessment.skillAssessmentId,
+			),
+		).toEqual(["assessment-user-4"]);
 
 		const listResponse = await worker.fetch(
 			new Request("https://example.test/api/skills"),

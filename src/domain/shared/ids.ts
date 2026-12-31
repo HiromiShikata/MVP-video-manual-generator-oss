@@ -15,6 +15,13 @@ export type SkillSharingRequestId = string & {
 export type ManualQuestionId = string & {
 	readonly __brand: "ManualQuestionId";
 };
+export type WorkNoteId = string & { readonly __brand: "WorkNoteId" };
+export type ManualDraftId = string & { readonly __brand: "ManualDraftId" };
+export type ManualUsageId = string & { readonly __brand: "ManualUsageId" };
+export type InquiryId = string & { readonly __brand: "InquiryId" };
+export type InquiryReplyDraftId = string & {
+	readonly __brand: "InquiryReplyDraftId";
+};
 
 const parseBrandedId = <Brand extends string>(
 	value: string,

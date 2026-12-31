@@ -2,7 +2,11 @@ import { MessageSquare, Mic, Send } from "lucide-react";
 import { Button } from "../../../../components/ui/button";
 import { formatWorkingTimeSharePercent } from "../../../work-list/formatWorkListValues";
 import type { WorkSharingRequestDetail } from "../../domain/WorkSharingRequestInbox";
-import { formatMinutesAsHoursAndMinutes, formatUtcDateTime } from "./format";
+import {
+	type DateDisplayZone,
+	formatMinutesAsHoursAndMinutes,
+	formatUtcDateTime,
+} from "./format";
 import { WorkSharingRecordingClip } from "./WorkSharingRecordingClip";
 
 export interface WorkSharingRequestDetailPanelProps {
@@ -12,6 +16,7 @@ export interface WorkSharingRequestDetailPanelProps {
 	onStartVoiceSharing: (workSharingRequestId: string) => void;
 	onStartChatSharing: (workSharingRequestId: string) => void;
 	onSendReply: (workSharingRequestId: string, replyText: string) => void;
+	dateDisplayZone?: DateDisplayZone;
 }
 
 const statisticCellClass = "flex flex-col gap-1 px-4 py-3";
@@ -25,6 +30,7 @@ export const WorkSharingRequestDetailPanel = ({
 	onStartVoiceSharing,
 	onStartChatSharing,
 	onSendReply,
+	dateDisplayZone = "utc",
 }: WorkSharingRequestDetailPanelProps) => {
 	const statistics = detail.workStatistics;
 	return (
@@ -32,7 +38,7 @@ export const WorkSharingRequestDetailPanel = ({
 			<h2 className="text-xl font-bold text-neutral-950">{detail.title}</h2>
 			<div className="flex items-center justify-between text-sm text-neutral-500">
 				<span>AI</span>
-				<span>{formatUtcDateTime(detail.deliveredAt)}</span>
+				<span>{formatUtcDateTime(detail.deliveredAt, dateDisplayZone)}</span>
 			</div>
 			<dl className="grid grid-cols-2 divide-x divide-y divide-neutral-200 rounded-md border border-neutral-200 bg-neutral-50 sm:grid-cols-4 sm:divide-y-0">
 				<div className={statisticCellClass}>
