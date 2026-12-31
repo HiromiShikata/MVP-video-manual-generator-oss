@@ -85,6 +85,23 @@ describe("Wrangler deployment environments", () => {
 		);
 	});
 
+	it.each(["staging", "production"])(
+		"enables recording-player in %s",
+		(environmentName) => {
+			const flags =
+				wranglerConfiguration.env[environmentName].vars?.FEATURE_FLAGS?.split(
+					",",
+				) ?? [];
+			expect(flags).toContain("recording-player");
+		},
+	);
+
+	it("does not enable recording-player in the top-level default", () => {
+		expect(
+			wranglerConfiguration.vars?.FEATURE_FLAGS?.split(",") ?? [],
+		).not.toContain("recording-player");
+	});
+
 	it("enables bulk upload only in staging", () => {
 		expect(
 			wranglerConfiguration.env.staging.vars?.FEATURE_FLAGS?.split(","),
