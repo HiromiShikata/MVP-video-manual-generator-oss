@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { apiFetch } from "../app/apiFetch";
+import { userFacingErrorMessage } from "../app/userFacingErrorMessage";
 import {
 	fetchManualDetail,
 	fetchManualSummaries,
@@ -7,14 +9,14 @@ import {
 } from "./manualRepositoryRequests";
 
 const messageOf = (error: unknown): string =>
-	error instanceof Error ? error.message : "読み込めませんでした";
+	userFacingErrorMessage(error, "読み込めませんでした");
 
 export const useManualSummaries = () => {
 	const [summaries, setSummaries] = useState<ManualSummaryValue[] | null>(null);
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 	useEffect(() => {
 		let active = true;
-		fetchManualSummaries(fetch).then(
+		fetchManualSummaries(apiFetch).then(
 			(value) => {
 				if (active) setSummaries(value);
 			},
@@ -39,7 +41,7 @@ export const useManualDetail = (manualId: string | null) => {
 			return;
 		}
 		let active = true;
-		fetchManualDetail(fetch, request.manualId).then(
+		fetchManualDetail(apiFetch, request.manualId).then(
 			(value) => {
 				if (active) setDetail(value);
 			},

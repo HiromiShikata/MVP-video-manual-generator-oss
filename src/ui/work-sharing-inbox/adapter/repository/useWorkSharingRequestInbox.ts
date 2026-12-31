@@ -1,4 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ApiRequestError, apiFetch } from "../../../app/apiFetch";
+import {
+	actionFailedMessage,
+	userFacingErrorMessage,
+} from "../../../app/userFacingErrorMessage";
 import type {
 	WorkSharingRequestDetail,
 	WorkSharingRequestInboxItem,
@@ -17,17 +22,9 @@ type SelectedWorkSharingRequestDetail = Omit<
 	requestText: string | null;
 };
 type WorkListResponse = { rows?: Array<{ workId: string; workName: string }> };
-class ApiRequestError extends Error {
-	readonly status: number;
-
-	constructor(status: number) {
-		super(`Request failed with status ${status}`);
-		this.status = status;
-	}
-}
 const fetchJson = async (url: string, init?: RequestInit): Promise<unknown> => {
 	const response =
-		init === undefined ? await fetch(url) : await fetch(url, init);
+		init === undefined ? await apiFetch(url) : await apiFetch(url, init);
 	if (!response.ok) throw new ApiRequestError(response.status);
 	return response.json();
 };
@@ -84,7 +81,7 @@ export const useWorkSharingRequestInbox = (
 			);
 			setLoaded(true);
 		} catch (error) {
-			setErrorMessage(error instanceof Error ? error.message : String(error));
+			setErrorMessage(userFacingErrorMessage(error, actionFailedMessage));
 		}
 	}, [workNameTitles]);
 	const derivedSelectedDetail = useMemo<WorkSharingRequestDetail | null>(
@@ -134,9 +131,7 @@ export const useWorkSharingRequestInbox = (
 					)) as { sharingMode?: "voice" | "chat" };
 					sharedSharingMode = session.sharingMode ?? null;
 				} catch (error) {
-					setErrorMessage(
-						error instanceof Error ? error.message : String(error),
-					);
+					setErrorMessage(userFacingErrorMessage(error, actionFailedMessage));
 					sharedSharingMode = null;
 				}
 			}
@@ -153,7 +148,7 @@ export const useWorkSharingRequestInbox = (
 				sharedSharingMode,
 			});
 		} catch (error) {
-			setErrorMessage(error instanceof Error ? error.message : String(error));
+			setErrorMessage(userFacingErrorMessage(error, actionFailedMessage));
 		}
 	}, []);
 	useEffect(() => {
@@ -214,7 +209,7 @@ export const useWorkSharingRequestInbox = (
 				body.endedAt !== null,
 			);
 		} catch (error) {
-			setErrorMessage(error instanceof Error ? error.message : String(error));
+			setErrorMessage(userFacingErrorMessage(error, actionFailedMessage));
 		}
 	};
 	const sendReply = async (workSharingRequestId: string, text: string) => {
@@ -253,7 +248,7 @@ export const useWorkSharingRequestInbox = (
 				body.endedAt !== null,
 			);
 		} catch (error) {
-			setErrorMessage(error instanceof Error ? error.message : String(error));
+			setErrorMessage(userFacingErrorMessage(error, actionFailedMessage));
 		}
 	};
 	return {

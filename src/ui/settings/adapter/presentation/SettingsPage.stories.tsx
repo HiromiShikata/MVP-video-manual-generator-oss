@@ -10,5 +10,6 @@ export const Default = {
 		onSaveDisplayName: () => undefined,
 		onSavePassword: () => undefined,
 		onSaveTenantName: () => undefined,
+		onSignOut: () => undefined,
 	},
 };

@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { AdministrationPermissionLine } from "../administration/AdministrationPermissionLine";
 import { canManageAdministration } from "../administration/canManageAdministration";
+import { apiFetch } from "../app/apiFetch";
 import type { CurrentUser } from "../currentUser";
-import { LIST_LOAD_FAILED_MESSAGE, requireOkResponse } from "../listLoad";
+import {
+	ADMINISTRATION_LOAD_FAILED_MESSAGE,
+	requireOkResponse,
+} from "../listLoad";
 import type { TenantOption } from "../users/UsersPage";
 import { type RoleRow, RolesPage } from "./RolesPage";
 export function RolesPageContainer({
@@ -18,11 +22,13 @@ export function RolesPageContainer({
 	const load = useCallback(async () => {
 		if (!permitted) return;
 		try {
-			const response = requireOkResponse(await fetch("/api/roles"));
+			const response = requireOkResponse(await apiFetch("/api/roles"));
 			const body = (await response.json()) as { roles: RoleRow[] };
 			setRoles(body.roles);
 			if (currentUser.roleKind === "superUser") {
-				const tenantResponse = requireOkResponse(await fetch("/api/tenants"));
+				const tenantResponse = requireOkResponse(
+					await apiFetch("/api/tenants"),
+				);
 				setTenants(
 					((await tenantResponse.json()) as { tenants: TenantOption[] })
 						.tenants,
@@ -30,7 +36,7 @@ export function RolesPageContainer({
 			}
 			setLoaded(true);
 		} catch {
-			setErrorMessage(LIST_LOAD_FAILED_MESSAGE);
+			setErrorMessage(ADMINISTRATION_LOAD_FAILED_MESSAGE);
 		}
 	}, [currentUser.roleKind, permitted]);
 	useEffect(() => {
@@ -42,7 +48,7 @@ export function RolesPageContainer({
 			roles={roles}
 			loaded={loaded}
 			onCreateRole={async (input) => {
-				const response = await fetch("/api/roles", {
+				const response = await apiFetch("/api/roles", {
 					method: "POST",
 					headers: { "content-type": "application/json" },
 					body: JSON.stringify(input),

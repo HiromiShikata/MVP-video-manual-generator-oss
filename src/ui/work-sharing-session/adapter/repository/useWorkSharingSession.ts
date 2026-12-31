@@ -1,4 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ApiRequestError, apiFetch } from "../../../app/apiFetch";
+import {
+	actionFailedMessage,
+	userFacingErrorMessage,
+} from "../../../app/userFacingErrorMessage";
 import type {
 	SharingConversationMessage,
 	SharingSessionMode,
@@ -13,9 +18,8 @@ const requestJson = async (
 	init?: RequestInit,
 ): Promise<unknown> => {
 	const response =
-		init === undefined ? await fetch(url) : await fetch(url, init);
-	if (!response.ok)
-		throw new Error(`Request failed with status ${response.status}`);
+		init === undefined ? await apiFetch(url) : await apiFetch(url, init);
+	if (!response.ok) throw new ApiRequestError(response.status);
 	return response.json();
 };
 export const useWorkSharingSession = (
@@ -36,6 +40,7 @@ export const useWorkSharingSession = (
 	const replyPollAttemptsRef = useRef(0);
 	const pollInFlightRef = useRef(false);
 	const aiReplyCountRef = useRef(0);
+	const lastSentTextRef = useRef("");
 	const awaitedAiReplyCountRef = useRef<number | null>(null);
 	const openReplyWindow = useCallback(() => {
 		replyWindowOpenRef.current = true;
@@ -88,7 +93,7 @@ export const useWorkSharingSession = (
 	useEffect(() => {
 		void loadMessages().catch((error: unknown) => {
 			stopAiReplyWait();
-			setErrorMessage(error instanceof Error ? error.message : String(error));
+			setErrorMessage(userFacingErrorMessage(error, actionFailedMessage));
 		});
 	}, [stopAiReplyWait, loadMessages]);
 	useEffect(() => {
@@ -100,20 +105,24 @@ export const useWorkSharingSession = (
 				pollInFlightRef.current = true;
 				loadMessages()
 					.catch((error: unknown) =>
-						setErrorMessage(
-							error instanceof Error ? error.message : String(error),
-						),
+						setErrorMessage(userFacingErrorMessage(error, actionFailedMessage)),
 					)
 					.finally(() => {
 						pollInFlightRef.current = false;
 					});
 			}
-			if (replyPollAttemptsRef.current >= aiReplyPollMaxAttempts)
+			if (replyPollAttemptsRef.current >= aiReplyPollMaxAttempts) {
+				if (awaitedAiReplyCountRef.current !== null) {
+					setErrorMessage("返信を作れませんでした。もう一度送ってください。");
+					setChatDraft(lastSentTextRef.current);
+				}
 				stopAiReplyWait();
+			}
 		}, aiReplyPollIntervalMs);
 		return () => window.clearInterval(timer);
 	}, [stopAiReplyWait, loadMessages, replyWindowOpen]);
 	const sendMessage = async (messageText: string) => {
+		lastSentTextRef.current = messageText;
 		awaitedAiReplyCountRef.current = aiReplyCountRef.current + 1;
 		setAiReplyPending(true);
 		openReplyWindow();
@@ -130,7 +139,7 @@ export const useWorkSharingSession = (
 			}, 0);
 		} catch (error) {
 			stopAiReplyWait();
-			setErrorMessage(error instanceof Error ? error.message : String(error));
+			setErrorMessage(userFacingErrorMessage(error, actionFailedMessage));
 		}
 	};
 	const endSharing = async () => {
@@ -141,7 +150,7 @@ export const useWorkSharingSession = (
 			);
 			setEnded(true);
 		} catch (error) {
-			setErrorMessage(error instanceof Error ? error.message : String(error));
+			setErrorMessage(userFacingErrorMessage(error, actionFailedMessage));
 		}
 	};
 	return {

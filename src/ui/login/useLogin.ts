@@ -1,11 +1,12 @@
 import { useState } from "react";
+import { apiFetch } from "../app/apiFetch";
 import type { CurrentUser } from "../currentUser";
 
 export const useLogin = (onLoggedIn: (user: CurrentUser) => void) => {
 	const [invalid, setInvalid] = useState(false);
 	const login = async (loginEmail: string, password: string) => {
 		setInvalid(false);
-		const response = await fetch("/api/sessions", {
+		const response = await apiFetch("/api/sessions", {
 			method: "POST",
 			headers: { "content-type": "application/json" },
 			body: JSON.stringify({ loginEmail, password }),

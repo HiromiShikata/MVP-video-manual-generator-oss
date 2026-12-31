@@ -44,6 +44,18 @@ describe("RecordingDetailPageContainer", () => {
 		);
 	});
 
+	it("explains a lost connection in Japanese", async () => {
+		vi.spyOn(globalThis, "fetch").mockRejectedValue(
+			new TypeError("Failed to fetch"),
+		);
+		render(<RecordingDetailPageContainer recordingId="recording-8" />);
+		expect(
+			await screen.findByText(
+				"通信に失敗しました。通信環境を確かめて、もう一度操作してください。",
+			),
+		).toBeInTheDocument();
+	});
+
 	it('AC9: "Error path: if GET /api/recordings/{recordingId} fails, the detail page shows an error message."', async () => {
 		vi.spyOn(globalThis, "fetch").mockResolvedValue(
 			new Response("", { status: 404 }),

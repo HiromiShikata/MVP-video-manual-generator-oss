@@ -1,6 +1,8 @@
-import type { Dispatch, SetStateAction } from "react";
+import { type Dispatch, type SetStateAction, useState } from "react";
+import { userFacingErrorMessage } from "../app/userFacingErrorMessage";
 import type { CurrentUser } from "../currentUser";
 import { SettingsPage } from "./adapter/presentation/SettingsPage";
+import { signOut } from "./adapter/repository/settingsApiClient";
 import { useSettings } from "./adapter/repository/useSettings";
 export function SettingsPageContainer({
 	onUserUpdated,
@@ -14,6 +16,7 @@ export function SettingsPageContainer({
 		updatePassword,
 		updateTenantName,
 	} = useSettings();
+	const [signOutErrorMessage, setSignOutErrorMessage] = useState<string>();
 	return (
 		<SettingsPage
 			displayName={settings.displayName}
@@ -29,6 +32,22 @@ export function SettingsPageContainer({
 				);
 			}}
 			onSavePassword={updatePassword}
+			signOutErrorMessage={signOutErrorMessage}
+			onSignOut={async () => {
+				setSignOutErrorMessage(undefined);
+				try {
+					await signOut();
+					onUserUpdated(null);
+				} catch (error) {
+					console.error(error);
+					setSignOutErrorMessage(
+						userFacingErrorMessage(
+							error,
+							"ログアウトできませんでした。もう一度操作してください。",
+						),
+					);
+				}
+			}}
 			onSaveTenantName={async (tenantName) => {
 				const result = await updateTenantName(tenantName);
 				if (!result.ok) return;

@@ -1,5 +1,8 @@
 import { useState } from "react";
 import type { SkillLevel } from "../../domain/skill/SkillLevel";
+import { apiFetch } from "../app/apiFetch";
+import { userFacingErrorMessage } from "../app/userFacingErrorMessage";
+import { LIST_LOAD_FAILED_MESSAGE } from "../listLoad";
 import { SkillAssessmentDialog } from "../skill-map/adapter/presentation/SkillAssessmentDialog";
 import { SkillLevelBadge } from "../skill-map/adapter/presentation/SkillLevelBadge";
 import { SkillSharingRequestDialog } from "../skill-map/adapter/presentation/SkillSharingRequestDialog";
@@ -76,7 +79,9 @@ export function SkillDetailScreen({ skillId }: { skillId: string }) {
 			<section className="flex flex-col gap-4">
 				<h1 className="text-2xl font-semibold">スキル</h1>
 				<p className="text-neutral-600">
-					{state.error === null ? "読み込み中" : state.error.message}
+					{state.error === null
+						? "読み込み中"
+						: userFacingErrorMessage(state.error, LIST_LOAD_FAILED_MESSAGE)}
 				</p>
 			</section>
 		);
@@ -86,7 +91,7 @@ export function SkillDetailScreen({ skillId }: { skillId: string }) {
 		setActionMessage(null);
 		setActionErrorMessage(null);
 		try {
-			await deleteSkillWork(fetch, skillId, workId);
+			await deleteSkillWork(apiFetch, skillId, workId);
 			state.reload();
 		} catch (error) {
 			setActionErrorMessage(errorMessageOf(error));
@@ -97,7 +102,7 @@ export function SkillDetailScreen({ skillId }: { skillId: string }) {
 		setSubmitting(true);
 		setSharingErrorMessage(null);
 		try {
-			await postSkillSharingRequest(fetch, skillId, recipientUserId);
+			await postSkillSharingRequest(apiFetch, skillId, recipientUserId);
 			setSharingDialogOpen(false);
 			setActionMessage("依頼しました");
 		} catch (error) {
@@ -115,7 +120,7 @@ export function SkillDetailScreen({ skillId }: { skillId: string }) {
 		setSubmitting(true);
 		setConfirmErrorMessage(null);
 		try {
-			await postSkillAssessment(fetch, skillId, {
+			await postSkillAssessment(apiFetch, skillId, {
 				assessedUserId: confirmTarget.userId,
 				assessmentKind: "supervisorConfirmation",
 				skillLevel,

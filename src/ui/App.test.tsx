@@ -191,6 +191,69 @@ describe("application root", () => {
 		expect(fetchMock).toHaveBeenCalledWith("/api/me");
 		fetchMock.mockRestore();
 	});
+
+	it("returns to the open screen after signing in when the session expires", async () => {
+		window.history.pushState({}, "", "/manuals");
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			if (input === "/api/feature-flags")
+				return new Response(JSON.stringify({ error: "unauthenticated" }), {
+					status: 401,
+				});
+			if (input === "/api/sessions")
+				return Response.json({
+					user: {
+						displayName: "Alice",
+						tenantName: "Acme",
+						organizationNames: [],
+						positionNames: [],
+						roleKind: "tenantDefined",
+						permissionCodes: [],
+					},
+				});
+			return Response.json({
+				user: {
+					displayName: "Alice",
+					tenantName: "Acme",
+					organizationNames: [],
+					positionNames: [],
+					roleKind: "tenantDefined",
+					permissionCodes: [],
+				},
+			});
+		});
+		render(
+			<App
+				initialUser={{
+					displayName: "Alice",
+					tenantName: "Acme",
+					organizationNames: [],
+					positionNames: [],
+					roleKind: "tenantDefined",
+					permissionCodes: [],
+				}}
+			/>,
+		);
+
+		await waitFor(() =>
+			expect(
+				screen.getByRole("heading", { name: "AIマニュアル自動作成" }),
+			).toBeInTheDocument(),
+		);
+		fireEvent.change(screen.getByLabelText("メールアドレス"), {
+			target: { value: "owner@example.com" },
+		});
+		fireEvent.change(screen.getByLabelText("パスワード"), {
+			target: { value: "password" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "ログイン" }));
+
+		await waitFor(() => {
+			expect(window.location.pathname).toBe("/manuals");
+			expect(
+				screen.getByRole("heading", { level: 1, name: "マニュアル" }),
+			).toBeInTheDocument();
+		});
+	});
 });
 
 const administrator: CurrentUser = {
