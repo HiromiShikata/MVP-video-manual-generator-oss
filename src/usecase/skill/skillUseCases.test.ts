@@ -884,3 +884,70 @@ describe("skill map use cases", () => {
 		});
 	});
 });
+
+describe("skill detail manual usage counts", () => {
+	const linkedManualRepository = () =>
+		new InMemoryManualRepository(
+			[
+				{
+					manualId: "manual-1" as never,
+					workId: "work-1",
+					voiceReuseAllowed: false,
+				},
+			],
+			[
+				{
+					manualId: "manual-1" as never,
+					manualVersionNumber: 1,
+					createdAt: "2026-12-01T00:00:00.000Z" as never,
+					artifactKinds: ["document"],
+				},
+			],
+		);
+	const usageRepositoryWith = (userIds: string[]) => ({
+		listManualUsagesByManual: async () =>
+			userIds.map((userId, index) => ({
+				manualUsageId: `usage-${index}`,
+				tenantId: "tenant",
+				manualId: "manual-1",
+				manualVersionNumber: 1,
+				userId,
+				usedAt: "2026-12-20T00:00:00.000Z",
+				usageResult: { result: "completed" },
+			})),
+		saveManualUsage: async () => undefined,
+	});
+
+	it("shows how many times each person used the skill's manual", async () => {
+		const fixture = detailDependencies({
+			manualRepository: linkedManualRepository(),
+		});
+		const result = await createSkillGetUseCase({
+			...fixture.deps,
+			manualUsageRepository: usageRepositoryWith(["viewer", "viewer", "other"]),
+		} as never)({ viewer, skillId: "skill-1" as never });
+		expect(result).toMatchObject({
+			status: "ok",
+			people: [
+				expect.objectContaining({ userId: "viewer", manualUsageCount: 2 }),
+			],
+		});
+	});
+
+	it("leaves the usage count out of skill detail when no usage repository is wired", async () => {
+		const fixture = detailDependencies({
+			manualRepository: linkedManualRepository(),
+		});
+		const result = await createSkillGetUseCase(fixture.deps as never)({
+			viewer,
+			skillId: "skill-1" as never,
+		});
+		expect(result.status).toBe("ok");
+		const person =
+			result.status === "ok"
+				? result.people.find((candidate) => candidate.userId === "viewer")
+				: undefined;
+		expect(person).toBeDefined();
+		expect(person).not.toHaveProperty("manualUsageCount");
+	});
+});

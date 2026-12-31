@@ -1,3 +1,7 @@
+import { D1ManualLookup } from "../adapter/d1/D1ManualLookup";
+import { D1ManualReadingRepository } from "../adapter/d1/D1ManualReadingRepository";
+import { D1ManualRepository } from "../adapter/d1/D1ManualRepository";
+import { D1ManualUsageRepository } from "../adapter/d1/D1ManualUsageRepository";
 import { D1OrganizationRepository } from "../adapter/d1/D1OrganizationRepository";
 import { D1PositionRepository } from "../adapter/d1/D1PositionRepository";
 import { D1RoleRepository } from "../adapter/d1/D1RoleRepository";
@@ -13,6 +17,10 @@ import { D1WorkSharingRequestDetailReader } from "../adapter/d1/D1WorkSharingReq
 import { D1WorkSharingRequestRepository } from "../adapter/d1/D1WorkSharingRequestRepository";
 import { D1WorkSharingSessionRepository } from "../adapter/d1/D1WorkSharingSessionRepository";
 import { handleManualRequest } from "../adapter/endpoint/manual/manualEndpoint";
+import {
+	handleManualUsageRequest,
+	isManualUsagePath,
+} from "../adapter/endpoint/manualUsage/manualUsageEndpoint";
 import { handleRecordingRequest } from "../adapter/endpoint/recording/recordingEndpoint";
 import { handleSettingsRequest } from "../adapter/endpoint/settings/settingsEndpoint";
 import { handleWorkListRequest } from "../adapter/endpoint/workList/workListEndpoint";
@@ -198,6 +206,33 @@ const worker = {
 			if (sharingRouteResponse !== null) return sharingRouteResponse;
 		}
 
+		if (isManualUsagePath(requestUrl.pathname)) {
+			if (!isFeatureFlagEnabled(featureFlags, WORK_NOTE_FEATURE_FLAG))
+				return Response.json({ error: "notFound" }, { status: 404 });
+			if (
+				environment.DB !== undefined &&
+				environment.RECORDINGS !== undefined
+			) {
+				const manualUsageResponse = await handleManualUsageRequest(request, {
+					viewerResolver:
+						environment.viewerResolver ??
+						createD1ViewerResolver(environment.DB),
+					manualLookup: new D1ManualLookup(environment.DB),
+					manualRepository: new D1ManualRepository(environment.DB),
+					manualDocumentStore: createR2ManualDocumentStore(
+						environment.RECORDINGS,
+					),
+					manualUsageRepository: new D1ManualUsageRepository(environment.DB),
+					manualReadingRepository: new D1ManualReadingRepository(
+						environment.DB,
+					),
+					now: () => new Date().toISOString() as UtcIso8601,
+					newId: () => crypto.randomUUID(),
+				});
+				if (manualUsageResponse !== null) return manualUsageResponse;
+			}
+		}
+
 		if (
 			environment.DB !== undefined &&
 			isFeatureFlagEnabled(featureFlags, WORK_NOTE_FEATURE_FLAG) &&
@@ -254,6 +289,12 @@ const worker = {
 				),
 				viewerResolver:
 					environment.viewerResolver ?? createD1ViewerResolver(environment.DB),
+				manualUsageRepository: isFeatureFlagEnabled(
+					featureFlags,
+					WORK_NOTE_FEATURE_FLAG,
+				)
+					? new D1ManualUsageRepository(environment.DB)
+					: undefined,
 			});
 			if (skillResponse !== null) return skillResponse;
 		}
