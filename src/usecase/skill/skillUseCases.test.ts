@@ -934,6 +934,42 @@ describe("skill detail manual usage counts", () => {
 		});
 	});
 
+	it("shows the manual's usage summary with the most frequent stuck step", async () => {
+		const fixture = detailDependencies({
+			manualRepository: linkedManualRepository(),
+		});
+		const usages = [
+			{ userId: "viewer", usageResult: { result: "stuck", stepNumber: 2 } },
+			{ userId: "viewer", usageResult: { result: "stuck", stepNumber: 2 } },
+			{ userId: "other", usageResult: { result: "completed" } },
+			{ userId: "other", usageResult: { result: "stuck", stepNumber: 3 } },
+		];
+		const result = await createSkillGetUseCase({
+			...fixture.deps,
+			manualUsageRepository: {
+				listManualUsagesByManual: async () =>
+					usages.map((usage, index) => ({
+						manualUsageId: `usage-${index}`,
+						tenantId: "tenant",
+						manualId: "manual-1",
+						manualVersionNumber: 1,
+						usedAt: "2026-12-20T00:00:00.000Z",
+						...usage,
+					})),
+				saveManualUsage: async () => undefined,
+			},
+		} as never)({ viewer, skillId: "skill-1" as never });
+		expect(result).toMatchObject({
+			status: "ok",
+			manual: expect.objectContaining({
+				usageUserCount: 2,
+				usageCount: 4,
+				mostFrequentStuckStepNumber: 2,
+				mostFrequentStuckCount: 2,
+			}),
+		});
+	});
+
 	it("leaves the usage count out of skill detail when no usage repository is wired", async () => {
 		const fixture = detailDependencies({
 			manualRepository: linkedManualRepository(),
