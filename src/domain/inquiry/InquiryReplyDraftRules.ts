@@ -1,5 +1,8 @@
+import type { Role } from "../role/Role";
 import type { InquiryReplyDraftId, UserId } from "../shared/ids";
 import type { UtcIso8601 } from "../shared/UtcIso8601";
+import type { User } from "../user/User";
+import { canWriteWorkNote } from "../work/WorkNote";
 import type { Inquiry } from "./Inquiry";
 import type {
 	InquiryReplyDraft,
@@ -111,17 +114,26 @@ export const createPersonInquiryReplyDraft = (input: {
 
 export type InquiryReplyDraftApprovalResult =
 	| { status: "ok"; draft: InquiryReplyDraft }
-	| { status: "error"; reason: "aiCannotApprove" };
+	| {
+			status: "error";
+			reason: "aiCannotApprove" | "approverNotAuthorized";
+	  };
 
 export const approveInquiryReplyDraft = (input: {
 	draft: InquiryReplyDraft;
-	approverUserId: UserId;
-	approverKind: "ai" | "person";
+	approver: { kind: "ai" } | { kind: "person"; user: User };
+	roles: Role[];
 }): InquiryReplyDraftApprovalResult => {
-	if (input.approverKind === "ai")
+	if (input.approver.kind === "ai")
 		return { status: "error", reason: "aiCannotApprove" };
+	const { user } = input.approver;
+	if (
+		user.tenantId !== input.draft.tenantId ||
+		!canWriteWorkNote({ user, roles: input.roles })
+	)
+		return { status: "error", reason: "approverNotAuthorized" };
 	return {
 		status: "ok",
-		draft: { ...input.draft, approvedByUserId: input.approverUserId },
+		draft: { ...input.draft, approvedByUserId: user.userId },
 	};
 };

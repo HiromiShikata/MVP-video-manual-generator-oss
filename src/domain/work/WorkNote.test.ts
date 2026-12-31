@@ -44,6 +44,20 @@ const viewOnlyRole: Role = {
 	roleName: "viewer",
 	permissionCodes: [],
 };
+const tenantlessShareRole: Role = {
+	roleId: "role-tenantless-share",
+	roleKind: "tenantDefined",
+	tenantId: null,
+	roleName: "tenantless sharer",
+	permissionCodes: ["shareKnowledge"],
+};
+const superUserRole: Role = {
+	roleId: "role-super",
+	roleKind: "superUser",
+	tenantId: null,
+	roleName: "SuperAdmin",
+	permissionCodes: ["shareKnowledge"],
+};
 const positions: Position[] = [];
 
 describe("createWorkNote", () => {
@@ -87,6 +101,37 @@ describe("createWorkNote", () => {
 		},
 	);
 
+	it.each([
+		{ name: "one character", noteText: "a", accepted: true },
+		{ name: "10000 characters", noteText: "a".repeat(10000), accepted: true },
+		{ name: "10001 characters", noteText: "a".repeat(10001), accepted: false },
+		{
+			name: "10000 Japanese characters",
+			noteText: "あ".repeat(10000),
+			accepted: true,
+		},
+		{
+			name: "10001 Japanese characters",
+			noteText: "あ".repeat(10001),
+			accepted: false,
+		},
+	])("checks the length of $name after trimming", ({ noteText, accepted }) => {
+		const result = createWorkNote({
+			workNoteId: "note-1" as WorkNoteId,
+			workId: "work-1",
+			tenantId,
+			authorUserId: "user-1" as UserId,
+			inputKind: "text",
+			noteText: ` ${noteText} `,
+			createdAt,
+		});
+		if (accepted) {
+			expect(result.status).toBe("ok");
+		} else {
+			expect(result).toEqual({ status: "error", reason: "noteTextTooLong" });
+		}
+	});
+
 	it.each(["", "   ", "\n"])("rejects blank note text %j", (noteText) => {
 		expect(
 			createWorkNote({
@@ -129,6 +174,16 @@ describe("canWriteWorkNote", () => {
 			expected: false,
 		},
 		{
+			name: "shareKnowledge on a tenant-less non-superUser role is rejected like canViewRecording rejects it",
+			user: makeUser({ userId: "u6", roleIds: ["role-tenantless-share"] }),
+			expected: false,
+		},
+		{
+			name: "shareKnowledge on a tenant-less superUser role",
+			user: makeUser({ userId: "u7", roleIds: ["role-super"] }),
+			expected: true,
+		},
+		{
 			name: "shareKnowledge from another tenant",
 			user: makeUser({ userId: "u5", roleIds: ["role-other-tenant-share"] }),
 			expected: false,
@@ -137,7 +192,13 @@ describe("canWriteWorkNote", () => {
 		expect(
 			canWriteWorkNote({
 				user,
-				roles: [shareRole, viewOnlyRole, otherTenantShareRole],
+				roles: [
+					shareRole,
+					viewOnlyRole,
+					otherTenantShareRole,
+					tenantlessShareRole,
+					superUserRole,
+				],
 			}),
 		).toBe(expected);
 	});

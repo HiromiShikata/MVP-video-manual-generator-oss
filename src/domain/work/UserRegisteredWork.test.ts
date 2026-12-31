@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { TenantId } from "../shared/ids";
+import type { TenantId, UserId } from "../shared/ids";
 import { createUserRegisteredWork } from "./UserRegisteredWork";
 
 const tenantId = "tenant-1" as TenantId;
+const registeredByUserId = "user-1" as UserId;
 
 describe("createUserRegisteredWork", () => {
 	it.each([
@@ -18,7 +19,12 @@ describe("createUserRegisteredWork", () => {
 		},
 	])("$name", ({ workName, expectedName }) => {
 		expect(
-			createUserRegisteredWork({ workId: "work-1", tenantId, workName }),
+			createUserRegisteredWork({
+				workId: "work-1",
+				tenantId,
+				workName,
+				registeredByUserId,
+			}),
 		).toEqual({
 			status: "ok",
 			work: {
@@ -26,13 +32,19 @@ describe("createUserRegisteredWork", () => {
 				tenantId,
 				workName: expectedName,
 				workOrigin: "userRegistration",
+				registeredByUserId,
 			},
 		});
 	});
 
 	it.each(["", " ", "\n\t"])("rejects a blank name %j", (workName) => {
 		expect(
-			createUserRegisteredWork({ workId: "work-1", tenantId, workName }),
+			createUserRegisteredWork({
+				workId: "work-1",
+				tenantId,
+				workName,
+				registeredByUserId,
+			}),
 		).toEqual({
 			status: "error",
 			reason: "emptyWorkName",
