@@ -1,5 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { e2eDisplayName, e2eTenantName } from "../../e2e/loginFixture";
+import {
+	e2eDisplayName,
+	e2eTenantName,
+	e2eWorkName,
+} from "../../e2e/loginFixture";
 
 test("manual route follows the manual feature flag", async ({ page }) => {
 	await page.goto("/");
@@ -23,6 +27,27 @@ test("manual route follows the manual feature flag", async ({ page }) => {
 
 	const manualList = page.getByRole("navigation", { name: "マニュアル一覧" });
 	await expect(manualList).toBeVisible();
+	const failureEnabled = (process.env.E2E_FEATURE_FLAGS ?? "")
+		.split(",")
+		.map((flag) => flag.trim())
+		.includes("manual-regeneration-failure");
+	const failedWork = manualList.getByRole("region", { name: e2eWorkName });
+	if (failureEnabled) {
+		await expect(failedWork).toContainText("作成に失敗");
+		await expect(failedWork).toContainText(
+			"手順書を作れなかったため、少し時間をおいて、もう一度作ってください。",
+		);
+		await failedWork.getByRole("button", { name: "もう一度作る" }).click();
+		await expect(failedWork).toContainText(
+			"業務を説明する会話がないため、業務を共有してから、もう一度作ってください。",
+		);
+		await expect(
+			failedWork.getByRole("button", { name: "もう一度作る" }),
+		).toBeEnabled();
+	} else {
+		await expect(failedWork).toHaveCount(0);
+		await expect(manualList.getByText("作成に失敗")).toHaveCount(0);
+	}
 	await manualList.getByRole("button").first().click();
 	await expect(page.getByRole("heading", { name: "E2E 業務" })).toBeVisible();
 	await expect(page.getByRole("heading", { name: "操作手順" })).toBeVisible();

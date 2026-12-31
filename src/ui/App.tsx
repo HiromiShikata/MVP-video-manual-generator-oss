@@ -4,6 +4,7 @@ import {
 	BULK_UPLOAD_FEATURE_FLAG,
 	EMPTY_STATE_FEATURE_FLAG,
 	MANUAL_FEATURE_FLAG,
+	MANUAL_REGENERATION_FAILURE_FEATURE_FLAG,
 	RECORDING_FEATURE_FLAG,
 	SETTINGS_FEATURE_FLAG,
 	SKILL_MAP_FEATURE_FLAG,
@@ -242,6 +243,9 @@ export function App({
 				) : null}
 				{showsManualPage ? (
 					<ManualPage
+						creationFailureEnabled={enabledFeatureFlags.includes(
+							MANUAL_REGENERATION_FAILURE_FEATURE_FLAG,
+						)}
 						selectedManualId={activeDetailId}
 						onSelectManual={(manualId) => navigateTo("manuals", manualId)}
 					/>

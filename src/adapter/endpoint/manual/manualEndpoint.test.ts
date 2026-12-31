@@ -103,6 +103,7 @@ type EndpointFakes = {
 	manualVoiceOwnerReader: { findVoiceOwnerUserId: ReturnType<typeof vi.fn> };
 	manualGenerationFailureRepository: ManualGenerationFailureRepository & {
 		findLatestManualGenerationFailureOccurredAt: ReturnType<typeof vi.fn>;
+		listManualCreationFailuresByTenantId: ReturnType<typeof vi.fn>;
 	};
 };
 
@@ -173,6 +174,7 @@ const makeDependencies = (
 		findLatestManualGenerationFailureOccurredAt: vi
 			.fn()
 			.mockResolvedValue(null),
+		listManualCreationFailuresByTenantId: vi.fn().mockResolvedValue([]),
 	};
 	const consumeDailyOperation = vi.fn().mockResolvedValue({
 		status: "counted",

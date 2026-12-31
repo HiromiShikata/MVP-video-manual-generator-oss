@@ -3,13 +3,24 @@ export type ManualListItem = {
 	workName: string;
 };
 
+export type ManualListFailedItem = {
+	workId: string;
+	workName: string;
+	message: string;
+	generating: boolean;
+};
+
 export type ManualListPanelProperties = {
+	failedItems?: ManualListFailedItem[];
+	onRetry?: (workId: string) => void;
 	items: ManualListItem[];
 	selectedManualId: string | null;
 	onSelect: (manualId: string) => void;
 };
 
 export function ManualListPanel({
+	failedItems = [],
+	onRetry = () => {},
 	items,
 	selectedManualId,
 	onSelect,
@@ -30,6 +41,27 @@ export function ManualListPanel({
 				>
 					{item.workName}
 				</button>
+			))}
+			{failedItems.map((item) => (
+				<section
+					aria-label={item.workName}
+					className="flex flex-col items-start gap-2 rounded border border-neutral-200 bg-white px-3 py-2 text-sm text-black"
+					key={item.workId}
+				>
+					<span className="break-all">{item.workName}</span>
+					<span className="rounded bg-red-50 px-2 text-xs text-red-700">
+						作成に失敗
+					</span>
+					<p className="text-xs text-neutral-600">{item.message}</p>
+					<button
+						className="rounded border border-neutral-300 px-3 py-1 hover:bg-neutral-100 disabled:text-neutral-400"
+						disabled={item.generating}
+						onClick={() => onRetry(item.workId)}
+						type="button"
+					>
+						{item.generating ? "作成中" : "もう一度作る"}
+					</button>
+				</section>
 			))}
 		</nav>
 	);

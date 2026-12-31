@@ -84,9 +84,7 @@ describe("ManualPage first creation failure", () => {
 		);
 
 		expect(await screen.findByText(sceneMissing)).toBeTruthy();
-		expect(
-			screen.getByRole("button", { name: "もう一度作る" }),
-		).toBeTruthy();
+		expect(screen.getByRole("button", { name: "もう一度作る" })).toBeTruthy();
 		expect(screen.queryByRole("alert")).toBeNull();
 	});
 
@@ -105,9 +103,7 @@ describe("ManualPage first creation failure", () => {
 		const { fetchStub } = stubApi(() => respond({}));
 		render(<ManualPage />);
 
-		expect(
-			await screen.findByText("マニュアルはまだありません"),
-		).toBeTruthy();
+		expect(await screen.findByText("マニュアルはまだありません")).toBeTruthy();
 		expect(screen.queryByText("作成に失敗")).toBeNull();
 		expect(fetchStub.mock.calls.map(([input]) => input)).toEqual([
 			"/api/manuals",

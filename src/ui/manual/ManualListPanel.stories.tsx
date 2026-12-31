@@ -25,3 +25,31 @@ export const Empty = {
 		onSelect: () => undefined,
 	},
 };
+
+const failedItem = {
+	workId: "work-demo-3",
+	workName: "Fictional expense settlement",
+	message:
+		"手順書を作れなかったため、少し時間をおいて、もう一度作ってください。",
+	generating: false,
+};
+
+export const Failed = {
+	args: {
+		items,
+		failedItems: [failedItem],
+		selectedManualId: "manual-demo-1",
+		onSelect: () => undefined,
+		onRetry: () => undefined,
+	},
+};
+
+export const Generating = {
+	args: {
+		items,
+		failedItems: [{ ...failedItem, generating: true }],
+		selectedManualId: "manual-demo-1",
+		onSelect: () => undefined,
+		onRetry: () => undefined,
+	},
+};

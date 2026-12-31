@@ -11,6 +11,7 @@ import type { ManualGenerationRunInput } from "../../../usecase/manual/manualGen
 import type {
 	ConsumeDailyOperation,
 	ManualClock,
+	ManualCreationFailureListReader,
 	ManualDocumentStore,
 	ManualGenerationFailureLookup,
 	ManualLookup,
@@ -45,7 +46,8 @@ export type ManualEndpointDependencies = {
 	manualRecordingIndex: ManualRecordingIndex;
 	consumeDailyOperation: ConsumeDailyOperation;
 	manualGenerate: ManualGenerateRunner;
-	manualGenerationFailureRepository: ManualGenerationFailureLookup;
+	manualGenerationFailureRepository: ManualGenerationFailureLookup &
+		ManualCreationFailureListReader;
 	runInBackground: (task: Promise<unknown>) => void;
 	manualClock: ManualClock;
 	manualVoiceOwnerReader: {
@@ -64,6 +66,7 @@ export type ManualEndpointDependencies = {
 
 type RouteName =
 	| "manualList"
+	| "manualCreationFailureList"
 	| "manualGet"
 	| "manualVideoGet"
 	| "manualFeedbackCreate"
@@ -75,6 +78,7 @@ type RouteName =
 
 const routeMethods: Record<RouteName, "GET" | "POST" | "PUT"> = {
 	manualList: "GET",
+	manualCreationFailureList: "GET",
 	manualGet: "GET",
 	manualVideoGet: "GET",
 	manualFeedbackCreate: "POST",
@@ -87,6 +91,7 @@ const routeMethods: Record<RouteName, "GET" | "POST" | "PUT"> = {
 
 const routePatterns: [RouteName, RegExp][] = [
 	["manualList", /^\/api\/manuals$/],
+	["manualCreationFailureList", /^\/api\/manual-creation-failures$/],
 	["manualGet", /^\/api\/manuals\/([^/]+)$/],
 	["manualVideoGet", /^\/api\/manuals\/([^/]+)\/versions\/(\d+)\/video$/],
 	[
@@ -589,6 +594,11 @@ export const handleManualRequest = async (
 ): Promise<Response | null> => {
 	const route = matchRoute(new URL(request.url).pathname);
 	if (route === null) return null;
+	if (
+		route.name === "manualCreationFailureList" &&
+		!deps.featureFlags.has(MANUAL_REGENERATION_FAILURE_FEATURE_FLAG)
+	)
+		return null;
 	if (request.method !== routeMethods[route.name])
 		return new Response(null, { status: 405 });
 	const viewer = await deps.viewerResolver(request);
@@ -602,6 +612,12 @@ export const handleManualRequest = async (
 				await deps.manualSummaryRepository.listManualSummariesByTenantId({
 					tenantId: viewer.tenantId,
 				}),
+			);
+		case "manualCreationFailureList":
+			return json(
+				await deps.manualGenerationFailureRepository.listManualCreationFailuresByTenantId(
+					{ tenantId: viewer.tenantId },
+				),
 			);
 		case "manualGet":
 			return handleManualGet(deps, viewer, first as ManualId);

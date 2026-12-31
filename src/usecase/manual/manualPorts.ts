@@ -56,6 +56,18 @@ export interface ManualGenerationFailureLookup {
 	}): Promise<UtcIso8601 | null>;
 }
 
+export type ManualCreationFailure = {
+	workId: string;
+	workName: string;
+	reason: string;
+};
+
+export interface ManualCreationFailureListReader {
+	listManualCreationFailuresByTenantId(input: {
+		tenantId: TenantId;
+	}): Promise<ManualCreationFailure[]>;
+}
+
 export type ManualStepDraft = {
 	prerequisites: string[];
 	completionCriteria: string;

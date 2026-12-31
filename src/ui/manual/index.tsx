@@ -16,10 +16,12 @@ import { ManualListPanel } from "./ManualListPanel";
 import { ManualPageHeading } from "./ManualPageHeading";
 import { ManualRegenerationFailureNotice } from "./ManualRegenerationFailureNotice";
 import { ManualVideoPlayer } from "./ManualVideoPlayer";
+import { manualCreationFailureMessage } from "./manualCreationFailureMessage";
 import {
 	ManualRequestError,
 	postEditedVideo,
 	postManualFeedback,
+	postManualGenerate,
 	postVideoEditInstruction,
 	putManualVoiceReuseAllowed,
 } from "./manualRepositoryRequests";
@@ -27,7 +29,11 @@ import {
 	readRecordingDurationSeconds,
 	renderManualEditedVideo,
 } from "./renderManualEditedVideo";
-import { useManualDetail, useManualSummaries } from "./useManualRepository";
+import {
+	useManualCreationFailures,
+	useManualDetail,
+	useManualSummaries,
+} from "./useManualRepository";
 import type { VideoEditDraft } from "./VideoEditPanel";
 
 const initialVideoEditDraft: VideoEditDraft = {
@@ -48,11 +54,19 @@ const messageOf = (error: unknown): string => {
 export function ManualPage({
 	selectedManualId = null,
 	onSelectManual = () => {},
+	creationFailureEnabled = false,
 }: {
 	selectedManualId?: string | null;
 	onSelectManual?: (manualId: string) => void;
+	creationFailureEnabled?: boolean;
 }) {
-	const { summaries } = useManualSummaries();
+	const { summaries, reload: reloadSummaries } = useManualSummaries();
+	const {
+		failures,
+		errorMessage: failuresErrorMessage,
+		reload: reloadFailures,
+	} = useManualCreationFailures(creationFailureEnabled);
+	const [generatingWorkIds, setGeneratingWorkIds] = useState<string[]>([]);
 	const [localSelectedManualId, setLocalSelectedManualId] =
 		useState(selectedManualId);
 	useEffect(() => {
@@ -248,13 +262,46 @@ export function ManualPage({
 		}
 	};
 
+	const onRetryCreation = async (workId: string) => {
+		setGeneratingWorkIds((current) => [...current, workId]);
+		setActionErrorMessage(null);
+		try {
+			await postManualGenerate(apiFetch, workId);
+		} catch (error) {
+			if (
+				!(error instanceof ManualRequestError) ||
+				![409, 422, 429].includes(error.status)
+			)
+				setActionErrorMessage(messageOf(error));
+		}
+		try {
+			await Promise.all([reloadSummaries(), reloadFailures()]);
+		} catch (error) {
+			setActionErrorMessage(messageOf(error));
+		}
+		setGeneratingWorkIds((current) => current.filter((id) => id !== workId));
+	};
+
+	const alertMessage = actionErrorMessage ?? failuresErrorMessage;
+
 	return (
 		<div className="flex min-w-0 max-w-full flex-col gap-6">
 			<ManualPageHeading
-				hasNoManuals={summaries !== null && summaries.length === 0}
+				hasNoManuals={
+					summaries !== null &&
+					summaries.length === 0 &&
+					(!creationFailureEnabled || failures?.length === 0)
+				}
 			/>
 			<div className="grid gap-6 md:grid-cols-[16rem_1fr]">
 				<ManualListPanel
+					failedItems={(failures ?? []).map((failure) => ({
+						workId: failure.workId,
+						workName: failure.workName,
+						message: manualCreationFailureMessage(failure.reason),
+						generating: generatingWorkIds.includes(failure.workId),
+					}))}
+					onRetry={onRetryCreation}
 					items={(summaries ?? []).map((summary) => ({
 						manualId: summary.manualId,
 						workName: summary.workName,
@@ -341,9 +388,9 @@ export function ManualPage({
 						<ManualDocumentHeading workName={selectedSummary.workName} />
 					</div>
 				) : null}
-				{actionErrorMessage !== null && renderStatus !== "failed" ? (
+				{alertMessage !== null && renderStatus !== "failed" ? (
 					<p className="text-sm text-red-700" role="alert">
-						{actionErrorMessage}
+						{alertMessage}
 					</p>
 				) : null}
 			</div>
