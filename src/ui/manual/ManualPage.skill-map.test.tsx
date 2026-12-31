@@ -49,7 +49,7 @@ const question = {
 describe("ManualPage with the skill-map flag on", () => {
 	afterEach(() => vi.restoreAllMocks());
 
-	it("shows the reading state and the step question, and posts a reading and a question", async () => {
+	const stubManualPage = () => {
 		const requests: { url: string; method: string; body: unknown }[] = [];
 		vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
 			const requestUrl = input instanceof Request ? input.url : String(input);
@@ -92,6 +92,11 @@ describe("ManualPage with the skill-map flag on", () => {
 				return new Response(null, { status: 404 });
 			throw new Error(`unexpected request ${method} ${requestUrl}`);
 		});
+		return requests;
+	};
+
+	it("shows the reading state and the step question", async () => {
+		stubManualPage();
 		render(<ManualPage selectedManualId="manual-1" skillMapEnabled />);
 		await waitFor(() =>
 			expect(screen.getByText("版 3・未読")).toBeInTheDocument(),
@@ -99,8 +104,14 @@ describe("ManualPage with the skill-map flag on", () => {
 		expect(screen.getByText("未読")).toBeInTheDocument();
 		expect(screen.getByText("どのフォルダを開くか")).toBeInTheDocument();
 		expect(screen.queryByRole("textbox", { name: "質問" })).toBeNull();
-		fireEvent.click(screen.getByRole("button", { name: "質問する" }));
+	});
 
+	it("posts a reading and shows the read date", async () => {
+		const requests = stubManualPage();
+		render(<ManualPage selectedManualId="manual-1" skillMapEnabled />);
+		await waitFor(() =>
+			expect(screen.getByText("版 3・未読")).toBeInTheDocument(),
+		);
 		fireEvent.click(screen.getByRole("button", { name: "読み終えた" }));
 		await waitFor(() =>
 			expect(
@@ -114,7 +125,15 @@ describe("ManualPage with the skill-map flag on", () => {
 					request.url.endsWith("/api/manuals/manual-1/versions/3/readings"),
 			),
 		).toBe(true);
+	});
 
+	it("posts a question under the step", async () => {
+		const requests = stubManualPage();
+		render(<ManualPage selectedManualId="manual-1" skillMapEnabled />);
+		await waitFor(() =>
+			expect(screen.getByText("版 3・未読")).toBeInTheDocument(),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "質問する" }));
 		fireEvent.change(screen.getByLabelText("質問"), {
 			target: { value: "フォルダの場所" },
 		});
