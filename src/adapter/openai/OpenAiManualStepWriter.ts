@@ -127,6 +127,7 @@ export const buildOpenAiManualStepRequestBody = (
 	stepScenesEnabled = false,
 ): string =>
 	JSON.stringify({
+		store: false,
 		model,
 		instructions: stepScenesEnabled ? instructions : originInstructions,
 		input: stepScenesEnabled

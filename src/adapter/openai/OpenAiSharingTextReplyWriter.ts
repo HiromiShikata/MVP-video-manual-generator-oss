@@ -80,6 +80,7 @@ export class OpenAiSharingTextReplyWriter implements SharingTextReplyWriter {
 				"Content-Type": "application/json",
 			},
 			body: JSON.stringify({
+				store: false,
 				model: sharingTextReplyModel,
 				instructions: sharingInstructions,
 				input: buildPrompt(input),
