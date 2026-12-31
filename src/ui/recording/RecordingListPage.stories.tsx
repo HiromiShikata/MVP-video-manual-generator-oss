@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import { withEmptyStateFlagOn } from "../EmptyListLine";
 import { RecordingListPage } from "./RecordingListPage";
 import type { RecordingApiValue } from "./recordingApiClient";
 
@@ -35,10 +36,15 @@ const recordings: RecordingApiValue[] = [
 const recordingListPageMeta = {
 	title: "Recording/RecordingListPage",
 	component: RecordingListPage,
+	decorators: [withEmptyStateFlagOn],
 } satisfies Meta<typeof RecordingListPage>;
 
 export default recordingListPageMeta;
 type RecordingListPageStory = StoryObj<typeof recordingListPageMeta>;
+
+export const Empty: RecordingListPageStory = {
+	args: { recordings: [] },
+};
 
 export const WithRecordingStatuses: RecordingListPageStory = {
 	args: {
