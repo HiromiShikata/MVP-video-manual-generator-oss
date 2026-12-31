@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
-import type { ManualGenerationFailureRepository } from "./manualPorts";
+import type { ManualGenerationFailureLookup } from "./manualPorts";
 import { manualRegenerationFailureFind } from "./manualRegenerationFailureFind";
 
 const versionCreatedAts = [
@@ -33,8 +33,7 @@ describe("manualRegenerationFailureFind", () => {
 		const findLatestManualGenerationFailureOccurredAt = vi
 			.fn()
 			.mockResolvedValue(failureAt);
-		const failureRepository: ManualGenerationFailureRepository = {
-			saveManualGenerationFailure: vi.fn(),
+		const failureRepository: ManualGenerationFailureLookup = {
 			findLatestManualGenerationFailureOccurredAt,
 		};
 
@@ -52,9 +51,10 @@ describe("manualRegenerationFailureFind", () => {
 	});
 
 	it("returns no failure when the repository has no saved failure", async () => {
-		const failureRepository: ManualGenerationFailureRepository = {
-			saveManualGenerationFailure: vi.fn(),
-			findLatestManualGenerationFailureOccurredAt: vi.fn().mockResolvedValue(null),
+		const failureRepository: ManualGenerationFailureLookup = {
+			findLatestManualGenerationFailureOccurredAt: vi
+				.fn()
+				.mockResolvedValue(null),
 		};
 
 		await expect(

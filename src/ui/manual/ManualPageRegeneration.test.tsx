@@ -151,9 +151,7 @@ describe("ManualPage feedback and regeneration", () => {
 				return Response.json([
 					{ manualId: "manual-1", workId: "work-1", workName: "Monthly" },
 				]);
-			return Response.json(
-				detailWithVersions([1], "2026-12-25T02:00:00Z"),
-			);
+			return Response.json(detailWithVersions([1], "2026-12-25T02:00:00Z"));
 		});
 
 		render(<ManualPage />);

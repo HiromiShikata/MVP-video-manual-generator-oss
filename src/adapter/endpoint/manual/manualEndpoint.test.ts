@@ -14,8 +14,8 @@ import type { UserDirectory } from "../../../domain/usecase/ports";
 import type { User } from "../../../domain/user/User";
 import { USER_EDIT_FEATURE_FLAG } from "../../../featureFlags";
 import type {
-	ManualGenerationFailureRepository,
 	ManualDocumentStore,
+	ManualGenerationFailureRepository,
 	ManualLookup,
 	ManualRepository,
 	ManualSourceReader,
@@ -520,6 +520,7 @@ describe("handleManualRequest", () => {
 			canChangeVoiceReuse: true,
 			sourceRecordingIds: ["recording-1"],
 			videoEditInstructions: [],
+			regenerationFailedAt: null,
 			versions: [
 				{
 					manualVersionNumber: 1,
