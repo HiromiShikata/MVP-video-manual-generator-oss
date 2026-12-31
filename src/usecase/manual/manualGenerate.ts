@@ -367,15 +367,15 @@ export const manualGenerate =
 				return { status: "error", reason: "stepOutsideOccurrence" };
 		}
 		if (stepScenesEnabled) {
-			const stepsWithFrame = draft.steps.filter(
+			const merged = mergeAdjacentStepsSharingFrame(draft.steps);
+			if (merged.status === "error")
+				return { status: "error", reason: merged.reason };
+			const stepsWithFrame = merged.steps.filter(
 				(step) => step.sceneRecordingId !== null,
 			);
 			if (stepsWithFrame.length === 0)
 				return { status: "error", reason: "stepWithoutFrame" };
-			const merged = mergeAdjacentStepsSharingFrame(stepsWithFrame);
-			if (merged.status === "error")
-				return { status: "error", reason: merged.reason };
-			draft = { ...draft, steps: merged.steps };
+			draft = { ...draft, steps: stepsWithFrame };
 		}
 
 		const initialDocument = createManualDocument({
