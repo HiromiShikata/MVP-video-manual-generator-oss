@@ -18,6 +18,7 @@ type RecordingDetailPageProperties = {
 	workOccurrences?: WorkOccurrence[];
 	videoSource?: string;
 	videoUnavailable?: boolean;
+	recordingPlayerEnabled?: boolean;
 	dayStartMinuteOfDay?: number;
 	dayEndMinuteOfDay?: number;
 	onNavigateToList?: () => void;
@@ -30,6 +31,7 @@ export function RecordingDetailPage({
 	workOccurrences = [],
 	videoSource,
 	videoUnavailable = false,
+	recordingPlayerEnabled = false,
 	dayStartMinuteOfDay = 9 * 60,
 	dayEndMinuteOfDay = 17 * 60,
 	onNavigateToList,
@@ -102,11 +104,24 @@ export function RecordingDetailPage({
 							<p className="text-sm text-white">この録画には動画がありません</p>
 						</div>
 					) : (
-						<RecordingVideoPlayer
-							key={playableVideoSource}
-							source={playableVideoSource}
-							durationSeconds={recording.durationSeconds}
-						/>
+						<div className="flex aspect-video items-center justify-center overflow-hidden rounded-lg bg-neutral-950">
+							{recordingPlayerEnabled ? (
+								<RecordingVideoPlayer
+									key={playableVideoSource}
+									source={playableVideoSource}
+									durationSeconds={recording.durationSeconds}
+								/>
+							) : (
+								<video
+									controls
+									preload="metadata"
+									src={playableVideoSource}
+									className="h-full w-full object-contain"
+								>
+									<track kind="captions" label="日本語" />
+								</video>
+							)}
+						</div>
 					)}
 					<section
 						aria-label="タイムライン"

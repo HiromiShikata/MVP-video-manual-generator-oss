@@ -1,11 +1,4 @@
-import {
-	Maximize,
-	Minimize,
-	Pause,
-	Play,
-	Volume2,
-	VolumeX,
-} from "lucide-react";
+import { Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 type RecordingVideoPlayerProperties = {
@@ -33,21 +26,12 @@ export function RecordingVideoPlayer({
 	const [isPlaying, setIsPlaying] = useState(false);
 	const [currentTime, setCurrentTime] = useState(0);
 	const [isMuted, setIsMuted] = useState(false);
-	const [isFullscreen, setIsFullscreen] = useState(false);
 	const durationText = formatSeconds(durationSeconds);
 	const currentTimeText = formatSeconds(currentTime);
 	const progress =
 		durationSeconds === undefined || durationSeconds <= 0
 			? 0
 			: Math.min(100, (currentTime / durationSeconds) * 100);
-
-	useEffect(() => {
-		const handleFullscreenChange = () =>
-			setIsFullscreen(document.fullscreenElement === playerReference.current);
-		document.addEventListener("fullscreenchange", handleFullscreenChange);
-		return () =>
-			document.removeEventListener("fullscreenchange", handleFullscreenChange);
-	}, []);
 
 	const playVideo = () => {
 		const playPromise = videoReference.current?.play();
@@ -74,14 +58,40 @@ export function RecordingVideoPlayer({
 	};
 
 	const handleFullscreen = () => {
-		if (isFullscreen) {
+		const player = playerReference.current;
+		if (!player) return;
+		if (document.fullscreenElement === player) {
 			document.exitFullscreen().catch((error: unknown) => console.error(error));
 			return;
 		}
-		playerReference.current
-			?.requestFullscreen()
-			.catch((error: unknown) => console.error(error));
+		player.requestFullscreen().catch((error: unknown) => console.error(error));
 	};
+
+	useEffect(() => {
+		const isTextEntryTarget = (target: EventTarget | null) => {
+			if (!(target instanceof HTMLElement)) return false;
+			if (target.isContentEditable || target instanceof HTMLTextAreaElement)
+				return true;
+			return (
+				(target instanceof HTMLInputElement && target.type !== "range") ||
+				target instanceof HTMLSelectElement
+			);
+		};
+		const handleKeyDown = (event: KeyboardEvent) => {
+			if (
+				(event.key !== "f" && event.key !== "F") ||
+				event.ctrlKey ||
+				event.metaKey ||
+				event.altKey ||
+				event.repeat ||
+				isTextEntryTarget(event.target)
+			)
+				return;
+			handleFullscreen();
+		};
+		document.addEventListener("keydown", handleKeyDown);
+		return () => document.removeEventListener("keydown", handleKeyDown);
+	});
 
 	return (
 		<div
@@ -93,6 +103,7 @@ export function RecordingVideoPlayer({
 				preload="metadata"
 				src={source}
 				className="[grid-area:1/1] h-full w-full object-contain"
+				onDoubleClick={handleFullscreen}
 				onPlay={() => setIsPlaying(true)}
 				onPause={() => setIsPlaying(false)}
 				onTimeUpdate={(event) =>
@@ -108,7 +119,6 @@ export function RecordingVideoPlayer({
 					data-testid="video-center-play"
 					aria-hidden="true"
 					tabIndex={-1}
-					aria-label="再生"
 					onClick={handlePlayToggle}
 					className="[grid-area:1/1] place-self-center max-sm:size-12 max-sm:self-start max-sm:mt-6 flex size-16 items-center justify-center rounded-full bg-neutral-700/80 text-white shadow-lg"
 				>
@@ -162,14 +172,6 @@ export function RecordingVideoPlayer({
 					className="shrink-0 rounded p-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
 				>
 					{isMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
-				</button>
-				<button
-					type="button"
-					aria-label={isFullscreen ? "全画面を終了" : "全画面表示"}
-					onClick={handleFullscreen}
-					className="shrink-0 rounded p-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
-				>
-					{isFullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
 				</button>
 			</div>
 		</div>
