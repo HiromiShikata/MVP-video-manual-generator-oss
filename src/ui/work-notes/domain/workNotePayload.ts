@@ -1,3 +1,5 @@
+export const WORK_NOTE_TEXT_MAX_LENGTH = 10000;
+
 export type WorkNoteInputKind = "text" | "voice";
 
 export type WorkNoteResponse = {

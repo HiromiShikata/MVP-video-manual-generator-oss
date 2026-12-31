@@ -127,8 +127,7 @@ export function App({
 	]);
 	const workNotesFeatureEnabled =
 		enabledFeatureFlags.includes(WORK_NOTE_FEATURE_FLAG) &&
-		user !== null &&
-		user.permissionCodes.includes("shareKnowledge");
+		user?.permissionCodes.includes("shareKnowledge") === true;
 	useEffect(() => {
 		if (
 			!loaded ||

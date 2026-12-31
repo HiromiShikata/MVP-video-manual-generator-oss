@@ -31,6 +31,31 @@ describe("workNoteApiClient", () => {
 		expect((error as Error).message).toBe(message);
 	});
 
+	it("keeps the next available time of a 429 response", async () => {
+		const fetcher = async () =>
+			jsonResponse(429, {
+				error: "dailyLimitReached",
+				availableAt: "2027-01-01T00:00:00.000Z",
+			});
+		const error = await createWorkNote(
+			{ newWorkName: "架空の業務" },
+			{ inputKind: "text", noteText: "メモ" },
+			fetcher,
+		).catch((cause: unknown) => cause);
+		expect(error).toBeInstanceOf(WorkNoteApiError);
+		expect((error as WorkNoteApiError).availableAt).toBe(
+			"2027-01-01T00:00:00.000Z",
+		);
+	});
+
+	it("has no next available time when a 429 response carries none", async () => {
+		const fetcher = async () => new Response("{}", { status: 429 });
+		const error = await fetchWorkNoteWorks(fetcher).catch(
+			(cause: unknown) => cause,
+		);
+		expect((error as WorkNoteApiError).availableAt).toBeNull();
+	});
+
 	it("requests the work list and returns its body", async () => {
 		const requested: string[] = [];
 		const fetcher = async (input: RequestInfo | URL) => {

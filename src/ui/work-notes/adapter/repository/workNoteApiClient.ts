@@ -1,3 +1,4 @@
+import { WorkNoteApiError } from "../../domain/workNoteApiError";
 import type {
 	WorkNoteInputKind,
 	WorkNoteResponse,
@@ -10,15 +11,7 @@ export type WorkNoteApiFetcher = (
 	init?: RequestInit,
 ) => Promise<Response>;
 
-export class WorkNoteApiError extends Error {
-	readonly status: number;
-
-	constructor(status: number, message: string) {
-		super(message);
-		this.name = "WorkNoteApiError";
-		this.status = status;
-	}
-}
+export { WorkNoteApiError } from "../../domain/workNoteApiError";
 
 export type WorkNoteTarget = { workId: string } | { newWorkName: string };
 
@@ -29,11 +22,20 @@ const messageOfFailedStatus = (status: number): string => {
 	return "通信に失敗しました。時間をおいてもう一度お試しください";
 };
 
+const readAvailableAt = async (response: Response): Promise<string | null> => {
+	if (response.status !== 429) return null;
+	const body = (await response.json().catch(() => null)) as {
+		availableAt?: unknown;
+	} | null;
+	return typeof body?.availableAt === "string" ? body.availableAt : null;
+};
+
 const readJsonOrThrow = async <T>(response: Response): Promise<T> => {
 	if (!response.ok)
 		throw new WorkNoteApiError(
 			response.status,
 			messageOfFailedStatus(response.status),
+			await readAvailableAt(response),
 		);
 	return (await response.json()) as T;
 };

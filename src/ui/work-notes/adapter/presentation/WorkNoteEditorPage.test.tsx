@@ -1,5 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { WORK_NOTE_TEXT_MAX_LENGTH } from "../../domain/workNotePayload";
+import { WorkNoteApiError } from "../repository/workNoteApiClient";
 import {
 	WorkNoteEditorPage,
 	type WorkNoteEditorPageProperties,
@@ -58,6 +60,49 @@ describe("WorkNoteEditorPage", () => {
 		render(<WorkNoteEditorPage {...props} voiceRecording={true} />);
 		fireEvent.click(screen.getByRole("button", { name: "録音を止める" }));
 		expect(props.onStopVoiceRecording).toHaveBeenCalledTimes(1);
+	});
+
+	it("disables save and shows the limit when the text is over 10,000 characters", () => {
+		const props = baseProps();
+		render(
+			<WorkNoteEditorPage
+				{...props}
+				noteText={"あ".repeat(WORK_NOTE_TEXT_MAX_LENGTH + 1)}
+			/>,
+		);
+		expect(
+			screen.getByRole("button", { name: "保存" }).hasAttribute("disabled"),
+		).toBe(true);
+		expect(screen.getByRole("alert").textContent).toBe(
+			"メモは 10,000 文字以内で書いてください",
+		);
+	});
+
+	it("shows the character count of the text", () => {
+		render(<WorkNoteEditorPage {...baseProps()} noteText="あいう" />);
+		expect(screen.getByText("3 / 10,000 文字")).toBeTruthy();
+	});
+
+	it("keeps the typed text when saving fails with the daily limit", () => {
+		const props = baseProps();
+		render(
+			<WorkNoteEditorPage
+				{...props}
+				saveError={
+					new WorkNoteApiError(
+						429,
+						"AI の利用上限に達しました",
+						"2027-01-01T00:00:00.000Z",
+					)
+				}
+			/>,
+		);
+		expect((screen.getByLabelText("メモ") as HTMLTextAreaElement).value).toBe(
+			props.noteText,
+		);
+		expect(screen.getByRole("alert").textContent).toContain(
+			"AI の利用上限に達しました。",
+		);
 	});
 
 	it("shows the transcribing status while the voice is turned into text", () => {
