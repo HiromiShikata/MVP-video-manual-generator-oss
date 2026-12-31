@@ -440,10 +440,7 @@ describe("manualGenerate", () => {
 				instruction: "Select the menu item",
 			};
 			const { dependencies, savedDocuments, stepWriterCalls } = createFakes({
-				recordingFrames: [
-					frameAt(RECORDING_ID, 15),
-					frameAt(RECORDING_ID, 20),
-				],
+				recordingFrames: [frameAt(RECORDING_ID, 15), frameAt(RECORDING_ID, 20)],
 				drafts: [
 					{ ...createDraft(firstStep), steps: [firstStep, laterDuplicateStep] },
 					{ ...createDraft(firstStep), steps: [firstStep, laterDuplicateStep] },

@@ -146,7 +146,13 @@ describe("ManualDocumentScreen", () => {
 		const { container } = render(
 			<ManualDocumentScreen
 				{...properties()}
-				steps={[{ ...properties().steps[0], heading: "Save the file", sceneImageUrl: null }]}
+				steps={[
+					{
+						...properties().steps[0],
+						heading: "Save the file",
+						sceneImageUrl: null,
+					},
+				]}
 			/>,
 		);
 
