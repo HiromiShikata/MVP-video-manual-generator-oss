@@ -26,8 +26,8 @@ const originManualStepDraftSchema = {
 				],
 				properties: {
 					instruction: { type: "string" },
-					sceneRecordingId: { type: ["string", "null"] },
-					sceneRecordingOffsetSeconds: { type: ["number", "null"] },
+					sceneRecordingId: { type: "string" },
+					sceneRecordingOffsetSeconds: { type: "number" },
 				},
 			},
 		},
@@ -68,7 +68,7 @@ const originInstructions = [
 	"Write one numbered step per single operation, in the order performed.",
 	"Each step names the recording and the offset in seconds, within a work occurrence, where the operation is visible.",
 	"sceneRecordingOffsetSeconds MUST lie between startOffsetSeconds and endOffsetSeconds of an occurrence with the same recordingId.",
-	"rejectedSteps MUST be corrected: each was out of range, had no supplied frame, or shared its frame with another step.",
+	"rejectedSteps were out of range and must be corrected.",
 	"prerequisites MUST be an empty array when the messages state none.",
 	"Use only the recording ids given in the occurrences. Do not invent operations that the messages do not describe.",
 	"When feedbackTexts is not empty, they are the reader's feedback on the previous version of this manual: reflect each of them in the new steps.",
@@ -77,7 +77,10 @@ const originInstructions = [
 ].join("\n");
 
 const instructions = [
-	originInstructions,
+	originInstructions.replace(
+		"rejectedSteps were out of range and must be corrected.",
+		"rejectedSteps MUST be corrected: each was out of range, had no supplied frame, or shared its frame with another step.",
+	),
 	"Each step with a sceneRecordingId and sceneRecordingOffsetSeconds MUST use exactly the recordingId and offsetSeconds of one supplied frame, and the image shown for the step is that frame.",
 	"Two steps MUST NOT use the same frame.",
 	"For each step, choose the frame in which that step's operation is being performed or has just been completed.",
@@ -203,10 +206,14 @@ export const parseManualStepDraft = (
 			!isRecord(step) ||
 			(stepScenesEnabled && typeof step.heading !== "string") ||
 			typeof step.instruction !== "string" ||
-			(step.sceneRecordingId !== null &&
-				typeof step.sceneRecordingId !== "string") ||
-			(step.sceneRecordingOffsetSeconds !== null &&
-				typeof step.sceneRecordingOffsetSeconds !== "number")
+			(stepScenesEnabled
+				? step.sceneRecordingId !== null &&
+					typeof step.sceneRecordingId !== "string"
+				: typeof step.sceneRecordingId !== "string") ||
+			(stepScenesEnabled
+				? step.sceneRecordingOffsetSeconds !== null &&
+					typeof step.sceneRecordingOffsetSeconds !== "number"
+				: typeof step.sceneRecordingOffsetSeconds !== "number")
 		) {
 			throw new Error("OpenAI manual step has an invalid shape");
 		}

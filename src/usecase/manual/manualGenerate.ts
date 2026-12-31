@@ -171,6 +171,38 @@ const isStepSharingFrame = (
 						step.sceneRecordingOffsetSeconds,
 			);
 
+const findUnusedFrameForStep = (
+	step: ManualStepDraft["steps"][number],
+	source: ManualSource,
+	frames: ManualFrame[],
+	keptFrames: Array<
+		Pick<
+			ManualStepDraft["steps"][number],
+			"sceneRecordingId" | "sceneRecordingOffsetSeconds"
+		>
+	>,
+): ManualFrame | undefined => {
+	const occurrence = source.occurrences.find(
+		(candidate) =>
+			candidate.recordingId === step.sceneRecordingId &&
+			step.sceneRecordingOffsetSeconds !== null &&
+			step.sceneRecordingOffsetSeconds >= candidate.startOffsetSeconds &&
+			step.sceneRecordingOffsetSeconds <= candidate.endOffsetSeconds,
+	);
+	return frames.find(
+		(frame) =>
+			occurrence !== undefined &&
+			frame.recordingId === occurrence.recordingId &&
+			frame.offsetSeconds >= occurrence.startOffsetSeconds &&
+			frame.offsetSeconds <= occurrence.endOffsetSeconds &&
+			!keptFrames.some(
+				(keptFrame) =>
+					keptFrame.sceneRecordingId === frame.recordingId &&
+					keptFrame.sceneRecordingOffsetSeconds === frame.offsetSeconds,
+			),
+	);
+};
+
 const readSuppliedTranscripts = async (
 	dependencies: Pick<
 		ManualGenerateDependencies,
@@ -388,6 +420,23 @@ export const manualGenerate =
 						)
 							keptFrames.push(step);
 						return step;
+					}
+					const unusedFrame = findUnusedFrameForStep(
+						step,
+						source,
+						frames ?? [],
+						keptFrames,
+					);
+					if (unusedFrame !== undefined) {
+						keptFrames.push({
+							sceneRecordingId: unusedFrame.recordingId,
+							sceneRecordingOffsetSeconds: unusedFrame.offsetSeconds,
+						});
+						return {
+							...step,
+							sceneRecordingId: unusedFrame.recordingId,
+							sceneRecordingOffsetSeconds: unusedFrame.offsetSeconds,
+						};
 					}
 					return {
 						...step,
