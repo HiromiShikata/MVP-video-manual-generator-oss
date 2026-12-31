@@ -213,4 +213,15 @@ describe("manual draft routes", () => {
 			405,
 		);
 	});
+
+	it("publishes a draft and returns its manual identity", async () => {
+		const { call } = build();
+		const response = await call("POST", "/api/manual-drafts/draft-1/publish");
+
+		expect(response?.status).toBe(201);
+		expect(await response?.json()).toEqual({
+			manualId: "manual-1",
+			manualVersionNumber: 1,
+		});
+	});
 });

@@ -138,4 +138,40 @@ describe("createManualDocument", () => {
 	])("returns the expected result for $name", ({ input, expected }) => {
 		expect(createManualDocument(input)).toEqual(expected);
 	});
+
+	it("creates a note-based document with a heading and no recording", () => {
+		const input = {
+			manualId,
+			manualVersionNumber: 1,
+			prerequisites: [],
+			completionCriteria: "Saved.\nReviewed.",
+			steps: [
+				{
+					heading: "Open the settings",
+					instruction: "Open the settings page",
+					sceneRecordingId: null,
+					sceneRecordingOffsetSeconds: null,
+				},
+			],
+		} as never;
+
+		expect(createManualDocument(input)).toEqual({
+			status: "ok",
+			document: {
+				manualId,
+				manualVersionNumber: 1,
+				prerequisites: [],
+				completionCriteria: "Saved.\nReviewed.",
+				steps: [
+					{
+						stepNumber: 1,
+						heading: "Open the settings",
+						instruction: "Open the settings page",
+						sceneRecordingId: null,
+						sceneRecordingOffsetSeconds: null,
+					},
+				],
+			},
+		});
+	});
 });

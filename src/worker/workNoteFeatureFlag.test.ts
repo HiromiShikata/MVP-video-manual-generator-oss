@@ -14,6 +14,9 @@ const requests = [
 		headers: { "content-type": "audio/webm" },
 		body: new Uint8Array([1]),
 	}),
+	new Request("http://localhost/api/manual-drafts/draft-1/publish", {
+		method: "POST",
+	}),
 ];
 
 const environment = (featureFlags: string) =>
