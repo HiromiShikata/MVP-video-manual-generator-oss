@@ -1,0 +1,111 @@
+import type { InquiryReplyDraftId, UserId } from "../shared/ids";
+import type { UtcIso8601 } from "../shared/UtcIso8601";
+import type { Inquiry } from "./Inquiry";
+import type {
+	InquiryReplyDraft,
+	InquiryReplyDraftAuthor,
+	InquiryReplyDraftManualStep,
+} from "./InquiryReplyDraft";
+
+export const isSamePublishedManualStep = (
+	left: InquiryReplyDraftManualStep,
+	right: InquiryReplyDraftManualStep,
+): boolean =>
+	left.manualId === right.manualId &&
+	left.manualVersionNumber === right.manualVersionNumber &&
+	left.stepNumber === right.stepNumber;
+
+export type AiInquiryReplyDraftResult =
+	| { status: "aiDraftCreated"; draft: InquiryReplyDraft; inquiry: Inquiry }
+	| {
+			status: "needsPersonReply";
+			reason: "noManualEvidence" | "citationNotPublished";
+			inquiry: Inquiry;
+	  };
+
+export const createAiInquiryReplyDraft = (input: {
+	inquiryReplyDraftId: InquiryReplyDraftId;
+	inquiry: Inquiry;
+	replyText: string;
+	createdAt: UtcIso8601;
+	citedManualSteps: InquiryReplyDraftManualStep[];
+	publishedManualSteps: InquiryReplyDraftManualStep[];
+}): AiInquiryReplyDraftResult => {
+	const needsPerson = (
+		reason: "noManualEvidence" | "citationNotPublished",
+	): AiInquiryReplyDraftResult => ({
+		status: "needsPersonReply",
+		reason,
+		inquiry: { ...input.inquiry, status: "needsPersonReply" },
+	});
+
+	if (input.citedManualSteps.length === 0)
+		return needsPerson("noManualEvidence");
+	const allCitationsPublished = input.citedManualSteps.every((cited) =>
+		input.publishedManualSteps.some((published) =>
+			isSamePublishedManualStep(cited, published),
+		),
+	);
+	if (!allCitationsPublished) return needsPerson("citationNotPublished");
+
+	const author: InquiryReplyDraftAuthor = { kind: "ai" };
+	return {
+		status: "aiDraftCreated",
+		draft: {
+			inquiryReplyDraftId: input.inquiryReplyDraftId,
+			inquiryId: input.inquiry.inquiryId,
+			tenantId: input.inquiry.tenantId,
+			author,
+			replyText: input.replyText.trim(),
+			createdAt: input.createdAt,
+			citedManualSteps: input.citedManualSteps,
+			approvedByUserId: null,
+		},
+		inquiry: { ...input.inquiry, status: "aiDraftCreated" },
+	};
+};
+
+export type PersonInquiryReplyDraftResult =
+	| { status: "ok"; draft: InquiryReplyDraft }
+	| { status: "error"; reason: "emptyReplyText" };
+
+export const createPersonInquiryReplyDraft = (input: {
+	inquiryReplyDraftId: InquiryReplyDraftId;
+	inquiry: Inquiry;
+	personUserId: UserId;
+	replyText: string;
+	createdAt: UtcIso8601;
+}): PersonInquiryReplyDraftResult => {
+	const replyText = input.replyText.trim();
+	if (replyText === "") return { status: "error", reason: "emptyReplyText" };
+	return {
+		status: "ok",
+		draft: {
+			inquiryReplyDraftId: input.inquiryReplyDraftId,
+			inquiryId: input.inquiry.inquiryId,
+			tenantId: input.inquiry.tenantId,
+			author: { kind: "person", userId: input.personUserId },
+			replyText,
+			createdAt: input.createdAt,
+			citedManualSteps: [],
+			approvedByUserId: null,
+		},
+	};
+};
+
+export type InquiryReplyDraftApprovalResult =
+	| { status: "ok"; draft: InquiryReplyDraft }
+	| { status: "error"; reason: "aiCannotApprove" };
+
+export const approveInquiryReplyDraft = (input: {
+	draft: InquiryReplyDraft;
+	approverUserId: UserId;
+	approverKind: "ai" | "person";
+}): InquiryReplyDraftApprovalResult => {
+	if (input.approverKind === "ai")
+		return { status: "error", reason: "aiCannotApprove" };
+	return {
+		status: "ok",
+		draft: { ...input.draft, approvedByUserId: input.approverUserId },
+	};
+};
