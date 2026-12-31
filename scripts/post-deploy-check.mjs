@@ -21,8 +21,10 @@ export async function checkServedBundle(baseUrl, builtHtml, options = {}) {
 	for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
 		try {
 			const response = await effective.fetch(`${origin}/`);
-			if (response.status === 200) served = referencedBundleAssets(await response.text());
-			if (JSON.stringify(served) === JSON.stringify(expected)) return { ok: true };
+			if (response.status === 200)
+				served = referencedBundleAssets(await response.text());
+			if (JSON.stringify(served) === JSON.stringify(expected))
+				return { ok: true };
 		} catch {
 			served = [];
 		}
@@ -284,7 +286,7 @@ export async function runPostDeployChecks(baseUrl, options = {}) {
 		effective,
 		`${origin}/api/recordings`,
 		undefined,
-		(status, contentType, body) => {
+		(status) => {
 			if (status === 404)
 				return baselineRecordingIds === null
 					? { ok: true, recordingsApi: "absent", listedRecordingCount: 0 }
@@ -404,7 +406,10 @@ async function main() {
 		return;
 	}
 	if (command === "bundle") {
-		const result = await checkServedBundle(baseUrl, await readFile(filePath, "utf8"));
+		const result = await checkServedBundle(
+			baseUrl,
+			await readFile(filePath, "utf8"),
+		);
 		if (!result.ok) {
 			process.stderr.write(`bundle check failed: ${result.reason}\n`);
 			process.exit(1);
