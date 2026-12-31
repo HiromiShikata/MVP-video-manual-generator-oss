@@ -78,6 +78,21 @@ describe("Wrangler deployment environments", () => {
 			"user-edit",
 		);
 	});
+
+	it("keeps top-level flags unchanged", () => {
+		expect(wranglerConfiguration.vars?.FEATURE_FLAGS).toBe(
+			"manual,recording,work-list,work-sharing",
+		);
+	});
+
+	it("enables bulk upload only in staging", () => {
+		expect(
+			wranglerConfiguration.env.staging.vars?.FEATURE_FLAGS?.split(","),
+		).toContain("bulk-upload");
+		expect(
+			wranglerConfiguration.env.production.vars?.FEATURE_FLAGS?.split(","),
+		).not.toContain("bulk-upload");
+	});
 });
 
 describe("Wrangler development rate-limit switch", () => {

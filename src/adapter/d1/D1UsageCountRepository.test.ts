@@ -29,6 +29,11 @@ const recordingDatabase = (run: () => Promise<unknown>) => {
 			};
 			return statement;
 		}),
+		batch: vi.fn(async (statements: D1Statement[]) => {
+			const results: unknown[] = [];
+			for (const statement of statements) results.push(await statement.run());
+			return results;
+		}),
 	};
 	return { database, recording };
 };
@@ -76,6 +81,11 @@ const sqliteD1Database = (database: DatabaseSync): D1Database => ({
 			},
 		};
 		return statement;
+	},
+	batch: async (statements: D1Statement[]) => {
+		const results = [];
+		for (const statement of statements) results.push(await statement.run());
+		return results;
 	},
 });
 

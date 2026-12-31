@@ -1,7 +1,7 @@
 import type { Position } from "../../domain/position/Position";
 import type { PositionRepository } from "../../domain/position/PositionRepository";
 import type { TenantId } from "../../domain/shared/ids";
-import type { D1Database } from "./D1Database";
+import { type D1Database, runBatch } from "./D1Database";
 
 const map = (row: Record<string, unknown>): Position => ({
 	positionId: row.position_id as string,
@@ -32,5 +32,22 @@ export class D1PositionRepository implements PositionRepository {
 				position.positionName ?? "",
 			)
 			.run();
+	}
+	async savePositions(positions: Position[]) {
+		await runBatch(
+			this.database,
+			positions.map((position) =>
+				this.database
+					.prepare(
+						"INSERT INTO positions (position_id, tenant_id, position_rank, position_name) VALUES (?, ?, ?, ?)",
+					)
+					.bind(
+						position.positionId,
+						position.tenantId,
+						position.positionRank,
+						position.positionName ?? "",
+					),
+			),
+		);
 	}
 }

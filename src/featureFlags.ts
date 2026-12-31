@@ -8,3 +8,4 @@ export const SETTINGS_FEATURE_FLAG = "settings";
 export const USER_EDIT_FEATURE_FLAG = "user-edit";
 export const SKILL_MAP_FEATURE_FLAG = "skill-map";
 export const MANUAL_STEP_SCENES_FEATURE_FLAG = "manual-step-scenes";
+export const BULK_UPLOAD_FEATURE_FLAG = "bulk-upload";

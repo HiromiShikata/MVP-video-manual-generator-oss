@@ -43,4 +43,60 @@ describe("organizations page", () => {
 		rerender(<OrganizationsPage organizations={[]} />);
 		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 	});
+
+	it("frames the table with a shaded header row when bulk upload is enabled", () => {
+		render(
+			<OrganizationsPage
+				organizations={[
+					{ organizationId: "organization-1", organizationName: "営業部" },
+				]}
+				bulkUploadEnabled
+			/>,
+		);
+
+		const table = screen.getByRole("table");
+		expect(table.parentElement).toHaveClass(
+			"rounded-lg",
+			"border",
+			"border-neutral-200",
+			"bg-white",
+		);
+		expect(table.querySelector("thead")).toHaveClass("bg-neutral-50");
+	});
+
+	it("keeps the unframed table when bulk upload is disabled", () => {
+		render(
+			<OrganizationsPage
+				organizations={[
+					{ organizationId: "organization-1", organizationName: "営業部" },
+				]}
+			/>,
+		);
+
+		const table = screen.getByRole("table");
+		expect(table.parentElement).not.toHaveClass("rounded-lg");
+		expect(table.querySelector("thead")).not.toHaveClass("bg-neutral-50");
+	});
+
+	it("keeps the original header markup when bulk upload is off", () => {
+		render(
+			<OrganizationsPage
+				organizations={[
+					{ organizationId: "organization-1", organizationName: "営業部" },
+				]}
+				onCreateOrganization={vi.fn()}
+			/>,
+		);
+		const header = screen.getByRole("heading", { name: "組織" }).parentElement;
+		expect(header).toHaveClass(
+			"mb-6",
+			"flex",
+			"items-center",
+			"justify-between",
+		);
+		expect(header).not.toHaveClass("flex-wrap", "gap-3");
+		expect(
+			screen.getByRole("button", { name: "組織を追加" }).parentElement,
+		).toBe(header);
+	});
 });

@@ -1,5 +1,12 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { EmptyListLine, useEmptyStateFlag } from "../EmptyListLine";
+import {
+	framedTableBodyCellClassName,
+	framedTableBodyRowClassName,
+	framedTableHeaderCellClassName,
+	framedTableHeaderRowClassName,
+	framedTableWrapperClassName,
+} from "../object-table/framedTableClasses";
 import type { TenantOption } from "../users/UsersPage";
 export type PositionRow = {
 	positionId: string;
@@ -11,12 +18,16 @@ export function PositionsPage({
 	loaded = true,
 	tenants,
 	errorMessage,
+	headerActions,
 	onCreatePosition,
+	bulkUploadEnabled = false,
 }: {
 	positions: PositionRow[];
 	loaded?: boolean;
 	tenants?: TenantOption[];
 	errorMessage?: string;
+	headerActions?: ReactNode;
+	bulkUploadEnabled?: boolean;
 	onCreatePosition?: (input: {
 		positionName: string;
 		positionRank: number;
@@ -29,18 +40,34 @@ export function PositionsPage({
 	const [tenantId, setTenantId] = useState("");
 	const emptyStateEnabled = useEmptyStateFlag();
 	const showsEmptyState = emptyStateEnabled && loaded && positions.length === 0;
+	const addPositionButton = (
+		<button
+			type="button"
+			onClick={() => setOpen(true)}
+			className="rounded-md bg-neutral-800 px-4 py-2 text-sm text-white"
+		>
+			役職を追加
+		</button>
+	);
 	return (
 		<section>
 			{errorMessage ? <div role="alert">{errorMessage}</div> : null}
-			<div className="mb-6 flex items-center justify-between">
+			<div
+				className={
+					headerActions === undefined
+						? "mb-6 flex items-center justify-between"
+						: "mb-6 flex flex-wrap items-center justify-between gap-3"
+				}
+			>
 				<h1 className="text-2xl font-semibold">役職</h1>
-				<button
-					type="button"
-					onClick={() => setOpen(true)}
-					className="rounded-md bg-neutral-800 px-4 py-2 text-sm text-white"
-				>
-					役職を追加
-				</button>
+				{headerActions === undefined ? (
+					addPositionButton
+				) : (
+					<div className="flex flex-wrap items-center gap-3">
+						{headerActions}
+						{addPositionButton}
+					</div>
+				)}
 			</div>
 			{open ? (
 				<form
@@ -94,7 +121,37 @@ export function PositionsPage({
 				</form>
 			) : null}
 			{showsEmptyState ? <EmptyListLine objectName="役職" /> : null}
-			{showsEmptyState ? null : (
+			{showsEmptyState ? null : bulkUploadEnabled ? (
+				<div className={framedTableWrapperClassName}>
+					<table className="w-full text-left text-sm">
+						<thead className={framedTableHeaderRowClassName}>
+							<tr>
+								<th scope="col" className={framedTableHeaderCellClassName}>
+									役職名
+								</th>
+								<th scope="col" className={framedTableHeaderCellClassName}>
+									順位
+								</th>
+							</tr>
+						</thead>
+						<tbody>
+							{positions.map((position) => (
+								<tr
+									key={position.positionId}
+									className={framedTableBodyRowClassName}
+								>
+									<td className={framedTableBodyCellClassName}>
+										{position.positionName}
+									</td>
+									<td className={framedTableBodyCellClassName}>
+										{position.positionRank}
+									</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+			) : (
 				<table className="w-full text-left text-sm">
 					<thead>
 						<tr>
