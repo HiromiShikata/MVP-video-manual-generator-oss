@@ -1,6 +1,6 @@
-const featureFlagExtensions: Record<string, string> = {
-	manual: "manual-step-scenes",
-};
+const featureFlagExtensions: [string, string][] = [
+	["manual", "manual-step-scenes"],
+];
 
 export const extendFeatureFlags = (
 	featureFlags: string | undefined,
@@ -10,7 +10,7 @@ export const extendFeatureFlags = (
 	const flags = featureFlags.split(",").filter(Boolean);
 	const extendedFlags = flags.flatMap((flag) => [
 		flag,
-		featureFlagExtensions[flag],
+		featureFlagExtensions.find(([baseFlag]) => baseFlag === flag)?.[1],
 	]);
 
 	return [
