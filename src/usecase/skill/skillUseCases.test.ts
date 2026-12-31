@@ -579,20 +579,36 @@ describe("skill map use cases", () => {
 				skillId,
 				assessedUserId: staff.userId,
 				assessorUserId:
-					assessmentKind === "selfReport"
-						? staff.userId
-						: managerViewer.userId,
+					assessmentKind === "selfReport" ? staff.userId : managerViewer.userId,
 				assessmentKind,
 				skillLevel,
 				commentText: "",
 				assessedAt,
 			}) as SkillAssessment;
 		fixture.assessmentRepository.assessments.push(
-			assessment("a1", "skill-1", "supervisorConfirmation", 2, "2026-12-01T00:00:00.000Z"),
+			assessment(
+				"a1",
+				"skill-1",
+				"supervisorConfirmation",
+				2,
+				"2026-12-01T00:00:00.000Z",
+			),
 			assessment("a2", "skill-1", "selfReport", 1, "2026-12-02T00:00:00.000Z"),
-			assessment("a3", "skill-2", "supervisorConfirmation", 3, "2026-12-03T00:00:00.000Z"),
+			assessment(
+				"a3",
+				"skill-2",
+				"supervisorConfirmation",
+				3,
+				"2026-12-03T00:00:00.000Z",
+			),
 			assessment("a4", "skill-2", "selfReport", 2, "2026-12-04T00:00:00.000Z"),
-			assessment("a5", "skill-1", "supervisorConfirmation", 3, "2026-12-05T00:00:00.000Z"),
+			assessment(
+				"a5",
+				"skill-1",
+				"supervisorConfirmation",
+				3,
+				"2026-12-05T00:00:00.000Z",
+			),
 		);
 		const detail = await createSkillGetUseCase(fixture.deps)({
 			viewer: managerViewer,
