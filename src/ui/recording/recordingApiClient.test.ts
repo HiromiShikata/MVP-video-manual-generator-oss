@@ -7,6 +7,16 @@ describe("recordingApiClient analysis uploads", () => {
 		vi.unstubAllGlobals();
 	});
 
+	it("rejects a refused stop with the status of its response", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn().mockResolvedValue(new Response(null, { status: 409 })),
+		);
+		await expect(
+			recordingApiClient.stop("recording-1", 0),
+		).rejects.toMatchObject({ status: 409 });
+	});
+
 	it("uploads audio bytes to the audio segment route", async () => {
 		const response = { ok: true, json: vi.fn().mockResolvedValue({}) };
 		const fetchMock = vi.fn().mockResolvedValue(response);
