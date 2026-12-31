@@ -33,6 +33,7 @@ describe("RecordingDetailPage", () => {
 				date="2026-12-23"
 				person="User 1"
 				videoSource="/custom/video.webm"
+				recordingPlayerEnabled
 			/>,
 		);
 
@@ -45,6 +46,34 @@ describe("RecordingDetailPage", () => {
 			"3600",
 		);
 	});
+
+	it.each([false, undefined])(
+		"renders the native video when recording-player is %s",
+		(recordingPlayerEnabled) => {
+			render(
+				<RecordingDetailPage
+					recording={{
+						recordingId: "recording-1",
+						recorderUserId: "user-1",
+						startedAt: "2026-12-23T00:00:00Z",
+						stoppedAt: "2026-12-23T01:00:00Z",
+						recordingStatus: "saved",
+						durationSeconds: 3600,
+					}}
+					date="2026-12-23"
+					person="User 1"
+					recordingPlayerEnabled={recordingPlayerEnabled}
+				/>,
+			);
+
+			const video = document.querySelector("video");
+			expect(video).not.toBeNull();
+			expect(video).toHaveAttribute("controls");
+			expect(
+				screen.queryByRole("toolbar", { name: "動画操作" }),
+			).not.toBeInTheDocument();
+		},
+	);
 
 	it("keeps the unavailable message without rendering a player", () => {
 		render(

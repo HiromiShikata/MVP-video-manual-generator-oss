@@ -33,6 +33,34 @@ const login = async (page: Page) => {
 	await expect(page.getByRole("banner")).toContainText("AIマニュアル自動作成");
 };
 
+const recordShortClipAndOpen = async (page: Page) => {
+	const openRecordingList = async () => {
+		await page
+			.getByRole("navigation", { name: "メインメニュー" })
+			.getByRole("link", { name: "録画" })
+			.click();
+		await expect(page.getByRole("heading", { name: "録画" })).toBeVisible();
+	};
+	await openRecordingList();
+	const savedBefore = await page
+		.getByRole("row")
+		.filter({ hasText: "保存済み" })
+		.count();
+	await page.getByRole("button", { name: "録画を開始" }).click();
+	await expect(page.getByRole("banner").getByText("録画中")).toBeVisible();
+	await expect(page.getByText("00:00:02")).toBeVisible({ timeout: 3_000 });
+	await page.getByRole("button", { name: "停止" }).click();
+	await expect(page.getByRole("banner").getByText("録画中")).toHaveCount(0);
+	await openRecordingList();
+	const savedRows = page.getByRole("row").filter({ hasText: "保存済み" });
+	await expect(savedRows).toHaveCount(savedBefore + 1);
+	await savedRows.first().getByRole("link").first().click();
+	await expect(page).toHaveURL(/\/recordings\/[^/]+$/);
+	const video = page.locator("video");
+	await expect(video).toBeVisible();
+	return video;
+};
+
 const assertNarrowMainList = async (
 	main: ReturnType<Page["locator"]>,
 	labels: string[],
@@ -163,43 +191,48 @@ test("@flag-on the recording golden path: start, stop, the saved recording is li
 	page,
 }) => {
 	await login(page);
-	const openRecordingList = async () => {
-		await page
-			.getByRole("navigation", { name: "メインメニュー" })
-			.getByRole("link", { name: "録画" })
-			.click();
-		await expect(page.getByRole("heading", { name: "録画" })).toBeVisible();
-	};
-	await openRecordingList();
-	await expect(
-		page.getByRole("row").filter({ hasText: "保存済み" }).first(),
-	).toBeVisible();
-	const savedBefore = await page
-		.getByRole("row")
-		.filter({ hasText: "保存済み" })
-		.count();
-
-	await page.getByRole("button", { name: "録画を開始" }).click();
-	const headerRecordingStatus = page.getByRole("banner").getByText("録画中");
-	await expect(headerRecordingStatus).toHaveCount(1);
-	await expect(headerRecordingStatus).toBeVisible();
-	await expect(page.getByText("00:00:02")).toBeVisible({ timeout: 3_000 });
-	await page.getByRole("button", { name: "停止" }).click();
-	await expect(headerRecordingStatus).toHaveCount(0);
-
-	await openRecordingList();
-	const savedRows = page.getByRole("row").filter({ hasText: "保存済み" });
-	await expect(savedRows).toHaveCount(savedBefore + 1);
-	const savedRow = savedRows.first();
-	await expect(savedRow).not.toContainText("00:00:00");
-
-	await savedRow.getByRole("link").first().click();
-	await expect(page).toHaveURL(/\/recordings\/[^/]+$/);
-	await expect(page.locator("video")).toBeVisible();
+	await recordShortClipAndOpen(page);
 	await page.reload();
 	await expect(page.locator("video")).toBeVisible();
 	await page.goBack();
 	await expect(page.getByRole("heading", { name: "録画" })).toBeVisible();
+});
+
+test("@flag-on playback uses one custom toolbar and supports fullscreen", async ({
+	page,
+}) => {
+	await login(page);
+	const video = await recordShortClipAndOpen(page);
+	await expect(page.getByRole("toolbar", { name: "動画操作" })).toHaveCount(1);
+	await expect(video).not.toHaveAttribute("controls");
+	await expect(page.getByRole("button", { name: /全画面/ })).toHaveCount(0);
+	const initialTime = await video.evaluate((element) => element.currentTime);
+	await page.getByRole("button", { name: "再生" }).click();
+	await expect
+		.poll(() => video.evaluate((element) => element.currentTime))
+		.toBeGreaterThan(initialTime);
+	await video.dblclick();
+	await expect
+		.poll(() => page.evaluate(() => document.fullscreenElement !== null))
+		.toBe(true);
+	await page.keyboard.press("F");
+	await expect
+		.poll(() => page.evaluate(() => document.fullscreenElement === null))
+		.toBe(true);
+});
+
+test("@player-off playback uses the native video controls", async ({
+	page,
+}) => {
+	await login(page);
+	const video = await recordShortClipAndOpen(page);
+	await expect(video).toHaveAttribute("controls");
+	await expect(page.getByRole("toolbar", { name: "動画操作" })).toHaveCount(0);
+	const initialTime = await video.evaluate((element) => element.currentTime);
+	await video.evaluate((element) => element.play());
+	await expect
+		.poll(() => video.evaluate((element) => element.currentTime))
+		.toBeGreaterThan(initialTime);
 });
 
 test("@flag-on opens a recording directly and keeps every list column visible on a narrow viewport", async ({

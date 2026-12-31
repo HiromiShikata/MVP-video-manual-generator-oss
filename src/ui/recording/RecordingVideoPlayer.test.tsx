@@ -64,11 +64,14 @@ describe("RecordingVideoPlayer", () => {
 		);
 		expect(screen.getByRole("button", { name: "消音" })).toBeInTheDocument();
 		expect(
-			screen.getByRole("button", { name: "全画面表示" }),
-		).toBeInTheDocument();
+			screen.queryByRole("button", { name: /全画面/ }),
+		).not.toBeInTheDocument();
 		expect(screen.getByTestId("video-center-play")).toHaveAttribute(
 			"aria-hidden",
 			"true",
+		);
+		expect(screen.getByTestId("video-center-play")).not.toHaveAttribute(
+			"aria-label",
 		);
 		expect(screen.getByTestId("video-center-play")).toHaveAttribute(
 			"tabindex",
@@ -147,7 +150,7 @@ describe("RecordingVideoPlayer", () => {
 		expect(play).toHaveBeenCalledOnce();
 	});
 
-	it("supports mute, fullscreen, and rejected media promises", async () => {
+	it("supports mute and rejected media promises", async () => {
 		const error = vi.spyOn(console, "error").mockImplementation(() => {});
 		const play = vi
 			.spyOn(HTMLMediaElement.prototype, "play")
@@ -179,24 +182,77 @@ describe("RecordingVideoPlayer", () => {
 		await Promise.resolve();
 		expect(play).toHaveBeenCalled();
 
+		fireEvent.doubleClick(video);
+		await Promise.resolve();
+		expect(requestFullscreen).not.toHaveBeenCalled();
+		expect(error).toHaveBeenCalled();
+	});
+
+	it("toggles the player container fullscreen with double-click and f", async () => {
+		const requestFullscreen = vi.fn().mockResolvedValue(undefined);
+		Object.defineProperty(HTMLElement.prototype, "requestFullscreen", {
+			configurable: true,
+			value: requestFullscreen,
+		});
+		const exitFullscreen = vi.fn().mockResolvedValue(undefined);
+		Object.defineProperty(document, "exitFullscreen", {
+			configurable: true,
+			value: exitFullscreen,
+		});
+		const { container } = render(
+			<RecordingVideoPlayer source="/recording.webm" durationSeconds={120} />,
+		);
+		const video = container.querySelector("video") as HTMLVideoElement;
 		const player = video.parentElement as HTMLElement;
-		fireEvent.click(screen.getByRole("button", { name: "全画面表示" }));
+
+		fireEvent.doubleClick(video);
 		await Promise.resolve();
 		expect(requestFullscreen).toHaveBeenCalledWith();
-		expect(error).toHaveBeenCalled();
-
 		Object.defineProperty(document, "fullscreenElement", {
 			configurable: true,
 			value: player,
 		});
-		act(() => {
-			document.dispatchEvent(new Event("fullscreenchange"));
-		});
-		expect(
-			screen.getByRole("button", { name: "全画面を終了" }),
-		).toBeInTheDocument();
-		fireEvent.click(screen.getByRole("button", { name: "全画面を終了" }));
+		act(() => document.dispatchEvent(new Event("fullscreenchange")));
+
+		fireEvent.keyDown(document, { key: "f" });
+		await Promise.resolve();
 		expect(exitFullscreen).toHaveBeenCalledOnce();
+
+		Object.defineProperty(document, "fullscreenElement", {
+			configurable: true,
+			value: null,
+		});
+		act(() => document.dispatchEvent(new Event("fullscreenchange")));
+		fireEvent.keyDown(document, { key: "F" });
+		await Promise.resolve();
+		expect(requestFullscreen).toHaveBeenCalledTimes(2);
+	});
+
+	it("ignores modified, repeated, and text-entry f keys", () => {
+		const requestFullscreen = vi.fn().mockResolvedValue(undefined);
+		Object.defineProperty(HTMLElement.prototype, "requestFullscreen", {
+			configurable: true,
+			value: requestFullscreen,
+		});
+		const { container } = render(
+			<RecordingVideoPlayer source="/recording.webm" durationSeconds={120} />,
+		);
+		const input = document.createElement("input");
+		const textarea = document.createElement("textarea");
+		document.body.append(input, textarea);
+
+		for (const event of [
+			{ key: "f", ctrlKey: true },
+			{ key: "f", metaKey: true },
+			{ key: "f", altKey: true },
+			{ key: "f", repeat: true },
+		])
+			fireEvent.keyDown(document, event);
+		fireEvent.keyDown(input, { key: "f" });
+		fireEvent.keyDown(textarea, { key: "f" });
+
+		expect(requestFullscreen).not.toHaveBeenCalled();
+		expect(container.querySelector("video")).toBeInTheDocument();
 	});
 
 	it("disables seeking and shows an unknown length without a duration", () => {
