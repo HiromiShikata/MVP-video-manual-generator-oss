@@ -81,6 +81,7 @@ describe("manual page staging deviations", () => {
 	it("submits a five-second video edit when the recording is 150.05 seconds", async () => {
 		recordingDuration.seconds = 150.05;
 		const fetchMock = renderManual([detail(false)]);
+		fireEvent.click(await screen.findByRole("button", { name: "動画" }));
 		await screen.findByRole("heading", { name: "動画の編集" });
 		await waitFor(() => expect(readRecordingDurationMock).toHaveBeenCalled());
 		await waitFor(() =>
@@ -134,6 +135,7 @@ describe("manual page staging deviations", () => {
 				},
 			]),
 		]);
+		fireEvent.click(await screen.findByRole("button", { name: "動画" }));
 		await screen.findByRole("heading", { name: "動画の編集" });
 		await waitFor(() => expect(readRecordingDurationMock).toHaveBeenCalled());
 		await waitFor(() =>
