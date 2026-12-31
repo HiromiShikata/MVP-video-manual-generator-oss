@@ -85,6 +85,7 @@ export interface ManualUsageSummary {
 
 export const summarizeManualUsages = (input: {
 	manualId: ManualId;
+	latestManualVersionNumber: number;
 	usages: ManualUsage[];
 }): ManualUsageSummary => {
 	const usages = input.usages.filter(
@@ -93,6 +94,7 @@ export const summarizeManualUsages = (input: {
 	const stuckCountByStepNumber = new Map<number, number>();
 	for (const usage of usages) {
 		if (usage.usageResult.result !== "stuck") continue;
+		if (usage.manualVersionNumber !== input.latestManualVersionNumber) continue;
 		const stepNumber = usage.usageResult.stepNumber;
 		stuckCountByStepNumber.set(
 			stepNumber,
