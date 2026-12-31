@@ -100,12 +100,18 @@ describe("WorkSharingRequestInboxPage with the skill-map flag on", () => {
 		for (const header of screen.getAllByRole("columnheader")) {
 			expect(hasClassToken(header, "whitespace-nowrap")).toBe(true);
 		}
-		for (const cell of (row as HTMLElement).querySelectorAll("td[data-label]")) {
+		for (const cell of (row as HTMLElement).querySelectorAll(
+			"td[data-label]",
+		)) {
 			expect(hasClassToken(cell, "before:whitespace-nowrap")).toBe(true);
 		}
 		for (const cell of [
-			within(row as HTMLElement).getByText("林 翔太").closest("td"),
-			within(row as HTMLElement).getByText("2026/12/14").closest("td"),
+			within(row as HTMLElement)
+				.getByText("林 翔太")
+				.closest("td"),
+			within(row as HTMLElement)
+				.getByText("2026/12/14")
+				.closest("td"),
 		]) {
 			expect(hasClassToken(cell, "whitespace-nowrap")).toBe(true);
 		}
