@@ -22,6 +22,10 @@ import {
 } from "../adapter/endpoint/inquiry/inquiryEndpoint";
 import { handleManualRequest } from "../adapter/endpoint/manual/manualEndpoint";
 import {
+	handleManualDraftRequest,
+	isManualDraftPath,
+} from "../adapter/endpoint/manualDraft/manualDraftEndpoint";
+import {
 	handleManualUsageRequest,
 	isManualUsagePath,
 } from "../adapter/endpoint/manualUsage/manualUsageEndpoint";
@@ -56,6 +60,7 @@ import { runDailyWorkAnalysis } from "./dailyWorkAnalysis";
 import type { WorkerEnvironment } from "./environment";
 import { isFeatureFlagEnabled, parseFeatureFlags } from "./featureFlags";
 import { createInquiryUseCaseDependencies } from "./inquiryDependencies";
+import { createManualDraftEndpointDependencies } from "./manualDraftEndpointDependencies";
 import { createManualEndpointDependencies } from "./manualEndpointDependencies";
 import {
 	loginAttemptRateLimitersFrom,
@@ -235,6 +240,26 @@ const worker = {
 					newId: () => crypto.randomUUID(),
 				});
 				if (manualUsageResponse !== null) return manualUsageResponse;
+			}
+		}
+
+		if (isManualDraftPath(requestUrl.pathname)) {
+			if (!isFeatureFlagEnabled(featureFlags, WORK_NOTE_FEATURE_FLAG))
+				return Response.json({ error: "notFound" }, { status: 404 });
+			if (environment.DB !== undefined) {
+				const manualDraftResponse = await handleManualDraftRequest(
+					request,
+					createManualDraftEndpointDependencies({
+						database: environment.DB,
+						viewerResolver:
+							environment.viewerResolver ??
+							createD1ViewerResolver(environment.DB),
+						openAiApiKey: environment.OPENAI_API_KEY ?? "",
+						openAiBaseUrl: environment.OPENAI_BASE_URL,
+						featureFlags,
+					}),
+				);
+				if (manualDraftResponse !== null) return manualDraftResponse;
 			}
 		}
 
