@@ -137,4 +137,64 @@ describe("ManualPage with the skill-map flag on", () => {
 			),
 		);
 	});
+
+	it.each([
+		{
+			name: "reading status request fails",
+			failedRequest: "/api/manuals/manual-1/reading-status",
+		},
+		{
+			name: "questions request fails",
+			failedRequest: "/api/manuals/manual-1/questions",
+		},
+		{ name: "reading status and questions requests succeed", failedRequest: null },
+	])("shows an alert when $name", async ({ failedRequest }) => {
+		const requestedUrls: string[] = [];
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+			const requestUrl = input instanceof Request ? input.url : String(input);
+			const method = init?.method ?? "GET";
+			requestedUrls.push(`${method} ${requestUrl}`);
+			if (requestUrl.endsWith("/api/manuals"))
+				return Response.json([
+					{ manualId: "manual-1", workId: "work-1", workName: "請求書の登録" },
+				]);
+			if (requestUrl.endsWith("/api/manual-reading-statuses"))
+				return Response.json({
+					readingStatuses: [
+						{
+							manualId: "manual-1",
+							currentVersionNumber: 3,
+							viewerReadAt: null,
+						},
+					],
+				});
+			if (requestUrl.endsWith("/api/manuals/manual-1/reading-status"))
+				return failedRequest === "/api/manuals/manual-1/reading-status"
+					? Response.json({ message: "failed" }, { status: 500 })
+					: Response.json({ currentVersionNumber: 3, viewerReadAt: null });
+			if (requestUrl.endsWith("/api/manuals/manual-1/questions"))
+				return method === "GET" && failedRequest === "/api/manuals/manual-1/questions"
+					? Response.json({ message: "failed" }, { status: 500 })
+					: Response.json({ questions: [] });
+			if (requestUrl.endsWith("/api/manuals/manual-1"))
+				return Response.json(manualDetail);
+			if (requestUrl.endsWith("/api/manuals/manual-1/video"))
+				return new Response(null, { status: 404 });
+			throw new Error(`unexpected request ${method} ${requestUrl}`);
+		});
+
+		render(<ManualPage selectedManualId="manual-1" skillMapEnabled />);
+		await waitFor(() =>
+			expect(requestedUrls).toEqual(
+				expect.arrayContaining([
+					"GET /api/manuals/manual-1/reading-status",
+					"GET /api/manuals/manual-1/questions",
+				]),
+			),
+		);
+
+		if (failedRequest === null)
+			expect(screen.queryByRole("alert")).toBeNull();
+		else expect(screen.getByRole("alert")).toBeInTheDocument();
+	});
 });
