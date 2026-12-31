@@ -128,3 +128,22 @@ describe("settings route", () => {
 		expect(adminRouteCodes).not.toContain("settings");
 	});
 });
+
+describe("work notes route", () => {
+	it.each([
+		{ pathname: "/work-notes", code: "workNotes", detailId: null },
+		{ pathname: "/work-notes/new", code: "workNotes", detailId: "new" },
+	])(
+		"maps $pathname to the work notes route",
+		({ pathname, code, detailId }) => {
+			expect(routeOfPathname(pathname)).toEqual({ code, detailId });
+		},
+	);
+
+	it.each([
+		{ code: "workNotes" as const, detailId: null, path: "/work-notes" },
+		{ code: "workNotes" as const, detailId: "new", path: "/work-notes/new" },
+	])("builds $path from the route", ({ code, detailId, path }) => {
+		expect(routePathOf(code, detailId)).toBe(path);
+	});
+});

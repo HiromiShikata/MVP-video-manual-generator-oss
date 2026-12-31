@@ -1,0 +1,67 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import {
+	WorkNoteEditorPage,
+	type WorkNoteEditorPageProperties,
+} from "./WorkNoteEditorPage";
+import { sampleWorks } from "./workNoteSamples";
+
+const baseProps = (): WorkNoteEditorPageProperties => ({
+	works: sampleWorks,
+	targetMode: "existing",
+	selectedWorkId: "work-sample-invoice",
+	newWorkName: "",
+	noteText: "金額の欄を先に見ると、差し戻しが減る。",
+	voiceRecording: false,
+	voiceTranscribing: false,
+	voiceError: null,
+	saving: false,
+	saveError: null,
+	canSave: true,
+	onChangeTargetMode: vi.fn(),
+	onChangeSelectedWorkId: vi.fn(),
+	onChangeNewWorkName: vi.fn(),
+	onChangeNoteText: vi.fn(),
+	onStartVoiceRecording: vi.fn(),
+	onStopVoiceRecording: vi.fn(),
+	onSave: vi.fn(),
+	onCancel: vi.fn(),
+});
+
+describe("WorkNoteEditorPage", () => {
+	it.each([
+		{
+			name: "enables save when a work and text are set",
+			canSave: true,
+			disabled: false,
+		},
+		{
+			name: "disables save when the text is empty",
+			canSave: false,
+			disabled: true,
+		},
+	])("$name", ({ canSave, disabled }) => {
+		render(<WorkNoteEditorPage {...baseProps()} canSave={canSave} />);
+		const save = screen.getByRole("button", { name: "保存" });
+		expect(save.hasAttribute("disabled")).toBe(disabled);
+	});
+
+	it("calls onSave when the save button is pressed", () => {
+		const props = baseProps();
+		render(<WorkNoteEditorPage {...props} />);
+		fireEvent.click(screen.getByRole("button", { name: "保存" }));
+		expect(props.onSave).toHaveBeenCalledTimes(1);
+	});
+
+	it("shows a stop button while recording and calls onStopVoiceRecording", () => {
+		const props = baseProps();
+		render(<WorkNoteEditorPage {...props} voiceRecording={true} />);
+		fireEvent.click(screen.getByRole("button", { name: "録音を止める" }));
+		expect(props.onStopVoiceRecording).toHaveBeenCalledTimes(1);
+	});
+
+	it("shows the transcribing status while the voice is turned into text", () => {
+		render(<WorkNoteEditorPage {...baseProps()} voiceTranscribing={true} />);
+		expect(screen.getByRole("status").textContent).toBe("文字に起こしています");
+	});
+});

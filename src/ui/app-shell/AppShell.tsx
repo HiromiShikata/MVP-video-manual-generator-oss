@@ -17,6 +17,7 @@ export function AppShell({
 	productName = CURRENT_PRODUCT_NAME,
 	skillMapEnabled = false,
 	settingsEnabled = false,
+	workNotesEnabled = false,
 	children,
 }: {
 	currentUser: CurrentUser;
@@ -27,6 +28,7 @@ export function AppShell({
 	productName?: string;
 	skillMapEnabled?: boolean;
 	settingsEnabled?: boolean;
+	workNotesEnabled?: boolean;
 	children: ReactNode;
 }) {
 	const showAdmin =
@@ -126,6 +128,7 @@ export function AppShell({
 						}
 					>
 						{primaryRouteCodes.map((code) => link(code))}
+						{workNotesEnabled ? link("workNotes") : null}
 						{skillMapEnabled ? link("skills") : null}
 						{skillMapEnabled ? link("userSkills", currentUser.userId) : null}
 					</nav>
