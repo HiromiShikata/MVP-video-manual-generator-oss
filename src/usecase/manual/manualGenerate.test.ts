@@ -428,22 +428,25 @@ describe("manualGenerate", () => {
 	});
 
 	describe("step occurrence check", () => {
-		it("keeps a later duplicate-frame step without an image after one retry", async () => {
-			const firstStep = { ...defaultStep, heading: "Open the menu" };
+		it("saves a step still sharing an earlier frame after one retry as an image-less step", async () => {
+			const firstStep = {
+				...defaultStep,
+				heading: "Open the menu",
+				instruction: "Open the menu",
+			};
 			const laterDuplicateStep = {
 				...defaultStep,
 				heading: "Select the menu item",
 				instruction: "Select the menu item",
 			};
-			const imageLessLaterStep = {
-				...laterDuplicateStep,
-				sceneRecordingId: null,
-				sceneRecordingOffsetSeconds: null,
-			} as ManualStepDraft["steps"][number];
 			const { dependencies, savedDocuments, stepWriterCalls } = createFakes({
+				recordingFrames: [
+					frameAt(RECORDING_ID, 15),
+					frameAt(RECORDING_ID, 20),
+				],
 				drafts: [
 					{ ...createDraft(firstStep), steps: [firstStep, laterDuplicateStep] },
-					{ ...createDraft(firstStep), steps: [firstStep, imageLessLaterStep] },
+					{ ...createDraft(firstStep), steps: [firstStep, laterDuplicateStep] },
 				],
 				stepScenesEnabled: true,
 			});
@@ -469,8 +472,12 @@ describe("manualGenerate", () => {
 			});
 		});
 
-		it("generates a manual from still frames spaced 60 seconds apart", async () => {
-			const firstStep = { ...defaultStep, heading: "First step" };
+		it("generates a manual from still frames spaced 60 seconds apart when a later step shares a frame", async () => {
+			const firstStep = {
+				...defaultStep,
+				heading: "First step",
+				sceneRecordingOffsetSeconds: 0,
+			};
 			const secondStep = {
 				...defaultStep,
 				heading: "Second step",
@@ -481,12 +488,7 @@ describe("manualGenerate", () => {
 				heading: "Third step",
 				instruction: "Third instruction",
 			};
-			const imageLessLaterStep = {
-				...laterDuplicateStep,
-				sceneRecordingId: null,
-				sceneRecordingOffsetSeconds: null,
-			} as ManualStepDraft["steps"][number];
-			const { dependencies, savedDocuments } = createFakes({
+			const { dependencies, savedDocuments, stepWriterCalls } = createFakes({
 				recordingFrames: [frameAt(RECORDING_ID, 0), frameAt(RECORDING_ID, 60)],
 				source: {
 					...validSource,
@@ -505,7 +507,7 @@ describe("manualGenerate", () => {
 					},
 					{
 						...createDraft(firstStep),
-						steps: [firstStep, secondStep, imageLessLaterStep],
+						steps: [firstStep, secondStep, laterDuplicateStep],
 					},
 				],
 				stepScenesEnabled: true,
@@ -514,9 +516,10 @@ describe("manualGenerate", () => {
 			const result = await manualGenerate(dependencies)(request);
 
 			expect(result).toMatchObject({ status: "ok" });
+			expect(stepWriterCalls).toHaveLength(2);
 			expect(savedDocuments[0]).toMatchObject({
 				steps: [
-					{},
+					{ sceneRecordingOffsetSeconds: 0 },
 					{ sceneRecordingOffsetSeconds: 60 },
 					{
 						heading: "Third step",
@@ -1135,7 +1138,7 @@ describe("manualGenerate step scene frames", () => {
 		]);
 	});
 
-	it("returns stepOutsideOccurrence and writes nothing when the re-ask still has no matching frame", async () => {
+	it("still fails when the retry names a frame that was not supplied", async () => {
 		const rejectedStep = { ...defaultStep, sceneRecordingOffsetSeconds: 15 };
 		const { dependencies, writes, stepWriterCalls } = createFakes({
 			stepScenesEnabled: true,
