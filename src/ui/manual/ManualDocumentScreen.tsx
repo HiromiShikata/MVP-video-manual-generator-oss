@@ -53,14 +53,22 @@ export type ManualDocumentScreenProperties = {
 export function ManualDocumentHeading({
 	workName,
 	versionSelect = null,
+	skillMapEnabled = false,
 }: {
 	workName: string;
 	versionSelect?: ReactNode;
+	skillMapEnabled?: boolean;
 }) {
 	return (
 		<div className="flex flex-col gap-2">
 			<p className="text-sm text-neutral-500">マニュアル</p>
-			<div className="flex items-center justify-between gap-4">
+			<div
+				className={
+					skillMapEnabled
+						? "flex flex-col items-start gap-2"
+						: "flex items-center justify-between gap-4"
+				}
+			>
 				<h1 className="text-2xl font-bold">{workName}</h1>
 				{versionSelect}
 			</div>
@@ -105,6 +113,7 @@ export function ManualDocumentScreen({
 		<div className="flex flex-col gap-6 p-6">
 			<ManualDocumentHeading
 				workName={workName}
+				skillMapEnabled={reading !== undefined || stepQuestions !== undefined}
 				versionSelect={
 					reading !== undefined ? (
 						<div className="flex flex-wrap items-center gap-4">
@@ -148,7 +157,13 @@ export function ManualDocumentScreen({
 					本人の声
 				</button>
 			</div>
-			<div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+			<div
+				className={
+					reading !== undefined || stepQuestions !== undefined
+						? "grid items-start gap-6 lg:grid-cols-1"
+						: "grid gap-6 lg:grid-cols-[1fr_320px]"
+				}
+			>
 				<div className="flex flex-col gap-8">
 					<section className="flex flex-col gap-2 rounded-md border border-neutral-200 bg-white p-4 text-sm">
 						{prerequisites.length > 0 ? (
@@ -176,11 +191,13 @@ export function ManualDocumentScreen({
 									<h3 className="text-base font-semibold">
 										{step.instruction}
 									</h3>
-									<figure className="flex flex-col gap-1">
+									<figure
+										className={`flex flex-col gap-1 ${reading !== undefined || stepQuestions !== undefined ? "lg:min-w-[560px]" : ""}`}
+									>
 										{step.sceneImageUrl !== null ? (
 											<img
 												alt={step.instruction}
-												className="w-full rounded-md border border-neutral-200"
+												className={`w-full rounded-md border border-neutral-200 ${reading !== undefined || stepQuestions !== undefined ? "lg:min-w-[560px]" : ""}`}
 												src={step.sceneImageUrl}
 											/>
 										) : (
@@ -205,6 +222,7 @@ export function ManualDocumentScreen({
 												)
 											}
 											onAnswerQuestion={stepQuestions.onAnswerQuestion}
+											skillMapEnabled
 										/>
 									) : null}
 								</div>
@@ -212,7 +230,13 @@ export function ManualDocumentScreen({
 						))}
 					</ol>
 				</div>
-				<aside className="flex flex-col gap-8 rounded-md border border-neutral-200 bg-white p-4">
+				<aside
+					className={
+						reading !== undefined || stepQuestions !== undefined
+							? "flex w-full flex-col gap-8 rounded-md border border-neutral-200 bg-white p-4"
+							: "flex flex-col gap-8 rounded-md border border-neutral-200 bg-white p-4"
+					}
+				>
 					<ManualFeedbackForm
 						draftText={feedbackDraftText}
 						onDraftTextChange={onFeedbackDraftTextChange}

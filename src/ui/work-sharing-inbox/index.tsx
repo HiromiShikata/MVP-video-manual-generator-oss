@@ -25,6 +25,7 @@ export const WorkSharingRequestInboxPage = ({
 	const repository = useWorkSharingRequestInbox(
 		selectedWorkSharingRequestId,
 		(id, mode, title, ended) => setSession({ id, mode, title, ended }),
+		skillMapEnabled,
 	);
 	const onSelectRequest = (workSharingRequestId: string) => {
 		onSelectWorkSharingRequest(workSharingRequestId);

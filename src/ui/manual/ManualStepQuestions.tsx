@@ -21,6 +21,7 @@ export type ManualStepQuestionsProperties = {
 	questions: ManualStepQuestionItem[];
 	onAskQuestion: (questionText: string) => void;
 	onAnswerQuestion: (manualQuestionId: string, answerText: string) => void;
+	skillMapEnabled?: boolean;
 };
 
 const questionTag = (label: string) => (
@@ -63,8 +64,10 @@ export function ManualStepQuestions({
 	questions,
 	onAskQuestion,
 	onAnswerQuestion,
+	skillMapEnabled = false,
 }: ManualStepQuestionsProperties) {
 	const [draftText, setDraftText] = useState("");
+	const [isQuestionFormOpen, setIsQuestionFormOpen] = useState(false);
 	return (
 		<section className="flex flex-col gap-3">
 			{questions.map((question) => (
@@ -98,26 +101,54 @@ export function ManualStepQuestions({
 					) : null}
 				</div>
 			))}
-			<div className="flex flex-col gap-2">
-				<Textarea
-					aria-label="質問"
-					placeholder="質問"
-					value={draftText}
-					onChange={(event) => setDraftText(event.target.value)}
-				/>
-				<div className="flex justify-end">
-					<Button
-						disabled={draftText.trim() === ""}
-						onClick={() => {
-							onAskQuestion(draftText);
-							setDraftText("");
-						}}
-						type="button"
-					>
-						質問する
-					</Button>
+			{skillMapEnabled && isQuestionFormOpen ? (
+				<div className="flex flex-col gap-2">
+					<Textarea
+						aria-label="質問"
+						placeholder="質問"
+						value={draftText}
+						onChange={(event) => setDraftText(event.target.value)}
+					/>
+					<div className="flex justify-end">
+						<Button
+							disabled={draftText.trim() === ""}
+							onClick={() => {
+								onAskQuestion(draftText);
+								setDraftText("");
+								setIsQuestionFormOpen(false);
+							}}
+							type="button"
+						>
+							質問する
+						</Button>
+					</div>
 				</div>
-			</div>
+			) : skillMapEnabled ? (
+				<Button onClick={() => setIsQuestionFormOpen(true)} type="button">
+					質問する
+				</Button>
+			) : (
+				<div className="flex flex-col gap-2">
+					<Textarea
+						aria-label="質問"
+						placeholder="質問"
+						value={draftText}
+						onChange={(event) => setDraftText(event.target.value)}
+					/>
+					<div className="flex justify-end">
+						<Button
+							disabled={draftText.trim() === ""}
+							onClick={() => {
+								onAskQuestion(draftText);
+								setDraftText("");
+							}}
+							type="button"
+						>
+							質問する
+						</Button>
+					</div>
+				</div>
+			)}
 		</section>
 	);
 }

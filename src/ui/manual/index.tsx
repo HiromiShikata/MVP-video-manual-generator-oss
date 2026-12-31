@@ -305,7 +305,13 @@ export function ManualPage({
 					{readingStatuses.errorMessage}
 				</div>
 			) : null}
-			<div className="grid gap-6 md:grid-cols-[16rem_1fr]">
+			<div
+				className={
+					skillMapEnabled
+						? "grid items-start gap-6 md:grid-cols-[16rem_1fr]"
+						: "grid gap-6 md:grid-cols-[16rem_1fr]"
+				}
+			>
 				<ManualListPanel
 					items={(summaries ?? []).map((summary) => {
 						const status =

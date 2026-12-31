@@ -70,16 +70,23 @@ export const WorkListTable = ({
 									className="flex justify-between gap-4 px-4 py-2 font-bold text-neutral-950 before:mr-4 before:font-normal before:text-neutral-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-3 md:before:hidden"
 								>
 									{onToggleWork ? (
-										<input
-											type="checkbox"
-											aria-label={`${row.workName}を選ぶ`}
-											checked={selectedWorkIds.includes(row.workId)}
-											onChange={() => onToggleWork(row.workId)}
-										/>
+										<div className="flex items-center gap-2">
+											<input
+												type="checkbox"
+												aria-label={`${row.workName}を選ぶ`}
+												checked={selectedWorkIds.includes(row.workId)}
+												onChange={() => onToggleWork(row.workId)}
+											/>
+											<span className="min-w-[7.5rem] md:min-w-0">
+												{row.workName}
+											</span>
+										</div>
 									) : null}
-									<span className="min-w-[7.5rem] md:min-w-0">
-										{row.workName}
-									</span>
+									{onToggleWork ? null : (
+										<span className="min-w-[7.5rem] md:min-w-0">
+											{row.workName}
+										</span>
+									)}
 								</td>
 							)}
 							{workerStatisticsItem ? (

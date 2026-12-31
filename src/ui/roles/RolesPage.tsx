@@ -117,21 +117,46 @@ export function RolesPage({
 					<button type="submit">保存</button>
 				</form>
 			) : null}
-			<table className="w-full text-left text-sm">
-				<thead>
+			<table
+				className={
+					skillMapEnabled
+						? "w-full border border-neutral-300 text-left text-sm"
+						: "w-full text-left text-sm"
+				}
+			>
+				<thead className={skillMapEnabled ? "bg-neutral-100" : undefined}>
 					<tr>
-						<th scope="col">ロール名</th>
-						<th scope="col">権限</th>
+						<th
+							className={skillMapEnabled ? "px-4 py-3" : undefined}
+							scope="col"
+						>
+							ロール名
+						</th>
+						<th
+							className={skillMapEnabled ? "px-4 py-3" : undefined}
+							scope="col"
+						>
+							権限
+						</th>
 					</tr>
 				</thead>
 				<tbody>
 					{roles.map((role) => (
 						<tr key={role.roleId}>
-							<td>{role.roleName}</td>
-							<td>
+							<td className={skillMapEnabled ? "px-4 py-3" : undefined}>
+								{role.roleName}
+							</td>
+							<td className={skillMapEnabled ? "px-4 py-3" : undefined}>
 								{visiblePermissions.map(([label, code]) =>
 									role.permissionCodes.includes(code) ? (
-										<span key={code} className="mr-2">
+										<span
+											className={
+												skillMapEnabled
+													? "mr-2 inline-block whitespace-nowrap rounded border border-neutral-300 px-2 py-1"
+													: "mr-2"
+											}
+											key={code}
+										>
 											{label}
 										</span>
 									) : null,

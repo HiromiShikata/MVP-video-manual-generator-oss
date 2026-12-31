@@ -39,6 +39,7 @@ export const useWorkSharingRequestInbox = (
 		title: string,
 		ended: boolean,
 	) => void,
+	skillMapEnabled = false,
 ) => {
 	const [items, setItems] = useState<WorkSharingRequestInboxItem[]>([]);
 	const [selectedDetail, setSelectedDetail] =
@@ -87,9 +88,11 @@ export const useWorkSharingRequestInbox = (
 							selectedDetail.workId,
 						requestText:
 							selectedDetail.requestText ??
-							`${selectedDetail.workName ?? workNames[selectedDetail.workId] ?? selectedDetail.workId}について、${selectedDetail.estimatedRequiredMinutes}分の手順を共有してください。`,
+							(skillMapEnabled
+								? `「${selectedDetail.workName ?? workNames[selectedDetail.workId] ?? selectedDetail.workId}」の手順を共有してください。見込みは ${selectedDetail.estimatedRequiredMinutes} 分です。`
+								: `${selectedDetail.workName ?? workNames[selectedDetail.workId] ?? selectedDetail.workId}について、${selectedDetail.estimatedRequiredMinutes}分の手順を共有してください。`),
 					},
-		[selectedDetail, workNames],
+		[selectedDetail, skillMapEnabled, workNames],
 	);
 	useEffect(() => {
 		void load();
