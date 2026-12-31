@@ -81,10 +81,10 @@ export const people: Person[] = [
 			{ read: "2026/12/15" },
 			{
 				c: 3,
-				cd: "2027/01/06",
+				cd: "2026/12/28",
 				n: 4,
 				m: 16,
-				last: "2027/01/05",
+				last: "2026/12/27",
 				read: "2026/12/20",
 			},
 			{ n: 1, m: 40, last: "2026/12/18", read: null },
@@ -97,7 +97,7 @@ export const people: Person[] = [
 		cells: [
 			{
 				c: 4,
-				cd: "2027/01/04",
+				cd: "2026/12/26",
 				n: 9,
 				m: 12,
 				last: "2026/12/29",
@@ -107,7 +107,7 @@ export const people: Person[] = [
 			{ n: 3, m: 12, last: "2026/12/22", read: "2026/12/06" },
 			{
 				c: 3,
-				cd: "2027/01/04",
+				cd: "2026/12/26",
 				n: 5,
 				m: 38,
 				last: "2026/12/29",
@@ -156,7 +156,7 @@ export const people: Person[] = [
 			{ n: 4, m: 13, last: "2026/12/27", read: "2026/12/15" },
 			{
 				c: 2,
-				cd: "2027/01/07",
+				cd: "2026/12/29",
 				n: 2,
 				m: 18,
 				last: "2026/12/29",
@@ -173,7 +173,7 @@ export const people: Person[] = [
 		cells: [
 			{
 				c: 4,
-				cd: "2027/01/05",
+				cd: "2026/12/27",
 				n: 10,
 				m: 12,
 				last: "2026/12/29",
@@ -192,10 +192,10 @@ export const people: Person[] = [
 			{ read: null },
 			{
 				c: 3,
-				cd: "2027/01/05",
+				cd: "2026/12/27",
 				n: 5,
 				m: 17,
-				last: "2027/01/04",
+				last: "2026/12/26",
 				read: "2026/12/18",
 			},
 			{ n: 2, m: 12, last: "2026/12/20", read: null },
@@ -217,7 +217,7 @@ export const people: Person[] = [
 				read: "2026/12/04",
 			},
 			{ read: "2026/12/12" },
-			{ n: 7, m: 30, last: "2027/01/04", read: "2026/12/16" },
+			{ n: 7, m: 30, last: "2026/12/26", read: "2026/12/16" },
 			{ n: 0 },
 		],
 	},
@@ -238,7 +238,7 @@ export const people: Person[] = [
 			{ read: null },
 			{
 				c: 4,
-				cd: "2027/01/05",
+				cd: "2026/12/27",
 				n: 4,
 				m: 6,
 				last: "2026/12/28",
@@ -272,9 +272,9 @@ export const supervisor = {
 
 type Analysis = { key: "A" | "B" | "C"; analyzedAt: string };
 export const analyses: Analysis[] = [
-	{ key: "A", analyzedAt: "2027-01-08T00:00:00.000Z" },
-	{ key: "B", analyzedAt: "2027-01-09T00:00:00.000Z" },
-	{ key: "C", analyzedAt: "2027-01-10T00:00:00.000Z" },
+	{ key: "A", analyzedAt: "2026-12-28T00:00:00.000Z" },
+	{ key: "B", analyzedAt: "2026-12-29T00:00:00.000Z" },
+	{ key: "C", analyzedAt: "2026-12-30T00:00:00.000Z" },
 ];
 
 type SampleWork = {
@@ -497,7 +497,7 @@ export const recordingRows = (): RecordingRow[] => {
 				// Each recording goes to the skill's work of its analysis; the invoice skill splits its
 				// recordings between its two works, the others have one work.
 				const work = skill.works[recordingIndex % skill.works.length];
-				const lastDate = cell.last ?? "2026/12/31";
+				const lastDate = cell.last ?? "2026/12/30";
 				rows.push({
 					recordingId: recordingId(skillIndex, personIndex, recordingIndex),
 					recorderKey: person.key,
@@ -987,17 +987,43 @@ const sqlLiteral = (value: string | number | null): string => {
 };
 
 // The same statements as SQL text in chunks, each chunk one multi-statement exec for a local D1.
+// Consecutive inserts into one table become one multi-row INSERT, so the seed costs a few
+// round trips; the row order and the foreign-key order are unchanged.
 export const buildSkillMapSampleSqlChunks = (
 	passwordHash: string,
-	chunkSize = 60,
+	chunkSize = 40,
+	rowsPerInsert = 100,
 ): string[] => {
-	const lines = buildSkillMapSampleStatements(passwordHash).map((statement) => {
-		let valueIndex = 0;
-		const query = statement.query.replaceAll("?", () =>
-			sqlLiteral(statement.values[valueIndex++] ?? null),
-		);
-		return `${query};`;
-	});
+	const literalStatements = buildSkillMapSampleStatements(passwordHash).map(
+		(statement) => {
+			let valueIndex = 0;
+			return statement.query.replaceAll("?", () =>
+				sqlLiteral(statement.values[valueIndex++] ?? null),
+			);
+		},
+	);
+	// Rows of one table are grouped in the order each table first appears. A child table first
+	// appears after its parent table in the statement list, so the parents are inserted first.
+	const groups = new Map<string, string[]>();
+	for (const literal of literalStatements) {
+		const valuesAt = literal.indexOf(" VALUES ");
+		const head = valuesAt < 0 ? literal : literal.slice(0, valuesAt);
+		const rows = groups.get(head) ?? [];
+		if (valuesAt >= 0)
+			rows.push(literal.slice(valuesAt + " VALUES ".length));
+		groups.set(head, rows);
+	}
+	const lines: string[] = [];
+	for (const [head, rows] of groups) {
+		if (rows.length === 0) {
+			lines.push(`${head};`);
+			continue;
+		}
+		for (let start = 0; start < rows.length; start += rowsPerInsert)
+			lines.push(
+				`${head} VALUES ${rows.slice(start, start + rowsPerInsert).join(", ")};`,
+			);
+	}
 	const chunks: string[] = [];
 	for (let start = 0; start < lines.length; start += chunkSize)
 		chunks.push(lines.slice(start, start + chunkSize).join("\n"));

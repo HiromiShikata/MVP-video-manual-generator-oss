@@ -24,6 +24,16 @@ import {
 
 type Proxy = PlatformProxy<{ DB: D1SkillDatabase }>;
 let proxy: Proxy;
+// One D1 batch per SQL text: the seed is hundreds of statements, and a round trip per statement
+// exceeds the hook timeout on a loaded host.
+const runSql = async (sql: string) => {
+	const statements = sql
+		.split(";")
+		.map((part) => part.trim())
+		.filter((part) => part.length > 0)
+		.map((statement) => proxy.env.DB.prepare(statement));
+	await proxy.env.DB.batch(statements);
+};
 const persistDirectory = mkdtempSync(join(tmpdir(), "skill-map-sample-"));
 const migrationDirectory = join(process.cwd(), "migrations");
 
@@ -35,15 +45,11 @@ beforeAll(async () => {
 	for (const migrationFile of readdirSync(migrationDirectory)
 		.filter((fileName) => fileName.endsWith(".sql"))
 		.sort())
-		await proxy.env.DB.exec(
-			readFileSync(join(migrationDirectory, migrationFile), "utf8")
-				.replaceAll("\n", " ")
-				.trim(),
-		);
+		await runSql(readFileSync(join(migrationDirectory, migrationFile), "utf8"));
 	const passwordHash = await hashPassword(sampleLoginPassword);
 	// Each chunk is one multi-statement exec, so the seed costs a handful of round trips.
 	for (const chunk of buildSkillMapSampleSqlChunks(passwordHash))
-		await proxy.env.DB.exec(chunk);
+		await runSql(chunk);
 });
 
 afterAll(async () => {
@@ -207,8 +213,8 @@ describe("skill map sample company on a fresh local D1", () => {
 				const listed = body.skills.find(
 					(item) => item.skillId === skillId(skill.key),
 				);
-				// Independent people count every visible person, whatever the organization filter is.
-				const independent = everyoneWithCells.filter(
+				// The count under a column is over the people this list shows, the organization filter included.
+					const independent = members.filter(
 					(entry) => (entry.cells[skillIndex]?.c ?? 0) >= 3,
 				).length;
 				expect(listed?.independentPersonCount, skill.key).toBe(independent);
@@ -265,12 +271,16 @@ describe("skill map sample company on a fresh local D1", () => {
 			}
 			for (const entry of everyoneWithCells) {
 				const person = body.people.find((item) => item.userId === entry.userId);
-				const expected = expectedOf(
-					entry.cells[skillIndex],
-					reference,
-					skill.manual !== null,
-				);
-				expect(person, `${entry.userId} ${skill.key}`).toMatchObject(expected);
+				const { confirmedLevel, ...expected } = expectedOf(
+						entry.cells[skillIndex],
+						reference,
+						skill.manual !== null,
+					);
+					// The detail carries the confirmed assessment itself; the list carries only its level.
+					expect(person, `${entry.userId} ${skill.key}`).toMatchObject({
+						...expected,
+						confirmed: confirmedLevel === null ? null : { skillLevel: confirmedLevel },
+					});
 			}
 		},
 	);
