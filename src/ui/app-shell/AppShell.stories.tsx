@@ -24,3 +24,10 @@ export const WithUnhandledRequests = {
 		unhandledRequestCount: 3,
 	},
 };
+
+export const WithNoUnhandledRequests = {
+	args: {
+		...Default.args,
+		unhandledRequestCount: 0,
+	},
+};

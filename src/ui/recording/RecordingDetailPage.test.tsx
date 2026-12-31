@@ -37,6 +37,24 @@ describe("RecordingDetailPage", () => {
 		expect(screen.getByText("Review")).toBeTruthy();
 	});
 
+	it("uses the same page padding as the other screens", () => {
+		const { container } = render(
+			<RecordingDetailPage
+				recording={{
+					recordingId: "recording-1",
+					recorderUserId: "user-1",
+					startedAt: "2026-12-23T00:00:00Z",
+					stoppedAt: "2026-12-23T01:00:00Z",
+					recordingStatus: "saved",
+				}}
+				date="2026-12-23"
+				person="User 1"
+				workOccurrences={[]}
+			/>,
+		);
+		expect(container.firstElementChild).not.toHaveClass("p-6");
+	});
+
 	it("renders an empty work list by default", () => {
 		render(
 			<RecordingDetailPage

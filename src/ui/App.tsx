@@ -40,6 +40,7 @@ import { UserSkillsScreen } from "./user-skills";
 import { UsersPageContainer } from "./users/UsersPageContainer";
 import { WorkListPageContainer } from "./work-list/WorkListPageContainer";
 import { WorkSharingRequestInboxPage } from "./work-sharing-inbox";
+import { loadUnhandledWorkSharingRequestCount } from "./work-sharing-inbox/adapter/repository/unhandledWorkSharingRequestCount";
 
 export function App({
 	initialUser = null,
@@ -92,6 +93,19 @@ export function App({
 	}, [bulkUploadEnabled, manualEnabled, recordingEnabled, workSharingEnabled]);
 	const enabledFeatureFlags = loadedFeatureFlags ?? [];
 	const brandEnabled = enabledFeatureFlags.includes(BRAND_FEATURE_FLAG);
+	const workSharingFeatureEnabled =
+		workSharingEnabled ??
+		enabledFeatureFlags.includes(WORK_SHARING_FEATURE_FLAG);
+	useEffect(() => {
+		if (!loaded || user === null || !workSharingFeatureEnabled) return;
+		let active = true;
+		void loadUnhandledWorkSharingRequestCount().then((count) => {
+			if (active && count !== null) setUnhandledRequestCount(count);
+		});
+		return () => {
+			active = false;
+		};
+	}, [loaded, user, workSharingFeatureEnabled]);
 	useBrandTheme(brandEnabled);
 	const skillMapFeatureEnabled =
 		skillMapEnabled ?? enabledFeatureFlags.includes(SKILL_MAP_FEATURE_FLAG);

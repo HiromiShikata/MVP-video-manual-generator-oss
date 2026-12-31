@@ -38,7 +38,7 @@ export function RecordingListPageContainer({
 	if (loading && recordings.length === 0)
 		return (
 			<div>
-				<h1 className="text-xl font-semibold text-neutral-950">録画</h1>
+				<h1 className="text-2xl font-semibold text-neutral-950">録画</h1>
 				<p>読み込み中</p>
 			</div>
 		);
