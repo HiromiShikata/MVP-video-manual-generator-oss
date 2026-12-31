@@ -12,6 +12,7 @@ import type { ManualQuestion } from "../../domain/skill/ManualQuestion";
 import type { ManualQuestionRepository } from "../../domain/skill/ManualQuestionRepository";
 import type { ManualReading } from "../../domain/skill/ManualReading";
 import type { ManualReadingRepository } from "../../domain/skill/ManualReadingRepository";
+import { normalizeNameForMatch } from "../../domain/skill/normalizeNameForMatch";
 import type { Skill, SkillWork } from "../../domain/skill/Skill";
 import type { SkillAssessment } from "../../domain/skill/SkillAssessment";
 import type { SkillAssessmentRepository } from "../../domain/skill/SkillAssessmentRepository";
@@ -65,8 +66,7 @@ export class InMemorySkillRepository implements SkillRepository {
 			this.skills.find(
 				(skill) =>
 					skill.tenantId === input.tenantId &&
-					skill.skillName.normalize("NFKC").trim().toLocaleLowerCase() ===
-						input.normalizedSkillName,
+					normalizeNameForMatch(skill.skillName) === input.normalizedSkillName,
 			) ?? null
 		);
 	}

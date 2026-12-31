@@ -19,6 +19,8 @@ import type { Skill, SkillWork } from "../../domain/skill/Skill";
 import type { SkillAssessment } from "../../domain/skill/SkillAssessment";
 import type { SkillSharingRequest } from "../../domain/skill/SkillSharingRequest";
 import { selectCountedSkillWorkOccurrences } from "../../domain/skill/skillOccurrences";
+import type { User } from "../../domain/user/User";
+import { createSkillCreateUseCase } from "../../usecase/skill/SkillCreateUseCase";
 import { D1ManualQuestionRepository } from "./D1ManualQuestionRepository";
 import { D1ManualReadingRepository } from "./D1ManualReadingRepository";
 import { D1SkillAssessmentRepository } from "./D1SkillAssessmentRepository";
@@ -95,6 +97,55 @@ const skillOf = (skillId: string, skillName: string): Skill => ({
 });
 
 describe("D1SkillRepository against a local D1 database", () => {
+	it("reuses a skill whose name has capital letters when the same name is typed again", async () => {
+		const capitalTenantId = "tenant-skill-capital" as TenantId;
+		await runSql(
+			`INSERT INTO tenants (tenant_id, tenant_name) VALUES ('${capitalTenantId}', 'Capital')`,
+		);
+		const repository = new D1SkillRepository(proxy.env.DB);
+		const existing = {
+			...skillOf("skill-capital-existing", "Invoice Entry"),
+			tenantId: capitalTenantId,
+		};
+		await repository.saveSkillWithWorks({
+			tenantId: capitalTenantId,
+			skill: existing,
+			skillWorks: [],
+		});
+		const viewer = {
+			userId,
+			tenantId: capitalTenantId,
+			accountStatus: "active",
+		} as User;
+		const useCase = createSkillCreateUseCase({
+			skillRepository: repository,
+			now: () => at("2026-03-02T00:00:00Z"),
+			newId: () => "skill-capital-new",
+		});
+
+		await expect(
+			useCase({ viewer, skillName: "Invoice Entry", workIds: [] }),
+		).resolves.toEqual({
+			status: "ok",
+			skillId: existing.skillId,
+			created: false,
+		});
+		await expect(
+			useCase({ viewer, skillName: " Ｉｎｖｏｉｃｅ Entry　", workIds: [] }),
+		).resolves.toEqual({
+			status: "ok",
+			skillId: existing.skillId,
+			created: false,
+		});
+		await expect(
+			useCase({ viewer, skillName: "INVOICE Entry", workIds: [] }),
+		).resolves.toEqual({
+			status: "ok",
+			skillId: "skill-capital-new",
+			created: true,
+		});
+	});
+
 	it("saves a skill with its works and finds it by id and by normalized name", async () => {
 		const repository = new D1SkillRepository(proxy.env.DB);
 		const skill = skillOf("skill-1", "Ｉｎｖｏｉｃｅ entry");
