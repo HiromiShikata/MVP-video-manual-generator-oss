@@ -100,7 +100,7 @@ export function ManualDocumentScreen({
 	);
 
 	return (
-		<div className="flex flex-col gap-6 p-6">
+		<div className="flex flex-col gap-6">
 			<ManualDocumentHeading
 				onNavigateToList={onNavigateToList}
 				workName={workName}
@@ -163,7 +163,10 @@ export function ManualDocumentScreen({
 					</section>
 					<ol className="flex flex-col gap-8">
 						{steps.map((step) => (
-							<li className="flex gap-4" key={step.stepNumber}>
+							<li
+								className="flex flex-col gap-4 md:flex-row"
+								key={step.stepNumber}
+							>
 								<span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-neutral-300 bg-white text-sm font-semibold">
 									{step.stepNumber}
 								</span>

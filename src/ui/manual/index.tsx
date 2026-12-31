@@ -412,7 +412,7 @@ export function ManualPage({
 						</div>
 					</div>
 				) : selectedSummary !== undefined ? (
-					<div className="flex flex-col gap-6 p-6">
+					<div className="flex flex-col gap-6">
 						<ManualDocumentHeading
 							onNavigateToList={() => {
 								setLocalSelectedManualId(null);

@@ -91,6 +91,19 @@ describe("ManualDocumentScreen", () => {
 		).toHaveLength(2);
 	});
 
+	it("uses no extra page padding so the manual heading shares the page's left edge", () => {
+		const { container } = render(<ManualDocumentScreen {...properties()} />);
+		expect(container.firstElementChild).not.toHaveClass("p-6");
+	});
+
+	it("stacks each step's number above its content on narrow screens and places them side by side from md", () => {
+		render(<ManualDocumentScreen {...properties()} />);
+		const stepItem = screen
+			.getByText("取引一覧を開く")
+			.closest("li") as HTMLElement;
+		expect(stepItem).toHaveClass("flex-col", "md:flex-row");
+	});
+
 	it("lists the document tab before the video tab and opens on the document view", () => {
 		render(<ManualDocumentScreen {...properties()} />);
 		const tabNames = screen
