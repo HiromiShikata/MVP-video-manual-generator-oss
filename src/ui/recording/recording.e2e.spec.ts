@@ -218,14 +218,45 @@ test("@flag-on playback uses one custom toolbar and supports fullscreen", async 
 			video.evaluate((element: HTMLVideoElement) => element.currentTime),
 		)
 		.toBeGreaterThan(initialTime);
-	await video.dblclick();
-	await expect
-		.poll(() => page.evaluate(() => document.fullscreenElement !== null))
-		.toBe(true);
-	await page.keyboard.press("F");
-	await expect
-		.poll(() => page.evaluate(() => document.fullscreenElement === null))
-		.toBe(true);
+	await page.getByRole("button", { name: "一時停止" }).click();
+	for (const viewport of [
+		{ width: 1280, height: 720 },
+		{ width: 390, height: 844 },
+	]) {
+		await page.setViewportSize(viewport);
+		await video.dblclick({ position: { x: 40, y: 40 } });
+		await expect
+			.poll(() => page.evaluate(() => document.fullscreenElement !== null))
+			.toBe(true);
+		const centers = await page.evaluate(() => {
+			const videoElement = document.querySelector("video");
+			const playButton = document.querySelector(
+				'[data-testid="video-center-play"]',
+			);
+			if (!(videoElement instanceof HTMLVideoElement))
+				throw new Error("video element was not rendered");
+			if (!(playButton instanceof HTMLElement))
+				throw new Error("center play button was not rendered");
+			const videoBounds = videoElement.getBoundingClientRect();
+			const playButtonBounds = playButton.getBoundingClientRect();
+			return {
+				videoCenterX: videoBounds.left + videoBounds.width / 2,
+				videoCenterY: videoBounds.top + videoBounds.height / 2,
+				playButtonCenterX: playButtonBounds.left + playButtonBounds.width / 2,
+				playButtonCenterY: playButtonBounds.top + playButtonBounds.height / 2,
+			};
+		});
+		expect(
+			Math.abs(centers.playButtonCenterX - centers.videoCenterX),
+		).toBeLessThanOrEqual(2);
+		expect(
+			Math.abs(centers.playButtonCenterY - centers.videoCenterY),
+		).toBeLessThanOrEqual(2);
+		await page.keyboard.press("F");
+		await expect
+			.poll(() => page.evaluate(() => document.fullscreenElement === null))
+			.toBe(true);
+	}
 });
 
 test("@player-off playback uses the native video controls", async ({
