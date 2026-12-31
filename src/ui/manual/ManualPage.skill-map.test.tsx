@@ -147,7 +147,10 @@ describe("ManualPage with the skill-map flag on", () => {
 			name: "questions request fails",
 			failedRequest: "/api/manuals/manual-1/questions",
 		},
-		{ name: "reading status and questions requests succeed", failedRequest: null },
+		{
+			name: "reading status and questions requests succeed",
+			failedRequest: null,
+		},
 	])("shows an alert when $name", async ({ failedRequest }) => {
 		const requestedUrls: string[] = [];
 		vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -173,7 +176,8 @@ describe("ManualPage with the skill-map flag on", () => {
 					? Response.json({ message: "failed" }, { status: 500 })
 					: Response.json({ currentVersionNumber: 3, viewerReadAt: null });
 			if (requestUrl.endsWith("/api/manuals/manual-1/questions"))
-				return method === "GET" && failedRequest === "/api/manuals/manual-1/questions"
+				return method === "GET" &&
+					failedRequest === "/api/manuals/manual-1/questions"
 					? Response.json({ message: "failed" }, { status: 500 })
 					: Response.json({ questions: [] });
 			if (requestUrl.endsWith("/api/manuals/manual-1"))
@@ -193,8 +197,7 @@ describe("ManualPage with the skill-map flag on", () => {
 			),
 		);
 
-		if (failedRequest === null)
-			expect(screen.queryByRole("alert")).toBeNull();
+		if (failedRequest === null) expect(screen.queryByRole("alert")).toBeNull();
 		else expect(screen.getByRole("alert")).toBeInTheDocument();
 	});
 });
