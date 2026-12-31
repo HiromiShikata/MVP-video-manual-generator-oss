@@ -150,6 +150,7 @@ describe("OpenAiManualStepWriter request", () => {
 
 		expect(JSON.parse(calls[0]?.init.body ?? "{}")).toEqual({
 			model: openAiManualStepModel,
+			store: false,
 			instructions: originInstructions,
 			input: JSON.stringify({
 				messages: source.messages,
