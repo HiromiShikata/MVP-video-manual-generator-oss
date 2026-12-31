@@ -502,24 +502,15 @@ describe("manualGenerate", () => {
 			},
 			{
 				label: "a blank heading merged with a non-blank heading",
-				steps: [
-					{ ...openStep, heading: "" },
-					selectStep,
-				],
+				steps: [{ ...openStep, heading: "" }, selectStep],
 			},
 			{
 				label: "a list-number-only heading merged with a non-blank heading",
-				steps: [
-					{ ...openStep, heading: "1." },
-					selectStep,
-				],
+				steps: [{ ...openStep, heading: "1." }, selectStep],
 			},
 			{
 				label: "a leading frameless blank heading merged with a framed step",
-				steps: [
-					{ ...noFrameStep, heading: "" },
-					openStep,
-				],
+				steps: [{ ...noFrameStep, heading: "" }, openStep],
 			},
 		])("fails with emptyHeading for $label", async ({ steps }) => {
 			const { dependencies, writes, savedDocuments, stepWriterCalls } =
