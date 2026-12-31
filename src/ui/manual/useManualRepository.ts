@@ -58,6 +58,7 @@ export const useManualCreationFailures = (enabled: boolean) => {
 	}, [enabled]);
 	const reload = useCallback(async () => {
 		setFailures(await fetchManualCreationFailures(apiFetch));
+		setErrorMessage(null);
 	}, []);
 	return { failures, errorMessage, reload };
 };

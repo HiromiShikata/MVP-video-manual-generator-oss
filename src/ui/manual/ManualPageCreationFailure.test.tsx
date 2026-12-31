@@ -99,6 +99,47 @@ describe("ManualPage first creation failure", () => {
 		expect(await screen.findByRole("alert")).toBeTruthy();
 	});
 
+	it("reports failures that cannot be loaded", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn((input: string) =>
+				input === "/api/manual-creation-failures"
+					? respond({ error: "internalError" }, 500)
+					: respond([]),
+			),
+		);
+		render(<ManualPage creationFailureEnabled />);
+
+		expect(await screen.findByRole("alert")).toBeTruthy();
+	});
+
+	it("reports a list that cannot be reloaded after a retry", async () => {
+		let retried = false;
+		vi.stubGlobal(
+			"fetch",
+			vi.fn((input: string, init?: RequestInit) => {
+				if (init?.method === "POST") {
+					retried = true;
+					return respond({ error: "unexpectedError" }, 422);
+				}
+				if (retried) return respond({ error: "internalError" }, 500);
+				return respond(
+					input === "/api/manual-creation-failures"
+						? [{ workId: "work-1", workName: "経費精算", reason: "other" }]
+						: [],
+				);
+			}),
+		);
+		render(<ManualPage creationFailureEnabled />);
+
+		fireEvent.click(
+			await screen.findByRole("button", { name: "もう一度作る" }),
+		);
+
+		expect(await screen.findByRole("alert")).toBeTruthy();
+		expect(screen.getByRole("button", { name: "もう一度作る" })).toBeTruthy();
+	});
+
 	it("does not request or show failures when the flag is off", async () => {
 		const { fetchStub } = stubApi(() => respond({}));
 		render(<ManualPage />);
