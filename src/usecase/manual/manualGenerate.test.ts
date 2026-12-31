@@ -1075,7 +1075,7 @@ describe("manualGenerate", () => {
 						...defaultStep,
 						sceneRecordingId: OTHER_RECORDING_ID,
 					});
-					draft.steps.push(defaultStep);
+					draft.steps.push({ ...defaultStep, sceneRecordingOffsetSeconds: 12 });
 					return draft;
 				})(),
 				stepScenesEnabled: true,
