@@ -1,4 +1,10 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ManualDocumentScreenProperties } from "./ManualDocumentScreen";
 import { ManualDocumentScreen } from "./ManualDocumentScreen";
@@ -43,6 +49,7 @@ describe("ManualDocumentScreen", () => {
 	afterEach(() => cleanup());
 	it("renders numbered steps with recording times and feedback and video-edit areas", () => {
 		render(<ManualDocumentScreen {...properties()} />);
+		fireEvent.click(screen.getByRole("button", { name: "動画" }));
 		expect(screen.getByText("1")).toBeTruthy();
 		expect(screen.getByText("2")).toBeTruthy();
 		expect(screen.getByText("取引一覧を開く")).toBeTruthy();
@@ -63,6 +70,7 @@ describe("ManualDocumentScreen", () => {
 
 	it("offers exactly cut and blackout video-edit actions", () => {
 		render(<ManualDocumentScreen {...properties()} />);
+		fireEvent.click(screen.getByRole("button", { name: "動画" }));
 		const videoEditSection = screen
 			.getByRole("heading", { name: "動画の編集" })
 			.closest("section");
@@ -81,6 +89,34 @@ describe("ManualDocumentScreen", () => {
 					["削除", "黒塗り"].includes(button.textContent ?? ""),
 				),
 		).toHaveLength(2);
+	});
+
+	it("lists the document tab before the video tab and opens on the document view", () => {
+		render(<ManualDocumentScreen {...properties()} />);
+		const tabNames = screen
+			.getAllByRole("button")
+			.map((button) => button.textContent)
+			.filter((name) => name === "ドキュメント" || name === "動画");
+		expect(tabNames).toEqual(["ドキュメント", "動画"]);
+		expect(
+			screen.getByRole("button", { name: "ドキュメント" }),
+		).toHaveAttribute("aria-pressed", "true");
+	});
+
+	it("shows a breadcrumb that returns to the manual list when the open manual has a list callback", () => {
+		const onNavigateToList = vi.fn();
+		render(
+			<ManualDocumentScreen
+				{...properties()}
+				onNavigateToList={onNavigateToList}
+			/>,
+		);
+		const breadcrumb = screen.getByRole("navigation", { name: "パンくず" });
+		expect(within(breadcrumb).getByText("月次処理")).toBeInTheDocument();
+		fireEvent.click(
+			within(breadcrumb).getByRole("button", { name: "マニュアル" }),
+		);
+		expect(onNavigateToList).toHaveBeenCalledTimes(1);
 	});
 
 	it("shows the version selector, document/video switch, and voice permission", () => {

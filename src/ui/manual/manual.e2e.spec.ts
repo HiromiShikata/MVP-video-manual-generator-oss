@@ -104,10 +104,12 @@ test("manual route follows the manual feature flag", async ({ page }) => {
 		"aria-pressed",
 		"true",
 	);
-	await expect(manualList.getByRole("button").first()).toHaveAttribute(
-		"aria-pressed",
-		"true",
-	);
+	await expect(
+		page.getByRole("navigation", { name: "マニュアル一覧" }),
+	).toHaveCount(0);
+	await expect(
+		page.getByRole("button", { name: "ドキュメント" }),
+	).toHaveAttribute("aria-pressed", "true");
 	const recordingMetadataResponse = page.waitForResponse(
 		(response) =>
 			response.request().method() === "GET" &&
@@ -146,4 +148,5 @@ test("manual route follows the manual feature flag", async ({ page }) => {
 	await page.goBack();
 	await expect(page).toHaveURL(/\/manuals$/);
 	await expect(page.getByRole("heading", { name: "E2E 業務" })).toHaveCount(0);
+	await expect(manualList).toBeVisible();
 });

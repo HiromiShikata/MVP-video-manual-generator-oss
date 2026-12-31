@@ -34,18 +34,38 @@ export type ManualDocumentScreenProperties = {
 	canChangeVoiceReuse: boolean;
 	onVoiceReuseChange: (voiceReuseAllowed: boolean) => void;
 	feedbackHistory?: ManualFeedbackHistoryItem[];
+	onNavigateToList?: () => void;
 };
 
 export function ManualDocumentHeading({
 	workName,
 	versionSelect = null,
+	onNavigateToList,
 }: {
 	workName: string;
 	versionSelect?: ReactNode;
+	onNavigateToList?: () => void;
 }) {
 	return (
 		<div className="flex flex-col gap-2">
-			<p className="text-sm text-neutral-500">マニュアル</p>
+			{onNavigateToList !== undefined ? (
+				<nav
+					aria-label="パンくず"
+					className="flex flex-wrap items-center gap-2 text-sm text-neutral-500"
+				>
+					<button
+						className="hover:underline"
+						onClick={onNavigateToList}
+						type="button"
+					>
+						マニュアル
+					</button>
+					<span aria-hidden="true">&gt;</span>
+					<span>{workName}</span>
+				</nav>
+			) : (
+				<p className="text-sm text-neutral-500">マニュアル</p>
+			)}
 			<div className="flex items-center justify-between gap-4">
 				<h1 className="text-2xl font-bold">{workName}</h1>
 				{versionSelect}
@@ -73,12 +93,16 @@ export function ManualDocumentScreen({
 	canChangeVoiceReuse,
 	onVoiceReuseChange,
 	feedbackHistory = [],
+	onNavigateToList,
 }: ManualDocumentScreenProperties) {
-	const [activeView, setActiveView] = useState<"video" | "document">("video");
+	const [activeView, setActiveView] = useState<"video" | "document">(
+		"document",
+	);
 
 	return (
 		<div className="flex flex-col gap-6 p-6">
 			<ManualDocumentHeading
+				onNavigateToList={onNavigateToList}
 				workName={workName}
 				versionSelect={
 					<select
@@ -92,18 +116,18 @@ export function ManualDocumentScreen({
 			/>
 			<div className="flex flex-wrap items-center gap-2 border-b border-neutral-200 pb-3">
 				<Button
-					aria-pressed={activeView === "video"}
-					onClick={() => setActiveView("video")}
-					variant={activeView === "video" ? "default" : "outline"}
-				>
-					動画
-				</Button>
-				<Button
 					aria-pressed={activeView === "document"}
 					onClick={() => setActiveView("document")}
 					variant={activeView === "document" ? "default" : "outline"}
 				>
 					ドキュメント
+				</Button>
+				<Button
+					aria-pressed={activeView === "video"}
+					onClick={() => setActiveView("video")}
+					variant={activeView === "video" ? "default" : "outline"}
+				>
+					動画
 				</Button>
 				<button
 					aria-pressed={voiceReuseAllowed}

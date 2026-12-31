@@ -12,7 +12,7 @@ import {
 	ManualDocumentHeading,
 	ManualDocumentScreen,
 } from "./ManualDocumentScreen";
-import { ManualListPanel } from "./ManualListPanel";
+import { ManualCreationFailureList, ManualListPanel } from "./ManualListPanel";
 import { ManualPageHeading } from "./ManualPageHeading";
 import { ManualRegenerationFailureNotice } from "./ManualRegenerationFailureNotice";
 import { ManualVideoPlayer } from "./ManualVideoPlayer";
@@ -54,11 +54,13 @@ const messageOf = (error: unknown): string => {
 export function ManualPage({
 	selectedManualId = null,
 	onSelectManual = () => {},
+	onNavigateToList = () => {},
 	creationFailureEnabled = false,
 	stepScenesEnabled = false,
 }: {
 	selectedManualId?: string | null;
 	onSelectManual?: (manualId: string) => void;
+	onNavigateToList?: () => void;
 	creationFailureEnabled?: boolean;
 	stepScenesEnabled?: boolean;
 }) {
@@ -285,36 +287,55 @@ export function ManualPage({
 	};
 
 	const alertMessage = actionErrorMessage ?? failuresErrorMessage;
+	const listShown = localSelectedManualId === null;
+	const failedItems = (failures ?? []).map((failure) => ({
+		workId: failure.workId,
+		workName: failure.workName,
+		message: manualCreationFailureMessage(failure.reason),
+		generating: generatingWorkIds.includes(failure.workId),
+	}));
 
 	return (
 		<div className="flex min-w-0 max-w-full flex-col gap-6">
-			<ManualPageHeading
-				hasNoManuals={
-					summaries !== null &&
-					summaries.length === 0 &&
-					(!creationFailureEnabled || failures?.length === 0)
-				}
-			/>
-			<div className="grid gap-6 md:grid-cols-[16rem_1fr]">
-				<ManualListPanel
-					failedItems={(failures ?? []).map((failure) => ({
-						workId: failure.workId,
-						workName: failure.workName,
-						message: manualCreationFailureMessage(failure.reason),
-						generating: generatingWorkIds.includes(failure.workId),
-					}))}
-					onRetry={onRetryCreation}
-					items={(summaries ?? []).map((summary) => ({
-						manualId: summary.manualId,
-						workName: summary.workName,
-					}))}
-					onSelect={(manualId) => {
-						setLocalSelectedManualId(manualId);
-						onSelectManual(manualId);
-						setActionErrorMessage(null);
-					}}
-					selectedManualId={localSelectedManualId}
+			{listShown ? (
+				<ManualPageHeading
+					hasNoManuals={
+						summaries !== null &&
+						summaries.length === 0 &&
+						(!creationFailureEnabled || failures?.length === 0)
+					}
 				/>
+			) : null}
+			<div
+				className={
+					listShown
+						? "grid gap-6 md:grid-cols-[16rem_1fr]"
+						: "flex flex-col gap-6"
+				}
+			>
+				{listShown ? (
+					<ManualListPanel
+						failedItems={failedItems}
+						onRetry={onRetryCreation}
+						items={(summaries ?? []).map((summary) => ({
+							manualId: summary.manualId,
+							workName: summary.workName,
+						}))}
+						onSelect={(manualId) => {
+							setLocalSelectedManualId(manualId);
+							onSelectManual(manualId);
+							setActionErrorMessage(null);
+						}}
+						selectedManualId={localSelectedManualId}
+					/>
+				) : failedItems.length > 0 ? (
+					<div className="flex flex-col gap-2">
+						<ManualCreationFailureList
+							failedItems={failedItems}
+							onRetry={onRetryCreation}
+						/>
+					</div>
+				) : null}
 				{detail !== null && latestVersion !== null ? (
 					<div className="relative flex flex-col gap-4">
 						{(detail.regenerationFailedAt ?? null) !== null &&
@@ -329,6 +350,10 @@ export function ManualPage({
 							</output>
 						) : null}
 						<ManualDocumentScreen
+							onNavigateToList={() => {
+								setLocalSelectedManualId(null);
+								onNavigateToList();
+							}}
 							feedbackHistory={detail.versions.flatMap((version) =>
 								version.feedbacks.map((feedback) => ({
 									manualVersionNumber: version.manualVersionNumber,
@@ -388,7 +413,13 @@ export function ManualPage({
 					</div>
 				) : selectedSummary !== undefined ? (
 					<div className="flex flex-col gap-6 p-6">
-						<ManualDocumentHeading workName={selectedSummary.workName} />
+						<ManualDocumentHeading
+							onNavigateToList={() => {
+								setLocalSelectedManualId(null);
+								onNavigateToList();
+							}}
+							workName={selectedSummary.workName}
+						/>
 					</div>
 				) : null}
 				{alertMessage !== null && renderStatus !== "failed" ? (

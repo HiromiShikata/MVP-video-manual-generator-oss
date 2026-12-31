@@ -32,7 +32,7 @@ export function ManualListPanel({
 					aria-pressed={item.manualId === selectedManualId}
 					className={`rounded px-3 py-2 text-left text-sm ${
 						item.manualId === selectedManualId
-							? "bg-black text-white"
+							? "border-l-4 border-l-neutral-950 bg-neutral-100 font-semibold text-neutral-950"
 							: "bg-white text-black hover:bg-neutral-100"
 					}`}
 					key={item.manualId}
@@ -42,6 +42,20 @@ export function ManualListPanel({
 					{item.workName}
 				</button>
 			))}
+			<ManualCreationFailureList failedItems={failedItems} onRetry={onRetry} />
+		</nav>
+	);
+}
+
+export function ManualCreationFailureList({
+	failedItems,
+	onRetry,
+}: {
+	failedItems: ManualListFailedItem[];
+	onRetry: (workId: string) => void;
+}) {
+	return (
+		<>
 			{failedItems.map((item) => (
 				<section
 					aria-label={item.workName}
@@ -63,6 +77,6 @@ export function ManualListPanel({
 					</button>
 				</section>
 			))}
-		</nav>
+		</>
 	);
 }
