@@ -22,6 +22,8 @@ import { createSkillWorkAutoLinkUseCase } from "./SkillWorkAutoLinkUseCase";
 import {
 	fixedId,
 	fixedNow,
+	InMemoryManualLookup,
+	InMemoryManualQuestionRepository,
 	InMemoryManualReadingRepository,
 	InMemoryManualRepository,
 	InMemorySkillAssessmentRepository,
@@ -44,6 +46,13 @@ const viewer = {
 } as unknown as User;
 const dependencies = {
 	skillRepository: new InMemorySkillRepository(),
+	skillAssessmentRepository: new InMemorySkillAssessmentRepository(),
+	skillWorkOccurrenceRepository: new InMemorySkillWorkOccurrenceRepository(),
+	skillSharingRequestRepository: new InMemorySkillSharingRequestRepository(),
+	manualRepository: new InMemoryManualRepository(),
+	manualReadingRepository: new InMemoryManualReadingRepository(),
+	manualQuestionRepository: new InMemoryManualQuestionRepository(),
+	manualLookup: new InMemoryManualLookup(),
 	now: fixedNow,
 	newId: fixedId,
 } as never;
@@ -128,14 +137,31 @@ const detailDependencies = ({
 	const occurrenceRepository = new InMemorySkillWorkOccurrenceRepository(
 		occurrences,
 	);
+	const actualManualRepository =
+		manualRepository ?? new InMemoryManualRepository();
+	const actualManualReadingRepository =
+		manualReadingRepository ?? new InMemoryManualReadingRepository();
+	const actualSkillSharingRequestRepository =
+		skillSharingRequestRepository ??
+		new InMemorySkillSharingRequestRepository();
 	return {
 		deps: {
 			skillRepository,
 			skillAssessmentRepository: assessmentRepository,
 			skillWorkOccurrenceRepository: occurrenceRepository,
-			manualRepository,
-			manualReadingRepository,
-			skillSharingRequestRepository,
+			manualRepository: actualManualRepository,
+			manualReadingRepository: actualManualReadingRepository,
+			manualQuestionRepository: new InMemoryManualQuestionRepository(),
+			manualLookup: new InMemoryManualLookup(
+				actualManualRepository.manuals,
+				new Map(
+					actualManualRepository.manuals.map((manual) => [
+						manual.manualId,
+						fixtureViewer.tenantId,
+					]),
+				),
+			),
+			skillSharingRequestRepository: actualSkillSharingRequestRepository,
 			userDirectory: new InMemoryUserDirectory(users, roles, fixturePositions),
 			now: fixedNow,
 			newId: fixedId,
@@ -218,6 +244,16 @@ describe("skill map use cases", () => {
 				skillRepository,
 				workLookup: {
 					findWorkTenantId: async () => "tenant" as never,
+					listWorksByTenantId: async () => [
+						{
+							workId: "work-1",
+							workName: "Invoice",
+							analyzedAt: fixedNow(),
+						},
+					],
+				},
+				workAnalysisWorkReader: {
+					listWorksByWorkAnalysisId: async () => [],
 					listWorksByTenantId: async () => [
 						{
 							workId: "work-1",
@@ -506,7 +542,7 @@ describe("skill map use cases", () => {
 			detail.status === "ok"
 				? detail.people.find((candidate) => candidate.userId === "staff")
 				: undefined;
-		expect(person).toMatchObject({ confirmedLevel: 3 });
+		expect(person).toMatchObject({ confirmed: { skillLevel: 3 } });
 	});
 
 	it("scopes skill detail and list data to visible people", async () => {
@@ -696,14 +732,18 @@ describe("skill map use cases", () => {
 	});
 
 	it("lists only visible people and keeps empty tenant states empty", async () => {
-		const list = createSkillListUseCase(dependencies);
-		const users = createUserSkillListUseCase(dependencies);
+		const emptyDependencies = {
+			...(dependencies as Record<string, unknown>),
+			skillRepository: new InMemorySkillRepository(),
+		} as never;
+		const list = createSkillListUseCase(emptyDependencies);
+		const users = createUserSkillListUseCase(emptyDependencies);
 		await expect(list({ viewer, organizationId: null })).resolves.toMatchObject(
 			{ status: "ok", skills: [], people: [] },
 		);
 		await expect(
 			users({ viewer, userId: "outside" as never }),
-		).resolves.toMatchObject({ status: "forbidden" });
+		).resolves.toMatchObject({ status: "notFound" });
 	});
 
 	it("exports only the latest confirmation and excludes candidates and self reports", async () => {

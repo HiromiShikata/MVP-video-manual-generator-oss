@@ -1,11 +1,13 @@
 import {
 	canExportProficiency,
 	canRegisterSkill,
+	canViewSkillOrganization,
 	canViewSkillProficiencyOf,
 } from "../../domain/permission/skillProficiencyPermission";
 import { findLatestConfirmedSkillAssessment } from "../../domain/skill/SkillAssessment";
 import { calculateSkillLevelCandidate } from "../../domain/skill/skillLevelRules";
 import type { User } from "../../domain/user/User";
+import { loadSkillEvidenceSnapshot } from "./skillEvidenceSnapshot";
 import {
 	active,
 	directoryData,
@@ -27,8 +29,34 @@ export const createSkillListUseCase =
 			(await deps.organizationRepository?.listOrganizations({
 				tenantId: input.viewer.tenantId,
 			})) ?? [];
-		const visiblePeople = users.filter(
+		const viewablePeople = users.filter(
 			(user) =>
+				canViewSkillProficiencyOf({
+					viewer: input.viewer,
+					target: user,
+					positions,
+					roles,
+				}) && user.accountStatus === "active",
+		);
+		const viewableOrganizationIds = new Set(
+			organizations
+				.filter((organization) =>
+					canViewSkillOrganization({
+						viewer: input.viewer,
+						organizationId: organization.organizationId,
+						people: users,
+						positions,
+						roles,
+					}),
+				)
+				.map((organization) => organization.organizationId),
+		);
+		const filterIsViewable =
+			input.organizationId === null ||
+			viewableOrganizationIds.has(input.organizationId);
+		const visiblePeople = viewablePeople.filter(
+			(user) =>
+				filterIsViewable &&
 				(input.organizationId === null ||
 					user.userOrganizationPositions.some(
 						(position) => position.organizationId === input.organizationId,
@@ -40,77 +68,84 @@ export const createSkillListUseCase =
 					roles,
 				}),
 		);
-		const people = [];
-		for (const person of visiblePeople) {
-			const levels = [];
-			for (const skill of skills) {
-				const works = (
-					await deps.skillRepository.listSkillWorks({
-						tenantId: input.viewer.tenantId,
-						skillId: skill.skillId,
-					})
-				).filter((work) => work.linkStatus === "linked");
-				const occurrence =
-					(await deps.skillWorkOccurrenceRepository?.listSkillWorkOccurrences({
-						tenantId: input.viewer.tenantId,
-						workIds: works.map((work) => work.workId),
-					})) ?? [];
-				const latest = findLatestConfirmedSkillAssessment({
-					assessments:
-						(await deps.skillAssessmentRepository?.listSkillAssessments({
-							tenantId: input.viewer.tenantId,
-							skillId: skill.skillId,
-						})) ?? [],
-					skillId: skill.skillId,
-					assessedUserId: person.userId,
-				});
-				const evidence = {
-					occurrenceCount: occurrence.filter(
-						(item) => item.workerUserId === person.userId,
-					).length,
-					personMedianDurationSeconds: null,
-					referenceDurationSeconds: null,
-					hasReadCurrentManual: false,
-					hasSharedManual: false,
-				};
-				levels.push({
-					skillId: skill.skillId,
-					confirmedLevel: latest?.skillLevel ?? null,
-					candidateLevel: calculateSkillLevelCandidate(evidence),
-					occurrenceCount: evidence.occurrenceCount,
-					medianDurationSeconds: evidence.personMedianDurationSeconds,
-				});
-			}
-			people.push({
+		const snapshot = await loadSkillEvidenceSnapshot(
+			deps,
+			input.viewer,
+			skills,
+			visiblePeople,
+		);
+		const people = visiblePeople.map((person) => {
+			const selectedPosition =
+				input.organizationId === null
+					? person.userOrganizationPositions[0]
+					: person.userOrganizationPositions.find(
+							(position) => position.organizationId === input.organizationId,
+						);
+			return {
 				userId: person.userId,
 				userName: person.displayName,
-				organizationId:
-					person.userOrganizationPositions[0]?.organizationId ?? null,
+				organizationId: selectedPosition?.organizationId ?? "",
 				organizationName:
 					organizations.find(
 						(organization) =>
-							organization.organizationId ===
-							person.userOrganizationPositions[0]?.organizationId,
-					)?.organizationName ?? null,
-				levels,
-			});
-		}
+							organization.organizationId === selectedPosition?.organizationId,
+					)?.organizationName ?? "",
+				levels: skills.map((skill) => {
+					const evidence = snapshot.evidenceBySkillAndUser.get(
+						`${skill.skillId}:${person.userId}`,
+					);
+					const confirmed = findLatestConfirmedSkillAssessment({
+						assessments: snapshot.assessments,
+						skillId: skill.skillId,
+						assessedUserId: person.userId,
+					});
+					return {
+						skillId: skill.skillId,
+						confirmedLevel: confirmed?.skillLevel ?? null,
+						candidateLevel: evidence
+							? calculateSkillLevelCandidate(evidence)
+							: null,
+						occurrenceCount: evidence?.occurrenceCount ?? 0,
+						medianDurationSeconds:
+							evidence?.personMedianDurationSeconds ?? null,
+					};
+				}),
+			};
+		});
 		return {
 			status: "ok" as const,
-			skills:
-				deps.userDirectory === undefined
-					? []
-					: skills.map((skill) => ({
+			skills: skills.map((skill) => {
+				const confirmedPeople = visiblePeople.filter(
+					(person) =>
+						(findLatestConfirmedSkillAssessment({
+							assessments: snapshot.assessments,
 							skillId: skill.skillId,
-							skillName: skill.skillName,
-							independentPersonCount: 0,
-							manual: null,
-						})),
+							assessedUserId: person.userId,
+						})?.skillLevel ?? 0) >= 3,
+				);
+				const manual = snapshot.manualBySkillId.get(skill.skillId);
+				return {
+					skillId: skill.skillId,
+					skillName: skill.skillName,
+					independentPersonCount: confirmedPeople.length,
+					manual:
+						manual === null || manual === undefined
+							? null
+							: {
+									manualId: manual.manualId,
+									manualVersionNumber: manual.manualVersionNumber,
+								},
+				};
+			}),
 			people,
-			organizations: organizations.map((organization) => ({
-				organizationId: organization.organizationId,
-				organizationName: organization.organizationName,
-			})),
+			organizations: organizations
+				.filter((organization) =>
+					viewableOrganizationIds.has(organization.organizationId),
+				)
+				.map((organization) => ({
+					organizationId: organization.organizationId,
+					organizationName: organization.organizationName,
+				})),
 			canManageProficiency: canRegisterSkill({ viewer: input.viewer, roles }),
 			canExportProficiency: canExportProficiency({
 				viewer: input.viewer,

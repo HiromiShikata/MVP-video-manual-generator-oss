@@ -115,6 +115,18 @@ export class D1ManualRepository implements ManualRepository {
 		return result.results.map(mapManualVersion);
 	}
 
+	async listManualVersionsByTenantId(input: {
+		tenantId: string;
+	}): Promise<ManualVersion[]> {
+		const result = await this.db
+			.prepare(
+				"SELECT mv.manual_id, mv.manual_version_number, mv.created_at, mv.artifact_kinds FROM manual_versions mv INNER JOIN manuals m ON m.manual_id = mv.manual_id INNER JOIN works w ON w.work_id = m.work_id INNER JOIN work_analyses wa ON wa.work_analysis_id = w.work_analysis_id WHERE wa.tenant_id = ? ORDER BY mv.manual_id, mv.manual_version_number",
+			)
+			.bind(input.tenantId)
+			.all<ManualVersionRow>();
+		return result.results.map(mapManualVersion);
+	}
+
 	async saveManualVersion(version: ManualVersion): Promise<void> {
 		await this.db
 			.prepare(
