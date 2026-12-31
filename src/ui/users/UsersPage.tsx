@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { EmptyListLine, useEmptyStateFlag } from "../EmptyListLine";
+import { SingleLineName } from "../object-table/SingleLineName";
 import { UserEditDialog } from "./UserEditDialog";
 export type UserRow = {
 	userId?: string;
@@ -275,7 +276,7 @@ export function UsersPage({
 										data-label="名前"
 										className="flex justify-between gap-4 px-4 py-2 before:shrink-0 before:font-normal before:text-neutral-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-4 md:before:hidden font-medium"
 									>
-										{user.displayName}
+										<SingleLineName name={user.displayName} />
 									</td>
 									<td
 										data-label="メールアドレス"

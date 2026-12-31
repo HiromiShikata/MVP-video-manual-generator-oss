@@ -7,6 +7,7 @@ import {
 	framedTableHeaderRowClassName,
 	framedTableWrapperClassName,
 } from "../object-table/framedTableClasses";
+import { SingleLineName } from "../object-table/SingleLineName";
 import type { TenantOption } from "../users/UsersPage";
 export type PositionRow = {
 	positionId: string;
@@ -141,7 +142,7 @@ export function PositionsPage({
 									className={framedTableBodyRowClassName}
 								>
 									<td className={framedTableBodyCellClassName}>
-										{position.positionName}
+										<SingleLineName name={position.positionName ?? ""} />
 									</td>
 									<td className={framedTableBodyCellClassName}>
 										{position.positionRank}
@@ -162,7 +163,9 @@ export function PositionsPage({
 					<tbody>
 						{positions.map((position) => (
 							<tr key={position.positionId}>
-								<td>{position.positionName}</td>
+								<td>
+									<SingleLineName name={position.positionName ?? ""} />
+								</td>
 								<td>{position.positionRank}</td>
 							</tr>
 						))}

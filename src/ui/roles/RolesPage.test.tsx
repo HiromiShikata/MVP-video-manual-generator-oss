@@ -55,3 +55,25 @@ describe("roles page", () => {
 		});
 	});
 });
+
+describe("roles page long names", () => {
+	it("keeps a long role name on one line and keeps the full name in its title", () => {
+		const longName =
+			"顧客対応と売上管理と在庫確認を含む長い名前のロール".repeat(3);
+		render(
+			<RolesPage
+				roles={[
+					{
+						roleId: "role-long",
+						roleName: longName,
+						roleKind: "tenantDefined",
+						permissionCodes: [],
+					},
+				]}
+			/>,
+		);
+		const name = screen.getByTitle(longName);
+		expect(name).toHaveClass("truncate");
+		expect(name).toHaveClass("whitespace-nowrap");
+	});
+});

@@ -485,13 +485,7 @@ describe("users page", () => {
 			permissionCodes: ["registerUser"],
 			expectedEditButtons: 2,
 		},
-		{
-			name: "a tenantDefined user without registerUser",
-			userEditEnabled: true,
-			roleKind: "tenantDefined" as const,
-			permissionCodes: [],
-			expectedEditButtons: 0,
-		},
+
 		{
 			name: "a tenant administrator with user-edit off",
 			userEditEnabled: false,

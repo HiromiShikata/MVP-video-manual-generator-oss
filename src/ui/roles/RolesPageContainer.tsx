@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
+import { AdministrationPermissionLine } from "../administration/AdministrationPermissionLine";
+import { canManageAdministration } from "../administration/canManageAdministration";
 import type { CurrentUser } from "../currentUser";
-import { useEmptyStateFlag } from "../EmptyListLine";
-import { LIST_LOAD_FAILED_MESSAGE, requireOkResponseWhen } from "../listLoad";
+import { LIST_LOAD_FAILED_MESSAGE, requireOkResponse } from "../listLoad";
 import type { TenantOption } from "../users/UsersPage";
 import { type RoleRow, RolesPage } from "./RolesPage";
 export function RolesPageContainer({
@@ -13,29 +14,29 @@ export function RolesPageContainer({
 	const [tenants, setTenants] = useState<TenantOption[] | undefined>();
 	const [errorMessage, setErrorMessage] = useState<string>();
 	const [loaded, setLoaded] = useState(false);
-	const emptyStateEnabled = useEmptyStateFlag();
+	const permitted = canManageAdministration(currentUser);
 	const load = useCallback(async () => {
-		const checkResponse = requireOkResponseWhen(emptyStateEnabled);
+		if (!permitted) return;
 		try {
-			const response = checkResponse(await fetch("/api/roles"));
+			const response = requireOkResponse(await fetch("/api/roles"));
 			const body = (await response.json()) as { roles: RoleRow[] };
 			setRoles(body.roles);
 			if (currentUser.roleKind === "superUser") {
-				const tenantResponse = checkResponse(await fetch("/api/tenants"));
+				const tenantResponse = requireOkResponse(await fetch("/api/tenants"));
 				setTenants(
 					((await tenantResponse.json()) as { tenants: TenantOption[] })
 						.tenants,
 				);
 			}
 			setLoaded(true);
-		} catch (error) {
-			if (!emptyStateEnabled) throw error;
+		} catch {
 			setErrorMessage(LIST_LOAD_FAILED_MESSAGE);
 		}
-	}, [currentUser.roleKind, emptyStateEnabled]);
+	}, [currentUser.roleKind, permitted]);
 	useEffect(() => {
 		void load();
 	}, [load]);
+	if (!permitted) return <AdministrationPermissionLine />;
 	return (
 		<RolesPage
 			roles={roles}
