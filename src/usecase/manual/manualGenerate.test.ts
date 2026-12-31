@@ -527,6 +527,24 @@ describe("manualGenerate", () => {
 			expect(writes).toEqual([]);
 		});
 
+		it("fails with stepSharingFrame and saves nothing when a frameless step separates two steps that share a frame", async () => {
+			const { dependencies, writes, stepWriterCalls } = createFakes({
+				recordingFrames: [frameAt(RECORDING_ID, 15)],
+				drafts: [
+					stepDraft([openStep, noFrameStep, selectStep]),
+					stepDraft([openStep, noFrameStep, selectStep]),
+				],
+				stepScenesEnabled: true,
+			});
+
+			await expect(manualGenerate(dependencies)(request)).resolves.toEqual({
+				status: "error",
+				reason: "stepSharingFrame",
+			});
+			expect(stepWriterCalls).toHaveLength(2);
+			expect(writes).toEqual([]);
+		});
+
 		it("drops a step that still has no frame after the retry and saves the other steps", async () => {
 			const { dependencies, savedDocuments, stepWriterCalls } = createFakes({
 				recordingFrames: [frameAt(RECORDING_ID, 15)],
