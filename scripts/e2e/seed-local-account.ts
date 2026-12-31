@@ -9,6 +9,7 @@ import type {
 	UserId,
 } from "../../src/domain/shared/ids";
 import type { UtcIso8601 } from "../../src/domain/shared/UtcIso8601";
+import { normalizeNameForMatch } from "../../src/domain/skill/normalizeNameForMatch";
 import {
 	e2eDisplayName,
 	e2eLoginEmail,
@@ -128,7 +129,7 @@ process.stdout.write(`
 INSERT INTO user_organizations (user_id, organization_id) VALUES ('user-e2e-owner', 'organization-e2e') ON CONFLICT DO NOTHING;
 INSERT INTO user_organizations (user_id, organization_id) VALUES ('user-e2e-person', 'organization-e2e') ON CONFLICT DO NOTHING;
 INSERT INTO skills (skill_id, tenant_id, normalized_skill_name, skill_name, created_by_user_id, created_at)
-VALUES ('${e2eSkillId}', '${tenantId}', '${e2eSkillName}', '${e2eSkillName}', 'user-e2e-owner', '2026-12-20T00:00:00.000Z');
+VALUES ('${e2eSkillId}', '${tenantId}', '${normalizeNameForMatch(e2eSkillName)}', '${e2eSkillName}', 'user-e2e-owner', '2026-12-20T00:00:00.000Z');
 INSERT INTO skill_works (skill_id, tenant_id, work_id, link_status)
 VALUES ('${e2eSkillId}', '${tenantId}', '${e2eWorkId}', 'linked');
 INSERT INTO work_occurrences (work_id, recording_id, worker_user_id, start_offset_seconds, end_offset_seconds)

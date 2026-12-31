@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { WorkSharingSessionPage } from "../work-sharing-session";
 import type { SharingSessionMode } from "../work-sharing-session/domain/WorkSharingSessionScreen";
+import type { DateDisplayZone } from "./adapter/presentation/format";
 import { SkillRequestsSections } from "./adapter/presentation/SkillRequestsSections";
 import { WorkSharingRequestInboxScreen } from "./adapter/presentation/WorkSharingRequestInboxScreen";
 import { useSkillRequestInbox } from "./adapter/repository/useSkillRequestInbox";
@@ -10,10 +11,14 @@ export const WorkSharingRequestInboxPage = ({
 	selectedWorkSharingRequestId = null,
 	onSelectWorkSharingRequest = () => {},
 	skillMapEnabled = false,
+	dateDisplayZone = "utc",
+	workNameTitles = false,
 }: {
 	selectedWorkSharingRequestId?: string | null;
 	onSelectWorkSharingRequest?: (workSharingRequestId: string) => void;
 	skillMapEnabled?: boolean;
+	dateDisplayZone?: DateDisplayZone;
+	workNameTitles?: boolean;
 }) => {
 	const [session, setSession] = useState<{
 		id: string;
@@ -26,6 +31,7 @@ export const WorkSharingRequestInboxPage = ({
 		selectedWorkSharingRequestId,
 		(id, mode, title, ended) => setSession({ id, mode, title, ended }),
 		skillMapEnabled,
+		workNameTitles,
 	);
 	const onSelectRequest = (workSharingRequestId: string) => {
 		onSelectWorkSharingRequest(workSharingRequestId);
@@ -58,6 +64,7 @@ export const WorkSharingRequestInboxPage = ({
 				onStartVoiceSharing={(id) => void repository.start(id, "voice")}
 				onStartChatSharing={(id) => void repository.start(id, "chat")}
 				onSendReply={(id, text) => void repository.sendReply(id, text)}
+				dateDisplayZone={dateDisplayZone}
 			/>
 			{skillMapEnabled ? (
 				<div className="mt-8 flex flex-col gap-4">

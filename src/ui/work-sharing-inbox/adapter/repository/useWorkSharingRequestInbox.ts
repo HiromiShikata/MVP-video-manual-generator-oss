@@ -3,10 +3,11 @@ import type {
 	WorkSharingRequestDetail,
 	WorkSharingRequestInboxItem,
 } from "../../domain/WorkSharingRequestInbox";
+import {
+	toWorkSharingRequestInboxItem,
+	type WorkSharingRequestRecord,
+} from "./workSharingRequestInboxItem";
 
-type WorkSharingRequestRecord = Omit<WorkSharingRequestInboxItem, "title"> & {
-	workId: string;
-};
 type SelectedWorkSharingRequestDetail = Omit<
 	WorkSharingRequestDetail,
 	"requestText" | "title"
@@ -31,6 +32,15 @@ const fetchJson = async (url: string, init?: RequestInit): Promise<unknown> => {
 	return response.json();
 };
 
+const workLabelOf = (
+	detail: { workId: string; workName?: string },
+	workNames: Record<string, string>,
+	workNameTitles: boolean,
+): string =>
+	workNameTitles
+		? (detail.workName ?? "")
+		: (detail.workName ?? workNames[detail.workId] ?? detail.workId);
+
 export const useWorkSharingRequestInbox = (
 	selectedWorkSharingRequestId: string | null,
 	onSessionStarted: (
@@ -40,6 +50,9 @@ export const useWorkSharingRequestInbox = (
 		ended: boolean,
 	) => void,
 	skillMapEnabled = false,
+	// true when the skill-map flag is on: titles come from the server's workName.
+	// false keeps the titles of the work list, as before the flag existed.
+	workNameTitles = false,
 ) => {
 	const [items, setItems] = useState<WorkSharingRequestInboxItem[]>([]);
 	const [loaded, setLoaded] = useState(false);
@@ -51,14 +64,20 @@ export const useWorkSharingRequestInbox = (
 	const selectedDetailIdRef = useRef<string | null>(null);
 	const load = useCallback(async () => {
 		try {
-			const requestBody = await fetchJson("/api/work-sharing-requests");
+			const requests = (await fetchJson(
+				"/api/work-sharing-requests",
+			)) as WorkSharingRequestRecord[];
+			if (workNameTitles) {
+				setItems(requests.map(toWorkSharingRequestInboxItem));
+				setLoaded(true);
+				return;
+			}
 			let workBody: unknown = { rows: [] };
 			try {
 				workBody = await fetchJson("/api/works");
 			} catch {
 				workBody = { rows: [] };
 			}
-			const requests = requestBody as WorkSharingRequestRecord[];
 			const rows = (workBody as WorkListResponse).rows ?? [];
 			const names = Object.fromEntries(
 				rows.map((row) => [row.workId, row.workName]),
@@ -77,24 +96,21 @@ export const useWorkSharingRequestInbox = (
 		} catch (error) {
 			setErrorMessage(error instanceof Error ? error.message : String(error));
 		}
-	}, []);
+	}, [workNameTitles]);
 	const derivedSelectedDetail = useMemo<WorkSharingRequestDetail | null>(
 		() =>
 			selectedDetail === null
 				? null
 				: {
 						...selectedDetail,
-						title:
-							selectedDetail.workName ??
-							workNames[selectedDetail.workId] ??
-							selectedDetail.workId,
+						title: workLabelOf(selectedDetail, workNames, workNameTitles),
 						requestText:
 							selectedDetail.requestText ??
 							(skillMapEnabled
-								? `「${selectedDetail.workName ?? workNames[selectedDetail.workId] ?? selectedDetail.workId}」の手順を共有してください。見込みは ${selectedDetail.estimatedRequiredMinutes} 分です。`
-								: `${selectedDetail.workName ?? workNames[selectedDetail.workId] ?? selectedDetail.workId}について、${selectedDetail.estimatedRequiredMinutes}分の手順を共有してください。`),
+								? `「${workLabelOf(selectedDetail, workNames, workNameTitles)}」の手順を共有してください。見込みは ${selectedDetail.estimatedRequiredMinutes} 分です。`
+								: `${workLabelOf(selectedDetail, workNames, workNameTitles)}について、${selectedDetail.estimatedRequiredMinutes}分の手順を共有してください。`),
 					},
-		[selectedDetail, skillMapEnabled, workNames],
+		[selectedDetail, skillMapEnabled, workNames, workNameTitles],
 	);
 	useEffect(() => {
 		void load();
@@ -104,7 +120,7 @@ export const useWorkSharingRequestInbox = (
 		try {
 			const body = (await fetchJson(
 				`/api/work-sharing-requests/${encodeURIComponent(workSharingRequestId)}`,
-			)) as WorkSharingRequestRecord & {
+			)) as Omit<WorkSharingRequestRecord, "workName"> & {
 				requestText?: string;
 				recordingClips?: WorkSharingRequestDetail["recordingClips"];
 				workStatistics?: WorkSharingRequestDetail["workStatistics"];

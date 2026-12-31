@@ -24,9 +24,7 @@ export const createSkillCreateUseCase =
 			if (tenantId !== input.viewer.tenantId)
 				return { status: "badRequest" as const, reason: "unknownWork" };
 		}
-		const normalizedSkillName = normalizeNameForMatch(
-			input.skillName,
-		).toLocaleLowerCase();
+		const normalizedSkillName = normalizeNameForMatch(input.skillName);
 		const existing = await deps.skillRepository.findSkillByNormalizedName({
 			tenantId: input.viewer.tenantId,
 			normalizedSkillName,
