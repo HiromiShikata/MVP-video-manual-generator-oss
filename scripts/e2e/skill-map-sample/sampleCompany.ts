@@ -1,6 +1,6 @@
 import { normalizeNameForMatch } from "../../../src/domain/skill/normalizeNameForMatch";
 
-export const sampleCompanyName = "サンプル株式会社";
+export const sampleCompanyName = "サンプルデータ（サンプル株式会社）";
 export const sampleTenantId = "tenant-sample";
 export const sampleLoginPassword = "sample-login-password-0001";
 export const sampleLoginEmailDomain = "example.invalid";

@@ -38,6 +38,18 @@ it("writes instants that all fall between 09:00 and 17:59 in Tokyo time, having 
 	expect(outsideOfficeHours).toEqual([]);
 });
 
+it("labels the sample tenant name as sample data in the tenant insert", () => {
+	const tenantStatement = statements.find((statement) =>
+		statement.query.startsWith("INSERT INTO tenants"),
+	);
+	expect(tenantStatement).toBeDefined();
+	expect(
+		tenantStatement?.values.some(
+			(value) => typeof value === "string" && value.includes("サンプルデータ"),
+		),
+	).toBe(true);
+});
+
 it("writes no statement value containing a semicolon, having checked at least one value", () => {
 	const valuesWithSemicolon = values.filter(
 		(value) => typeof value === "string" && value.includes(";"),
