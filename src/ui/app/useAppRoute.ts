@@ -9,7 +9,11 @@ import {
 export const useAppRoute = (): {
 	activeRoute: RouteCode;
 	activeDetailId: string | null;
-	navigateTo: (code: RouteCode, detailId?: string | null) => void;
+	navigateTo: (
+		code: RouteCode,
+		detailId?: string | null,
+		options?: { replace?: boolean },
+	) => void;
 } => {
 	const [activeAppRoute, setActiveAppRoute] = useState<AppRoute>(() =>
 		routeOfPathname(window.location.pathname),
@@ -30,7 +34,11 @@ export const useAppRoute = (): {
 		window.addEventListener("popstate", handlePopState);
 		return () => window.removeEventListener("popstate", handlePopState);
 	}, []);
-	const navigateTo = (code: RouteCode, detailId?: string | null) => {
+	const navigateTo = (
+		code: RouteCode,
+		detailId?: string | null,
+		options?: { replace?: boolean },
+	) => {
 		const nextAppRoute: AppRoute = {
 			code,
 			detailId: detailId ?? null,
@@ -40,11 +48,10 @@ export const useAppRoute = (): {
 			nextAppRoute.detailId === activeAppRoute.detailId
 		)
 			return;
-		window.history.pushState(
-			{},
-			"",
-			routePathOf(nextAppRoute.code, nextAppRoute.detailId),
-		);
+		const nextPath = routePathOf(nextAppRoute.code, nextAppRoute.detailId);
+		if (options?.replace === true)
+			window.history.replaceState({}, "", nextPath);
+		else window.history.pushState({}, "", nextPath);
 		setActiveAppRoute(nextAppRoute);
 	};
 	return {
