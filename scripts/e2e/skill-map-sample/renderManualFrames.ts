@@ -1,6 +1,3 @@
-// Renders the four drawn clerical screens of manuals.html (the design file, given as the argument) to
-// the JPEG frames the invoice manual's steps refer to. Run once when the drawing changes:
-// pnpm exec tsx scripts/e2e/skill-map-sample/renderManualFrames.ts <path to manuals.html>
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -8,7 +5,6 @@ import { chromium } from "@playwright/test";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const framesDirectory = join(here, "manual-frames");
-// Step offsets in seconds, in the order of the four `.mk` screens of manuals.html.
 const stepOffsetSeconds = [10, 70, 130, 190];
 
 mkdirSync(framesDirectory, { recursive: true });

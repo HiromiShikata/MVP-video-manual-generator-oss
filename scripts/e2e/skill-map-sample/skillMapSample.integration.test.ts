@@ -24,16 +24,12 @@ import {
 
 type Proxy = PlatformProxy<{ DB: D1SkillDatabase }>;
 let proxy: Proxy;
-// One D1 batch per SQL text: the seed is hundreds of statements, and a round trip per statement
-// exceeds the hook timeout on a loaded host.
-const runSql = async (sql: string) => {
-	const statements = sql
+const toStatements = (sql: string) =>
+	sql
 		.split(";")
 		.map((part) => part.trim())
 		.filter((part) => part.length > 0)
 		.map((statement) => proxy.env.DB.prepare(statement));
-	await proxy.env.DB.batch(statements);
-};
 const persistDirectory = mkdtempSync(join(tmpdir(), "skill-map-sample-"));
 const migrationDirectory = join(process.cwd(), "migrations");
 
@@ -42,14 +38,18 @@ beforeAll(async () => {
 		environment: "staging",
 		persist: { path: persistDirectory },
 	});
-	for (const migrationFile of readdirSync(migrationDirectory)
+	const migrationStatements = readdirSync(migrationDirectory)
 		.filter((fileName) => fileName.endsWith(".sql"))
-		.sort())
-		await runSql(readFileSync(join(migrationDirectory, migrationFile), "utf8"));
+		.sort()
+		.flatMap((migrationFile) =>
+			toStatements(
+				readFileSync(join(migrationDirectory, migrationFile), "utf8"),
+			),
+		);
 	const passwordHash = await hashPassword(sampleLoginPassword);
-	// Each chunk is one multi-statement exec, so the seed costs a handful of round trips.
-	for (const chunk of buildSkillMapSampleSqlChunks(passwordHash))
-		await runSql(chunk);
+	const seedStatements =
+		buildSkillMapSampleSqlChunks(passwordHash).flatMap(toStatements);
+	await proxy.env.DB.batch([...migrationStatements, ...seedStatements]);
 });
 
 afterAll(async () => {
@@ -83,8 +83,6 @@ const fetchWithViewer = (path: string) =>
 		viewerResolver: async () => supervisorViewer,
 	} as never);
 
-// Expectations are the spec rule (docs: 習熟度の段階) applied to the raw sample rows. Nothing here is
-// stored: the server computes its own values from the same rows and must agree with these.
 const median = (values: number[]): number | null => {
 	if (values.length === 0) return null;
 	const sorted = [...values].sort((first, second) => first - second);
@@ -110,7 +108,6 @@ const referenceSecondsOf = (
 	);
 	if (sharerDurations.length < 3) return null;
 	const reference = median(sharerDurations);
-	// The sample is built so that the sharers' median is the design's base; a mismatch is a sample bug.
 	expect(reference).toBe(baseMinutes * 60);
 	return reference;
 };
@@ -165,7 +162,6 @@ const organizations = [
 ];
 
 describe("skill map sample company on a fresh local D1", () => {
-	// One list per organization filter, so every request stays inside the per-test timeout.
 	it.each(organizations)(
 		"lists the people of $organizationKey with their confirmed and candidate levels",
 		async ({ organizationId, organizationKey }) => {
@@ -192,7 +188,6 @@ describe("skill map sample company on a fresh local D1", () => {
 				canManageProficiency: boolean;
 				organizations: { organizationId: string; organizationName: string }[];
 			};
-			// The contract does not fix the order of the skills, so the names are compared sorted.
 			expect(body.skills.map((skill) => skill.skillName).sort()).toEqual(
 				skills.map((skill) => skill.name).sort(),
 			);
@@ -213,7 +208,6 @@ describe("skill map sample company on a fresh local D1", () => {
 				const listed = body.skills.find(
 					(item) => item.skillId === skillId(skill.key),
 				);
-				// The count under a column is over the people this list shows, the organization filter included.
 				const independent = members.filter(
 					(entry) => (entry.cells[skillIndex]?.c ?? 0) >= 3,
 				).length;
@@ -276,7 +270,6 @@ describe("skill map sample company on a fresh local D1", () => {
 					reference,
 					skill.manual !== null,
 				);
-				// The detail carries the confirmed assessment itself; the list carries only its level.
 				expect(person, `${entry.userId} ${skill.key}`).toMatchObject({
 					...expected,
 					confirmed:

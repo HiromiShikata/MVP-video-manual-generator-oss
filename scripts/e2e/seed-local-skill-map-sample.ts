@@ -1,6 +1,3 @@
-// Writes the skill map sample company for a disposable local D1 and R2 into an output directory:
-// seed.sql for `wrangler d1 execute --local`, and r2/ plus manifest.tsv for `wrangler r2 object put --local`.
-// The shell runner seed-local-skill-map-sample.sh applies them; this script never talks to a remote.
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";

@@ -1,9 +1,3 @@
-// Fictional company for the skill map sample data. Every person, name and value here is invented
-// for a disposable local database; the sample login password is never used outside that database.
-//
-// The rows are recordings, analyses, works, occurrences, sharing sessions, manuals with versions,
-// readings, questions and assessments. Candidates, medians and reference durations are not written
-// anywhere: the server calculates them from these rows.
 import { normalizeNameForMatch } from "../../../src/domain/skill/normalizeNameForMatch";
 
 export const sampleCompanyName = "サンプル株式会社";
@@ -21,15 +15,11 @@ export type SampleStatement = {
 
 export type SampleObject = {
 	key: string;
-	// Relative to the repository root, or raw text written as the object body.
 	source: { file: string } | { text: string };
 };
 
 export type SampleLevel = 1 | 2 | 3 | 4;
 
-// c: confirmed level, cd: confirmed date, n: recordings of the skill's work, m: median minutes,
-// last: date of the newest recording, read: date the viewer-facing manual version was read (null: unread),
-// shared: this person answered a skill sharing request (the sharer of the skill).
 export type Cell = {
 	c?: SampleLevel;
 	cd?: string;
@@ -47,13 +37,6 @@ type Person = {
 	cells: Cell[];
 };
 
-// Index of each cell is the skill index in `skills` below.
-// Corrections against the design sample, each because the server rule needs it:
-// - tanaka/0 m 10 -> 12, ito/0 m 9 -> 12: the reference of 請求書の登録 is the median of the sharers' durations, 12 minutes.
-// - sato/1 m 7 -> 9: the reference of 経費精算の確認 is 9 minutes, from its only sharer.
-// - sato/2 and hayashi/2 are sharers of 勤怠の締め (m 25, two recordings each): the design had no sharer there, so no reference existed.
-// - shimizu/3 m 5 -> 6: the reference of 備品の発注 is 6 minutes.
-// - hayashi/4 m 20 -> 18 and shimizu/4 m 25 -> 18, shimizu/4 shared: the reference of 入金の消込 is 18 minutes from three or more sharer recordings.
 export const people: Person[] = [
 	{
 		key: "sato",
@@ -272,9 +255,9 @@ export const supervisor = {
 
 type Analysis = { key: "A" | "B" | "C"; analyzedAt: string };
 export const analyses: Analysis[] = [
-	{ key: "A", analyzedAt: "2026-12-28T00:00:00.000Z" },
-	{ key: "B", analyzedAt: "2026-12-29T00:00:00.000Z" },
-	{ key: "C", analyzedAt: "2026-12-30T00:00:00.000Z" },
+	{ key: "A", analyzedAt: "2026-12-28T03:00:00.000Z" },
+	{ key: "B", analyzedAt: "2026-12-29T03:00:00.000Z" },
+	{ key: "C", analyzedAt: "2026-12-30T03:00:00.000Z" },
 ];
 
 type SampleWork = {
@@ -288,7 +271,6 @@ type ManualDefinition = {
 	workId: string;
 	versionCount: number;
 	steps: { instruction: string; offsetSeconds: number }[];
-	// Index of the person in `people` who recorded the scene, and the index of that person's recording.
 	sceneOwnerIndex: number;
 	sceneRecordingIndex: number;
 };
@@ -445,8 +427,6 @@ export const skills: Skill[] = [
 	},
 ];
 
-// Recording i of a person with median m and n recordings lasts m + 2i - (n - 1) minutes, so the
-// median is m and the shortest is the first. Sorted ascending, so index 0 is the shortest.
 export const recordingMinutes = (
 	recordingCount: number,
 	medianMinutes: number,
@@ -494,8 +474,6 @@ export const recordingRows = (): RecordingRow[] => {
 			if (cell?.n === undefined || cell.n === 0 || cell.m === undefined) return;
 			const minutes = recordingMinutes(cell.n, cell.m);
 			minutes.forEach((durationMinutes, recordingIndex) => {
-				// Each recording goes to the skill's work of its analysis; the invoice skill splits its
-				// recordings between its two works, the others have one work.
 				const work = skill.works[recordingIndex % skill.works.length];
 				const lastDate = cell.last ?? "2026/12/30";
 				rows.push({
@@ -535,14 +513,13 @@ export const sampleRoleIds = {
 	hr: "role-sample-hr",
 };
 
-// Builds every statement of the sample company with bound values, in insertion order.
 export const buildSkillMapSampleStatements = (
 	passwordHash: string,
 ): SampleStatement[] => {
 	const statements: SampleStatement[] = [];
 	const add = (query: string, values: (string | number | null)[]) =>
 		statements.push(stmt(query, values));
-	const createdAt = "2026-12-15T00:00:00.000Z";
+	const createdAt = "2026-12-15T01:00:00.000Z";
 
 	add("INSERT INTO tenants (tenant_id, tenant_name) VALUES (?, ?)", [
 		sampleTenantId,
@@ -794,7 +771,6 @@ export const buildSkillMapSampleStatements = (
 		});
 	});
 
-	// The sharers of each skill answered a skill sharing request through a work sharing session that ended.
 	skills.forEach((skill, skillIndex) => {
 		people.forEach((person) => {
 			const cell = person.cells[skillIndex];
@@ -838,8 +814,6 @@ export const buildSkillMapSampleStatements = (
 		});
 	});
 
-	// One work sharing request still unanswered, so the requests screen of the supervisor shows a request.
-	// Its work must be one the works list names (analyzed works only), otherwise the screen shows the raw work id.
 	add(
 		"INSERT INTO work_sharing_requests (work_sharing_request_id, recipient_user_id, work_id, delivered_at, estimated_required_minutes, request_status) VALUES (?, ?, ?, ?, ?, ?)",
 		[
@@ -852,7 +826,6 @@ export const buildSkillMapSampleStatements = (
 		],
 	);
 
-	// Self report of 林 翔太 for 入金の消込, the same level as the design shows.
 	add(
 		"INSERT INTO skill_assessments (skill_assessment_id, tenant_id, skill_id, assessed_user_id, assessor_user_id, assessment_kind, skill_level, comment_text, assessed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		[
@@ -881,13 +854,12 @@ export const buildSkillMapSampleStatements = (
 				[
 					manual.manualId,
 					version,
-					dateAt("2026/12/01", manual.versionCount - version, "00:00:00"),
+					dateAt("2026/12/01", manual.versionCount - version, "01:00:00"),
 					'["document"]',
 				],
 			);
 	}
 
-	// Readings of the current version, one per person who read it. The version rows exist above.
 	for (const [skillIndex, skill] of skills.entries()) {
 		if (skill.manual === null) continue;
 		for (const person of people) {
@@ -1000,9 +972,6 @@ const sqlLiteral = (value: string | number | null): string => {
 	return `'${value.replaceAll("'", "''")}'`;
 };
 
-// The same statements as SQL text in chunks, each chunk one multi-statement exec for a local D1.
-// Consecutive inserts into one table become one multi-row INSERT, so the seed costs a few
-// round trips; the row order and the foreign-key order are unchanged.
 export const buildSkillMapSampleSqlChunks = (
 	passwordHash: string,
 	chunkSize = 40,
@@ -1016,8 +985,6 @@ export const buildSkillMapSampleSqlChunks = (
 			);
 		},
 	);
-	// Rows of one table are grouped in the order each table first appears. A child table first
-	// appears after its parent table in the statement list, so the parents are inserted first.
 	const groups = new Map<string, string[]>();
 	for (const literal of literalStatements) {
 		const valuesAt = literal.indexOf(" VALUES ");
@@ -1043,8 +1010,6 @@ export const buildSkillMapSampleSqlChunks = (
 	return chunks;
 };
 
-// Objects for the R2 bucket: the manual documents, the four drawn frames of the invoice manual, and
-// one recording video per recording. The frames are the rendered screens of manuals.html.
 export const buildSkillMapSampleObjects = (): SampleObject[] => {
 	const objects: SampleObject[] = [];
 	for (const skill of skills) {
