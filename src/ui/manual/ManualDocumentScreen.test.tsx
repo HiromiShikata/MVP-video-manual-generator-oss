@@ -167,9 +167,10 @@ describe("ManualDocumentScreen", () => {
 		);
 		const image = screen.getByRole("img", { name: "取引一覧を開く" });
 		const contentLayout = image.closest("div.grid");
-		expect(image.className).toMatch(
-			/(?:lg:)?(?:min-w|w|basis)-\[(?:5[6-9]\d|[6-9]\d\d|\d{4,})px\]/,
-		);
+		expect(image.classList.contains("w-full")).toBe(true);
+		expect(
+			Array.from(image.classList).some((token) => token.includes("min-w-[")),
+		).toBe(false);
 		expect(contentLayout?.className).toContain("lg:grid-cols-1");
 		expect(container.querySelector("aside")?.className).toContain("w-full");
 	});

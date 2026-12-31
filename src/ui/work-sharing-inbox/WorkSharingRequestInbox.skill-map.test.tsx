@@ -95,19 +95,32 @@ describe("WorkSharingRequestInboxPage with the skill-map flag on", () => {
 			.getAllByRole("row")
 			.find((candidate) => candidate.textContent?.includes("経費精算の確認"));
 		expect(row).toBeDefined();
+		const hasClassToken = (element: Element | null, token: string) =>
+			element?.classList.contains(token) ?? false;
+		for (const header of screen.getAllByRole("columnheader")) {
+			expect(hasClassToken(header, "whitespace-nowrap")).toBe(true);
+		}
+		for (const cell of (row as HTMLElement).querySelectorAll("td[data-label]")) {
+			expect(hasClassToken(cell, "before:whitespace-nowrap")).toBe(true);
+		}
+		for (const cell of [
+			within(row as HTMLElement).getByText("林 翔太").closest("td"),
+			within(row as HTMLElement).getByText("2026/12/14").closest("td"),
+		]) {
+			expect(hasClassToken(cell, "whitespace-nowrap")).toBe(true);
+		}
 		for (const cell of [
 			within(row as HTMLElement)
 				.getByText("経費精算の確認")
 				.closest("td"),
 			within(row as HTMLElement)
-				.getByText("林 翔太")
+				.getByText("3 立替の上限の確認")
 				.closest("td"),
 			within(row as HTMLElement)
-				.getByText("2026/12/14")
+				.getByText("立替の上限を超えたとき、どこに申請するか")
 				.closest("td"),
-			...Array.from((row as HTMLElement).querySelectorAll("td[data-label]")),
 		]) {
-			expect(cell?.className).toContain("whitespace-nowrap");
+			expect(hasClassToken(cell, "whitespace-nowrap")).toBe(false);
 		}
 	});
 });
