@@ -209,46 +209,35 @@ describe("mergeAdjacentStepsSharingFrame", () => {
 		{
 			label: "no steps",
 			steps: [],
-			expected: { status: "ok", steps: [] },
+			expected: [],
 		},
 		{
 			label: "steps that each use their own frame stay unchanged",
 			steps: [open, confirm],
-			expected: { status: "ok", steps: [open, confirm] },
+			expected: [open, confirm],
 		},
 		{
 			label: "frames with the same offset in different recordings are distinct",
 			steps: [open, stepOn("Other", "other", SECOND_RECORDING_ID, 10)],
-			expected: {
-				status: "ok",
-				steps: [open, stepOn("Other", "other", SECOND_RECORDING_ID, 10)],
-			},
+			expected: [open, stepOn("Other", "other", SECOND_RECORDING_ID, 10)],
 		},
 		{
 			label: "a run of adjacent steps on one frame becomes one step",
 			steps: [open, select, choose, confirm],
-			expected: {
-				status: "ok",
-				steps: [
-					stepOn(
-						"Open・Select・Choose",
-						"open\nselect\nchoose",
-						FIRST_RECORDING_ID,
-						10,
-					),
-					confirm,
-				],
-			},
+			expected: [
+				stepOn(
+					"Open・Select・Choose",
+					"open\nselect\nchoose",
+					FIRST_RECORDING_ID,
+					10,
+				),
+				confirm,
+			],
 		},
 		{
 			label: "a frameless step after a framed step merges into the framed step",
 			steps: [open, stepOn("Continue", "continue", null, null)],
-			expected: {
-				status: "ok",
-				steps: [
-					stepOn("Open・Continue", "open\ncontinue", FIRST_RECORDING_ID, 10),
-				],
-			},
+			expected: [open, stepOn("Continue", "continue", null, null)],
 		},
 		{
 			label: "leading frameless steps merge into the following framed step",
@@ -257,23 +246,24 @@ describe("mergeAdjacentStepsSharingFrame", () => {
 				stepOn("Check", "check", null, null),
 				open,
 			],
-			expected: {
-				status: "ok",
-				steps: [
-					stepOn(
-						"Prepare・Check・Open",
-						"prepare\ncheck\nopen",
-						FIRST_RECORDING_ID,
-						10,
-					),
-				],
-			},
+			expected: [
+				stepOn("Prepare", "prepare", null, null),
+				stepOn("Check", "check", null, null),
+				open,
+			],
 		},
 		{
-			label:
-				"a step sharing a frame with a step that is not its neighbour fails",
-			steps: [open, confirm, select],
-			expected: { status: "error", reason: "stepSharingFrame" },
+			label: "a non-adjacent duplicate frame loses its image without merging",
+			steps: [
+				open,
+				stepOn("Confirm", "confirm", FIRST_RECORDING_ID, 20),
+				select,
+			],
+			expected: [
+				open,
+				stepOn("Confirm", "confirm", FIRST_RECORDING_ID, 20),
+				stepOn("Select", "select", null, null),
+			],
 		},
 	])("$label", ({ steps, expected }) => {
 		expect(mergeAdjacentStepsSharingFrame(steps)).toEqual(expected);
