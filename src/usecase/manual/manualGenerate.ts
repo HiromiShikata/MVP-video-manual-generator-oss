@@ -359,25 +359,24 @@ export const manualGenerate =
 			if (!stepScenesEnabled) {
 				if (draft.steps.some((step) => !isStepInsideOccurrences(step, source)))
 					return { status: "error", reason: "stepOutsideOccurrence" };
-			} else if (frames !== undefined) {
-				draft = {
-					...draft,
-					steps: draft.steps.map((step) =>
-						step.sceneRecordingId === null ||
-						step.sceneRecordingOffsetSeconds === null ||
-						(isStepInsideOccurrences(step, source) &&
-							isStepOnSuppliedFrame(step, frames))
-							? step
-							: {
-									...step,
-									sceneRecordingId: null,
-									sceneRecordingOffsetSeconds: null,
-								},
-					),
-				};
 			}
 		}
 		if (stepScenesEnabled) {
+			draft = {
+				...draft,
+				steps: draft.steps.map((step) =>
+					step.sceneRecordingId === null ||
+					step.sceneRecordingOffsetSeconds === null ||
+					(isStepInsideOccurrences(step, source) &&
+						(frames === undefined || isStepOnSuppliedFrame(step, frames)))
+						? step
+						: {
+								...step,
+								sceneRecordingId: null,
+								sceneRecordingOffsetSeconds: null,
+							},
+				),
+			};
 			if (draft.steps.some(invalidStepHeading))
 				return { status: "error", reason: "document_emptyHeading" };
 			const merged = mergeAdjacentStepsSharingFrame(draft.steps);
