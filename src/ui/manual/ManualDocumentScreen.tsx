@@ -143,7 +143,7 @@ export function ManualDocumentScreen({
 					本人の声
 				</button>
 			</div>
-			<div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+			<div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_256px]">
 				<div className="flex flex-col gap-8">
 					<section className="flex flex-col gap-2 rounded-md border border-neutral-200 bg-white p-4 text-sm">
 						{prerequisites.length > 0 ? (

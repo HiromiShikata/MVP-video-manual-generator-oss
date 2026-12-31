@@ -90,6 +90,10 @@ test("manual route follows the manual feature flag", async ({ page }) => {
 	).toHaveCount(0);
 	const stepImage = page.getByRole("img", { name: "操作手順" });
 	await expect(stepImage).toBeVisible();
+	const stepImageBox = await stepImage.boundingBox();
+	expect(stepImageBox?.width ?? 0).toBeGreaterThanOrEqual(
+		(page.viewportSize()?.width ?? 0) >= 1280 ? 560 : 0,
+	);
 	await expect
 		.poll(() =>
 			stepImage.evaluate((image) => (image as HTMLImageElement).naturalWidth),
