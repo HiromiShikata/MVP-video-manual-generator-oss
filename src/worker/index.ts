@@ -16,6 +16,10 @@ import { handleManualRequest } from "../adapter/endpoint/manual/manualEndpoint";
 import { handleRecordingRequest } from "../adapter/endpoint/recording/recordingEndpoint";
 import { handleSettingsRequest } from "../adapter/endpoint/settings/settingsEndpoint";
 import { handleWorkListRequest } from "../adapter/endpoint/workList/workListEndpoint";
+import {
+	handleWorkNoteRequest,
+	isWorkNotePath,
+} from "../adapter/endpoint/workNote/workNoteEndpoint";
 import { OpenAiGptLiveGateway } from "../adapter/openai/OpenAiGptLiveGateway";
 import { OpenAiSharingTextReplyWriter } from "../adapter/openai/OpenAiSharingTextReplyWriter";
 import { createR2ManualDocumentStore } from "../adapter/r2/R2ManualDocumentStore";
@@ -33,6 +37,7 @@ import {
 	SETTINGS_FEATURE_FLAG,
 	SKILL_MAP_FEATURE_FLAG,
 	WORK_LIST_FEATURE_FLAG,
+	WORK_NOTE_FEATURE_FLAG,
 	WORK_SHARING_FEATURE_FLAG,
 } from "../featureFlags";
 import { runDailyWorkAnalysis } from "./dailyWorkAnalysis";
@@ -46,6 +51,7 @@ import {
 import { createSharingEndManualGeneration } from "./sharingEndManualGeneration";
 import { handleSharingRoute } from "./sharingRoutes";
 import { handleSkillRequest, isSkillMapPath } from "./skillRoutes";
+import { createWorkNoteEndpointDependencies } from "./workNoteEndpointDependencies";
 
 const worker = {
 	async fetch(
@@ -192,6 +198,26 @@ const worker = {
 			if (sharingRouteResponse !== null) return sharingRouteResponse;
 		}
 
+		if (
+			environment.DB !== undefined &&
+			isFeatureFlagEnabled(featureFlags, WORK_NOTE_FEATURE_FLAG) &&
+			isWorkNotePath(requestUrl.pathname)
+		) {
+			const workNoteResponse = await handleWorkNoteRequest(
+				request,
+				createWorkNoteEndpointDependencies({
+					database: environment.DB,
+					viewerResolver:
+						environment.viewerResolver ??
+						createD1ViewerResolver(environment.DB),
+					userDirectory: environment.userDirectory,
+					openAiApiKey: environment.OPENAI_API_KEY ?? "",
+					openAiBaseUrl: environment.OPENAI_BASE_URL,
+					featureFlags,
+				}),
+			);
+			if (workNoteResponse !== null) return workNoteResponse;
+		}
 		if (
 			isFeatureFlagEnabled(featureFlags, MANUAL_FEATURE_FLAG) &&
 			environment.DB !== undefined &&
