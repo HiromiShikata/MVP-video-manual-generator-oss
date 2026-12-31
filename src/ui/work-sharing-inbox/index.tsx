@@ -9,10 +9,12 @@ export const WorkSharingRequestInboxPage = ({
 	selectedWorkSharingRequestId = null,
 	onSelectWorkSharingRequest = () => {},
 	dateDisplayZone = "utc",
+	workNameTitles = false,
 }: {
 	selectedWorkSharingRequestId?: string | null;
 	onSelectWorkSharingRequest?: (workSharingRequestId: string) => void;
 	dateDisplayZone?: DateDisplayZone;
+	workNameTitles?: boolean;
 }) => {
 	const [session, setSession] = useState<{
 		id: string;
@@ -23,6 +25,7 @@ export const WorkSharingRequestInboxPage = ({
 	const repository = useWorkSharingRequestInbox(
 		selectedWorkSharingRequestId,
 		(id, mode, title, ended) => setSession({ id, mode, title, ended }),
+		workNameTitles,
 	);
 	const onSelectRequest = (workSharingRequestId: string) => {
 		onSelectWorkSharingRequest(workSharingRequestId);

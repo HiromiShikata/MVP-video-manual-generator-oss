@@ -16,6 +16,7 @@ type SelectedWorkSharingRequestDetail = Omit<
 	workName?: string;
 	requestText: string | null;
 };
+type WorkListResponse = { rows?: Array<{ workId: string; workName: string }> };
 class ApiRequestError extends Error {
 	readonly status: number;
 
@@ -39,6 +40,9 @@ export const useWorkSharingRequestInbox = (
 		title: string,
 		ended: boolean,
 	) => void,
+	// true when the skill-map flag is on: titles come from the server's workName.
+	// false keeps the titles of the work list, as before the flag existed.
+	workNameTitles = false,
 ) => {
 	const [items, setItems] = useState<WorkSharingRequestInboxItem[]>([]);
 	const [loaded, setLoaded] = useState(false);
@@ -46,30 +50,66 @@ export const useWorkSharingRequestInbox = (
 		useState<SelectedWorkSharingRequestDetail | null>(null);
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 	const [replyText, setReplyText] = useState("");
+	const [workNames, setWorkNames] = useState<Record<string, string>>({});
 	const selectedDetailIdRef = useRef<string | null>(null);
 	const load = useCallback(async () => {
 		try {
 			const requests = (await fetchJson(
 				"/api/work-sharing-requests",
 			)) as WorkSharingRequestRecord[];
-			setItems(requests.map(toWorkSharingRequestInboxItem));
+			if (workNameTitles) {
+				setItems(requests.map(toWorkSharingRequestInboxItem));
+				setLoaded(true);
+				return;
+			}
+			let workBody: unknown = { rows: [] };
+			try {
+				workBody = await fetchJson("/api/works");
+			} catch {
+				workBody = { rows: [] };
+			}
+			const rows = (workBody as WorkListResponse).rows ?? [];
+			const names = Object.fromEntries(
+				rows.map((row) => [row.workId, row.workName]),
+			);
+			setWorkNames(names);
+			setItems(
+				requests.map((request) => ({
+					workSharingRequestId: request.workSharingRequestId,
+					title: names[request.workId] ?? request.workId,
+					deliveredAt: request.deliveredAt,
+					requestStatus: request.requestStatus,
+					estimatedRequiredMinutes: request.estimatedRequiredMinutes,
+				})),
+			);
 			setLoaded(true);
 		} catch (error) {
 			setErrorMessage(error instanceof Error ? error.message : String(error));
 		}
-	}, []);
+	}, [workNameTitles]);
 	const derivedSelectedDetail = useMemo<WorkSharingRequestDetail | null>(
 		() =>
 			selectedDetail === null
 				? null
-				: {
-						...selectedDetail,
-						title: selectedDetail.workName ?? "",
-						requestText:
-							selectedDetail.requestText ??
-							`${selectedDetail.workName ?? ""}について、${selectedDetail.estimatedRequiredMinutes}分の手順を共有してください。`,
-					},
-		[selectedDetail],
+				: workNameTitles
+					? {
+							...selectedDetail,
+							title: selectedDetail.workName ?? "",
+							requestText:
+								selectedDetail.requestText ??
+								`${selectedDetail.workName ?? ""}について、${selectedDetail.estimatedRequiredMinutes}分の手順を共有してください。`,
+						}
+					: {
+							...selectedDetail,
+							title:
+								selectedDetail.workName ??
+								workNames[selectedDetail.workId] ??
+								selectedDetail.workId,
+							requestText:
+								selectedDetail.requestText ??
+								`${selectedDetail.workName ?? workNames[selectedDetail.workId] ?? selectedDetail.workId}について、${selectedDetail.estimatedRequiredMinutes}分の手順を共有してください。`,
+						},
+		[selectedDetail, workNames, workNameTitles],
 	);
 	useEffect(() => {
 		void load();
