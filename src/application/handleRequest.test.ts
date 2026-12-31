@@ -198,7 +198,10 @@ describe("application request handling", () => {
 			);
 			expect(response.status).toBe(status);
 			if (status === 400) {
-				expect(await json(response)).toEqual({ error: "invalidRequest" });
+				expect(await json(response)).toEqual({
+					error: "passwordTooShort",
+					message: "パスワードは 8 文字以上で入力してください",
+				});
 				expect(dependencies.savedUsers).toHaveLength(0);
 			} else {
 				expect(dependencies.savedUsers).toHaveLength(1);
@@ -1031,7 +1034,10 @@ describe("authorization and management", () => {
 		);
 		expect(response.status).toBe(status);
 		if (status === 409)
-			expect(await json(response)).toEqual({ error: "loginEmailAlreadyUsed" });
+			expect(await json(response)).toEqual({
+				error: "loginEmailAlreadyUsed",
+				message: "このメールは登録済みです",
+			});
 	});
 
 	it("does not let a tenant administrator assign a superUser role", async () => {
@@ -1813,7 +1819,11 @@ describe("administration permission rules across user, role and name paths", () 
 		roleKind: "superUser",
 		tenantId: null,
 		roleName: "SuperAdmin",
-		permissionCodes: ["shareKnowledge", "registerUser", "viewAcrossOrganizations"],
+		permissionCodes: [
+			"shareKnowledge",
+			"registerUser",
+			"viewAcrossOrganizations",
+		],
 	};
 	const ownerTwoRole: Role = {
 		roleId: "owner-two",
@@ -1826,7 +1836,11 @@ describe("administration permission rules across user, role and name paths", () 
 		{ label: "Owner", role: ownerRole, tenantId: tenantOne },
 		{ label: "registrar only", role: registrarRole, tenantId: tenantOne },
 		{ label: "SuperAdmin", role: superRole, tenantId: tenantOne },
-		{ label: "Owner of another tenant", role: ownerTwoRole, tenantId: tenantTwo },
+		{
+			label: "Owner of another tenant",
+			role: ownerTwoRole,
+			tenantId: tenantTwo,
+		},
 	];
 	const signedInAs = (caller: { role: Role; tenantId: TenantId }) => {
 		const dependencies = new FakeDependencies();
@@ -1854,7 +1868,10 @@ describe("administration permission rules across user, role and name paths", () 
 		];
 		dependencies.sessions.set(
 			createHash("sha256").update("known").digest("hex"),
-			{ userId: "caller" as UserId, expiresAt: "2026-12-24T00:00:00Z" as UtcIso8601 },
+			{
+				userId: "caller" as UserId,
+				expiresAt: "2026-12-24T00:00:00Z" as UtcIso8601,
+			},
 		);
 		return dependencies;
 	};
@@ -1884,7 +1901,10 @@ describe("administration permission rules across user, role and name paths", () 
 					request(
 						"POST",
 						"/api/users",
-						createUserBody(roleIds, `${caller.replace(/\W/g, "")}-${roleIds[0]}@example.com`),
+						createUserBody(
+							roleIds,
+							`${caller.replace(/\W/g, "")}-${roleIds[0]}@example.com`,
+						),
 						"session=known",
 					),
 					dependencies.asDependencies(),
@@ -1917,7 +1937,9 @@ describe("administration permission rules across user, role and name paths", () 
 					new Set(["user-edit"]),
 				);
 				expect(response.status).toBe(expected);
-				expect(dependencies.updatedUsers).toHaveLength(expected === 200 ? 1 : 0);
+				expect(dependencies.updatedUsers).toHaveLength(
+					expected === 200 ? 1 : 0,
+				);
 			},
 		);
 	});
@@ -1959,11 +1981,31 @@ describe("administration permission rules across user, role and name paths", () 
 
 	describe("POST /api/roles permissions", () => {
 		it.each([
-			{ caller: "Owner", permissionCodes: ["viewAcrossOrganizations"], expected: 201 },
-			{ caller: "registrar only", permissionCodes: ["registerUser"], expected: 201 },
-			{ caller: "registrar only", permissionCodes: ["viewAcrossOrganizations"], expected: 403 },
-			{ caller: "registrar only", permissionCodes: ["shareKnowledge", "registerUser"], expected: 403 },
-			{ caller: "SuperAdmin", permissionCodes: ["viewAcrossOrganizations"], expected: 201 },
+			{
+				caller: "Owner",
+				permissionCodes: ["viewAcrossOrganizations"],
+				expected: 201,
+			},
+			{
+				caller: "registrar only",
+				permissionCodes: ["registerUser"],
+				expected: 201,
+			},
+			{
+				caller: "registrar only",
+				permissionCodes: ["viewAcrossOrganizations"],
+				expected: 403,
+			},
+			{
+				caller: "registrar only",
+				permissionCodes: ["shareKnowledge", "registerUser"],
+				expected: 403,
+			},
+			{
+				caller: "SuperAdmin",
+				permissionCodes: ["viewAcrossOrganizations"],
+				expected: 201,
+			},
 		])(
 			"returns $expected for $caller creating a role with $permissionCodes",
 			async ({ caller, permissionCodes, expected }) => {
@@ -1987,19 +2029,48 @@ describe("administration permission rules across user, role and name paths", () 
 	describe("organization and position names", () => {
 		const existingName = "Sales";
 		it.each([
-			{ name: "   ", error: "required", message: "組織名は必須です", status: 400 },
-			{ name: existingName, error: "duplicateInDatabase", message: "同じ組織名が登録済みです", status: 400 },
-			{ name: "a".repeat(101), error: "tooLong", message: "組織名は100字以内で入力してください", status: 400 },
-			{ name: "a".repeat(100), error: undefined, message: undefined, status: 201 },
+			{
+				name: "   ",
+				error: "required",
+				message: "組織名は必須です",
+				status: 400,
+			},
+			{
+				name: existingName,
+				error: "duplicateInDatabase",
+				message: "同じ組織名が登録済みです",
+				status: 400,
+			},
+			{
+				name: "a".repeat(101),
+				error: "tooLong",
+				message: "組織名は100字以内で入力してください",
+				status: 400,
+			},
+			{
+				name: "a".repeat(100),
+				error: undefined,
+				message: undefined,
+				status: 201,
+			},
 		])(
 			"returns $status for an organization named $name",
 			async ({ name, error, message, status }) => {
 				const dependencies = signedInAs(callers[0]);
 				dependencies.organizations = [
-					{ organizationId: "org-1", tenantId: tenantOne, organizationName: existingName },
+					{
+						organizationId: "org-1",
+						tenantId: tenantOne,
+						organizationName: existingName,
+					},
 				];
 				const response = await handleRequest(
-					request("POST", "/api/organizations", { organizationName: name }, "session=known"),
+					request(
+						"POST",
+						"/api/organizations",
+						{ organizationName: name },
+						"session=known",
+					),
 					dependencies.asDependencies(),
 				);
 				expect(response.status).toBe(status);
@@ -2013,17 +2084,37 @@ describe("administration permission rules across user, role and name paths", () 
 		);
 		it.each([
 			{ name: "", error: "required", message: "役職名は必須です", status: 400 },
-			{ name: "Manager", error: "duplicateInDatabase", message: "同じ役職名が登録済みです", status: 400 },
-			{ name: "a".repeat(101), error: "tooLong", message: "役職名は100字以内で入力してください", status: 400 },
+			{
+				name: "Manager",
+				error: "duplicateInDatabase",
+				message: "同じ役職名が登録済みです",
+				status: 400,
+			},
+			{
+				name: "a".repeat(101),
+				error: "tooLong",
+				message: "役職名は100字以内で入力してください",
+				status: 400,
+			},
 		])(
 			"returns $status for a position named $name",
 			async ({ name, error, message, status }) => {
 				const dependencies = signedInAs(callers[0]);
 				dependencies.positions = [
-					{ positionId: "pos-1", tenantId: tenantOne, positionRank: 1, positionName: "Manager" },
+					{
+						positionId: "pos-1",
+						tenantId: tenantOne,
+						positionRank: 1,
+						positionName: "Manager",
+					},
 				];
 				const response = await handleRequest(
-					request("POST", "/api/positions", { positionRank: 2, positionName: name }, "session=known"),
+					request(
+						"POST",
+						"/api/positions",
+						{ positionRank: 2, positionName: name },
+						"session=known",
+					),
 					dependencies.asDependencies(),
 				);
 				expect(response.status).toBe(status);
@@ -2037,7 +2128,12 @@ describe("administration permission rules across user, role and name paths", () 
 		it("names the registered email when the email is already used", async () => {
 			const dependencies = signedInAs(callers[0]);
 			const response = await handleRequest(
-				request("POST", "/api/users", createUserBody(["owner"], "target@example.com"), "session=known"),
+				request(
+					"POST",
+					"/api/users",
+					createUserBody(["owner"], "target@example.com"),
+					"session=known",
+				),
 				dependencies.asDependencies(),
 			);
 			expect(response.status).toBe(409);
@@ -2049,7 +2145,10 @@ describe("administration permission rules across user, role and name paths", () 
 
 		it("names the minimum length when the password is too short", async () => {
 			const dependencies = signedInAs(callers[0]);
-			const body = { ...createUserBody(["owner"], "short@example.com"), password: "1234567" };
+			const body = {
+				...createUserBody(["owner"], "short@example.com"),
+				password: "1234567",
+			};
 			const response = await handleRequest(
 				request("POST", "/api/users", body, "session=known"),
 				dependencies.asDependencies(),

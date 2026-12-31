@@ -25,3 +25,25 @@ export const Empty = {
 		tenants: [{ tenantId: "tenant-1", tenantName: "Tenant One" }],
 	},
 };
+
+export const LongRoleName = {
+	args: {
+		roles: [
+			{
+				roleId: "role-long",
+				roleName:
+					"顧客対応と売上管理と在庫確認と店舗間の調整をまとめて担当する長い名前のロール",
+				roleKind: "tenantDefined" as const,
+				permissionCodes: ["shareKnowledge", "registerUser"] as const,
+			},
+		],
+		tenants: [{ tenantId: "tenant-1", tenantName: "Tenant One" }],
+	},
+};
+
+export const RegistrationRejected = {
+	args: {
+		...Default.args,
+		errorMessage: "同じロール名が登録済みです",
+	},
+};

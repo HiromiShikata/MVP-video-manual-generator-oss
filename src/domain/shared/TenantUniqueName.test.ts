@@ -7,7 +7,10 @@ describe("validateTenantUniqueName", () => {
 			label: "blank name",
 			name: "   ",
 			existingNames: [],
-			expected: { status: "error", code: "required", message: "組織名は必須です" },
+			expected: {
+				status: "error",
+				error: { code: "required", message: "組織名は必須です" },
+			},
 		},
 		{
 			label: "duplicate of an existing name after trimming",
@@ -15,8 +18,10 @@ describe("validateTenantUniqueName", () => {
 			existingNames: ["Sales"],
 			expected: {
 				status: "error",
-				code: "duplicateInDatabase",
-				message: "同じ組織名が登録済みです",
+				error: {
+					code: "duplicateInDatabase",
+					message: "同じ組織名が登録済みです",
+				},
 			},
 		},
 		{
@@ -25,8 +30,10 @@ describe("validateTenantUniqueName", () => {
 			existingNames: [],
 			expected: {
 				status: "error",
-				code: "tooLong",
-				message: "組織名は100字以内で入力してください",
+				error: {
+					code: "tooLong",
+					message: "組織名は100字以内で入力してください",
+				},
 			},
 		},
 		{

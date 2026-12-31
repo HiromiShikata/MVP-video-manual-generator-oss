@@ -100,3 +100,19 @@ describe("organizations page", () => {
 		).toBe(header);
 	});
 });
+
+describe("organizations page long names", () => {
+	it("keeps a long organization name on one line and keeps the full name in its title", () => {
+		const longName = "営業推進本部第一支社と関連会社の顧客管理部門".repeat(3);
+		render(
+			<OrganizationsPage
+				organizations={[
+					{ organizationId: "org-long", organizationName: longName },
+				]}
+			/>,
+		);
+		const name = screen.getByTitle(longName);
+		expect(name).toHaveClass("truncate");
+		expect(name).toHaveClass("whitespace-nowrap");
+	});
+});

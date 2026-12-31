@@ -2,6 +2,11 @@ import { verifyPassword } from "../domain/account/hashPassword";
 import { hashPassword } from "../domain/account/passwordHashing";
 import type { Role } from "../domain/role/Role";
 import { createTenantDefinedRole } from "../domain/role/Role";
+import {
+	canCreateRoleWithPermissions,
+	canGrantRole,
+	roleGrantCallerFrom,
+} from "../domain/role/RoleGrant";
 import type {
 	OrganizationId,
 	PositionId,
@@ -9,6 +14,7 @@ import type {
 	TenantId,
 	UserId,
 } from "../domain/shared/ids";
+import { validateTenantUniqueName } from "../domain/shared/TenantUniqueName";
 import type { UtcIso8601 } from "../domain/shared/UtcIso8601";
 import type { User } from "../domain/user/User";
 import { USER_EDIT_FEATURE_FLAG } from "../featureFlags";
@@ -222,6 +228,7 @@ export const handleRequest = async (
 				: [];
 		}
 	}
+	const grantCaller = roleGrantCallerFrom(currentRoles);
 	if (request.method === "DELETE" && url.pathname === "/api/sessions") {
 		if (rawToken !== null) {
 			const hashedToken = await tokenHash(rawToken);
@@ -380,6 +387,7 @@ export const handleRequest = async (
 		if (
 			requestedRoles.length !== roleIds.length ||
 			requestedRoles.some((role) => role.roleKind === "superUser") ||
+			requestedRoles.some((role) => !canGrantRole(grantCaller, role)) ||
 			(!callerIsTenantAdministrator &&
 				positionSetChanges &&
 				(user.userId === currentUser.userId ||
@@ -572,7 +580,7 @@ export const handleRequest = async (
 			role.roleId !== undefined &&
 			(role.tenantId === targetTenantId ||
 				(role.tenantId === null && role.roleKind !== "superUser")) &&
-			(superUser || role.roleKind !== "superUser")
+			canGrantRole(grantCaller, role)
 				? [{ roleId: role.roleId, roleName: role.roleName }]
 				: [],
 		);
@@ -733,13 +741,20 @@ export const handleRequest = async (
 			typeof body.displayName !== "string" ||
 			typeof body.loginEmail !== "string" ||
 			typeof body.password !== "string" ||
-			body.password.length < 8 ||
 			!Array.isArray(body.roleIds) ||
 			!body.roleIds.every(
 				(roleId): roleId is string => typeof roleId === "string",
 			)
 		)
 			return json({ error: "invalidRequest" }, 400);
+		if (body.password.length < 8)
+			return json(
+				{
+					error: "passwordTooShort",
+					message: "パスワードは 8 文字以上で入力してください",
+				},
+				400,
+			);
 		if (tenantId !== null && body.tenantId !== tenantId)
 			return json({ error: "forbidden" }, 403);
 		if (
@@ -747,7 +762,13 @@ export const handleRequest = async (
 				body.loginEmail,
 			)) !== null
 		)
-			return json({ error: "loginEmailAlreadyUsed" }, 409);
+			return json(
+				{
+					error: "loginEmailAlreadyUsed",
+					message: "このメールは登録済みです",
+				},
+				409,
+			);
 		const requestedRoleIds = body.roleIds as string[];
 		const availableRoles = await dependencies.roleRepository.listRoles({
 			tenantId,
@@ -762,8 +783,7 @@ export const handleRequest = async (
 		);
 		if (
 			requestedRoles.length !== requestedRoleIds.length ||
-			(!superUser &&
-				requestedRoles.some((role) => role.roleKind === "superUser"))
+			requestedRoles.some((role) => !canGrantRole(grantCaller, role))
 		)
 			return json({ error: "forbidden" }, 403);
 		const assignments = Array.isArray(body.userOrganizationPositions)
@@ -836,12 +856,15 @@ export const handleRequest = async (
 		if (typeof body.roleName !== "string" || body.roleName.trim() === "")
 			return json({ error: "invalidRequest" }, 400);
 		if (targetTenantId === null) return json({ error: "invalidRequest" }, 400);
+		const permissionCodes = Array.isArray(body.permissionCodes)
+			? [...(body.permissionCodes as Role["permissionCodes"])]
+			: [];
+		if (!canCreateRoleWithPermissions(grantCaller, permissionCodes))
+			return json({ error: "forbidden" }, 403);
 		const result = createTenantDefinedRole({
 			tenantId: targetTenantId,
 			roleName: body.roleName,
-			permissionCodes: Array.isArray(body.permissionCodes)
-				? [...(body.permissionCodes as Role["permissionCodes"])]
-				: [],
+			permissionCodes,
 		});
 		if (result.status === "error")
 			return json({ error: "invalidRequest" }, 400);
@@ -852,22 +875,53 @@ export const handleRequest = async (
 	if (url.pathname === "/api/organizations") {
 		if (typeof body.organizationName !== "string" || targetTenantId === null)
 			return json({ error: "invalidRequest" }, 400);
+		const organizationNames = (
+			await dependencies.organizationRepository.listOrganizations({
+				tenantId: targetTenantId,
+			})
+		).map((organization) => organization.organizationName);
+		const nameResult = validateTenantUniqueName({
+			label: "組織名",
+			name: body.organizationName,
+			existingNames: organizationNames,
+		});
+		if (nameResult.status === "error")
+			return json(
+				{ error: nameResult.error.code, message: nameResult.error.message },
+				400,
+			);
 		const organization = {
 			organizationId: randomHex(12),
 			tenantId: targetTenantId,
-			organizationName: body.organizationName,
+			organizationName: nameResult.name,
 		};
 		await dependencies.organizationRepository.saveOrganization(organization);
 		return json({ organization }, 201);
 	}
 	if (targetTenantId === null || typeof body.positionRank !== "number")
 		return json({ error: "invalidRequest" }, 400);
+	const positionNames = (
+		await dependencies.positionRepository.listPositions({
+			tenantId: targetTenantId,
+		})
+	).flatMap((position) =>
+		position.positionName !== undefined ? [position.positionName] : [],
+	);
+	const nameResult = validateTenantUniqueName({
+		label: "役職名",
+		name: typeof body.positionName === "string" ? body.positionName : "",
+		existingNames: positionNames,
+	});
+	if (nameResult.status === "error")
+		return json(
+			{ error: nameResult.error.code, message: nameResult.error.message },
+			400,
+		);
 	const position = {
 		positionId: randomHex(12),
 		tenantId: targetTenantId,
 		positionRank: body.positionRank,
-		positionName:
-			typeof body.positionName === "string" ? body.positionName : "",
+		positionName: nameResult.name,
 	};
 	await dependencies.positionRepository.savePosition(position);
 	return json({ position }, 201);

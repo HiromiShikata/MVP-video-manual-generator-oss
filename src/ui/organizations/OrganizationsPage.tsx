@@ -7,6 +7,7 @@ import {
 	framedTableHeaderRowClassName,
 	framedTableWrapperClassName,
 } from "../object-table/framedTableClasses";
+import { SingleLineName } from "../object-table/SingleLineName";
 import type { TenantOption } from "../users/UsersPage";
 export type OrganizationRow = {
 	organizationId: string;
@@ -125,7 +126,7 @@ export function OrganizationsPage({
 									className={framedTableBodyRowClassName}
 								>
 									<td className={framedTableBodyCellClassName}>
-										{organization.organizationName}
+										<SingleLineName name={organization.organizationName} />
 									</td>
 								</tr>
 							))}
@@ -142,7 +143,9 @@ export function OrganizationsPage({
 					<tbody>
 						{organizations.map((organization) => (
 							<tr key={organization.organizationId}>
-								<td>{organization.organizationName}</td>
+								<td>
+									<SingleLineName name={organization.organizationName} />
+								</td>
 							</tr>
 						))}
 					</tbody>

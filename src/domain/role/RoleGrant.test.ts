@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { TenantId } from "../shared/ids";
+import type { Role } from "./Role";
 import {
 	canCreateRoleWithPermissions,
 	canGrantRole,
 	type RoleGrantCaller,
 	roleGrantCallerFrom,
 } from "./RoleGrant";
-import type { Role } from "./Role";
 
 const tenant = "tenant-1" as TenantId;
 
@@ -22,7 +22,11 @@ const superUser: Role = {
 	roleKind: "superUser",
 	tenantId: null,
 	roleName: "SuperAdmin",
-	permissionCodes: ["shareKnowledge", "registerUser", "viewAcrossOrganizations"],
+	permissionCodes: [
+		"shareKnowledge",
+		"registerUser",
+		"viewAcrossOrganizations",
+	],
 };
 const registrar: Role = {
 	roleId: "registrar",
@@ -59,7 +63,11 @@ describe("canGrantRole", () => {
 		{ caller: "Owner", role: superUser, expected: false },
 		{ caller: "registrar only", role: owner, expected: false },
 		{ caller: "registrar only", role: registrar, expected: true },
-		{ caller: "registrar only", role: tenantDefinedWithOwnPermissions, expected: true },
+		{
+			caller: "registrar only",
+			role: tenantDefinedWithOwnPermissions,
+			expected: true,
+		},
 		{ caller: "registrar only", role: viewer, expected: false },
 		{ caller: "registrar only", role: superUser, expected: false },
 		{ caller: "SuperAdmin", role: owner, expected: true },
