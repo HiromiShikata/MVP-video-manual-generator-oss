@@ -1052,24 +1052,12 @@ describe("manualGenerate", () => {
 					rejectedSteps: [rejectedStep],
 				});
 				if (stepScenesEnabled) {
-					expect(result).toMatchObject({
-						status: "ok",
-						manualVersionNumber: 1,
+					expect(result).toEqual({
+						status: "error",
+						reason: "stepWithoutFrame",
 					});
-					expect(writes).toEqual([
-						"saveManual",
-						"saveManualVersion",
-						"saveManualDocument",
-					]);
-					expect(savedDocuments[0]).toMatchObject({
-						steps: [
-							{
-								instruction: defaultStep.instruction,
-								sceneRecordingId: null,
-								sceneRecordingOffsetSeconds: null,
-							},
-						],
-					});
+					expect(writes).toEqual([]);
+					expect(savedDocuments).toEqual([]);
 				} else {
 					expect(result).toEqual({
 						status: "error",
@@ -1082,10 +1070,14 @@ describe("manualGenerate", () => {
 
 		it("saves a frameless step when its recording is not an occurrence", async () => {
 			const { dependencies, writes, savedDocuments } = createFakes({
-				draft: createDraft({
-					...defaultStep,
-					sceneRecordingId: OTHER_RECORDING_ID,
-				}),
+				draft: (() => {
+					const draft = createDraft({
+						...defaultStep,
+						sceneRecordingId: OTHER_RECORDING_ID,
+					});
+					draft.steps.push(defaultStep);
+					return draft;
+				})(),
 				stepScenesEnabled: true,
 			});
 
@@ -1112,10 +1104,14 @@ describe("manualGenerate", () => {
 			"saves a frameless step when its offset is $offset",
 			async ({ offset }) => {
 				const { dependencies, writes, savedDocuments } = createFakes({
-					draft: createDraft({
-						...defaultStep,
-						sceneRecordingOffsetSeconds: offset,
-					}),
+					draft: (() => {
+						const draft = createDraft({
+							...defaultStep,
+							sceneRecordingOffsetSeconds: offset,
+						});
+						draft.steps.push(defaultStep);
+						return draft;
+					})(),
 					stepScenesEnabled: true,
 				});
 
@@ -1143,10 +1139,14 @@ describe("manualGenerate", () => {
 			"accepts a step offset of $offset on an occurrence boundary",
 			async ({ offset }) => {
 				const { dependencies, writes } = createFakes({
-					draft: createDraft({
-						...defaultStep,
-						sceneRecordingOffsetSeconds: offset,
-					}),
+					draft: (() => {
+						const draft = createDraft({
+							...defaultStep,
+							sceneRecordingOffsetSeconds: offset,
+						});
+						draft.steps.push(defaultStep);
+						return draft;
+					})(),
 				});
 
 				const result = await manualGenerate(dependencies)(request);
@@ -1577,7 +1577,14 @@ describe("manualGenerate step scene frames", () => {
 			createFakes({
 				stepScenesEnabled: true,
 				recordingFrames: scenesFrames,
-				drafts: [createDraft(rejectedStep), createDraft(rejectedStep)],
+				drafts: [
+					createDraft(rejectedStep),
+					(() => {
+						const draft = createDraft(rejectedStep);
+						draft.steps.push(defaultStep);
+						return draft;
+					})(),
+				],
 			});
 
 		const result = await manualGenerate(dependencies)(request);
