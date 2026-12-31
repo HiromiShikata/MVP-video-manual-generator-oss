@@ -1186,6 +1186,21 @@ describe("manual detail reads", () => {
 		});
 	});
 
+	it("omits the regeneration failure and skips its lookup when the flag is off", async () => {
+		const fakes = makeDependencies();
+		const response = await handleManualRequest(
+			request(`/api/manuals/${manualId}`),
+			fakes.dependencies,
+		);
+
+		expect(response?.status).toBe(200);
+		expect(await response?.json()).not.toHaveProperty("regenerationFailedAt");
+		expect(
+			fakes.manualGenerationFailureRepository
+				.findLatestManualGenerationFailureOccurredAt,
+		).not.toHaveBeenCalled();
+	});
+
 	it("starts the reads that need the manual or its versions concurrently", async () => {
 		const fakes = makeDependencies();
 		const arrive = startGate([
