@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { SkillLevel } from "../../domain/skill/SkillLevel";
 import { SkillAssessmentDialog } from "../skill-map/adapter/presentation/SkillAssessmentDialog";
+import { SkillLevelBadge } from "../skill-map/adapter/presentation/SkillLevelBadge";
 import { SkillSharingRequestDialog } from "../skill-map/adapter/presentation/SkillSharingRequestDialog";
 import {
 	deleteSkillWork,
@@ -8,14 +9,44 @@ import {
 	postSkillSharingRequest,
 	SkillApiError,
 } from "../skill-map/adapter/repository/skillApiClient";
+import { formatDateOnly } from "../skill-map/domain/formatSkillValues";
 import { SkillDetailPage } from "./adapter/presentation/SkillDetailPage";
 import { useSkillDetail } from "./adapter/repository/useSkillDetail";
 
 type ConfirmTarget = {
 	userId: string;
 	userName: string;
+	organizationName: string;
 	candidateLevel: SkillLevel | null;
+	occurrenceCount: number;
+	medianDurationSeconds: number | null;
+	lastPerformedAt: string | null;
+	manualReadAt: string | null;
+	questionCount: number;
 };
+
+const confirmSummaryOf = (target: ConfirmTarget) => [
+	{
+		label: "候補",
+		value:
+			target.candidateLevel === null ? (
+				"-"
+			) : (
+				<SkillLevelBadge level={target.candidateLevel} kind="candidate" />
+			),
+	},
+	{ label: "録画", value: `${target.occurrenceCount} 回` },
+	{
+		label: "中央値",
+		value:
+			target.medianDurationSeconds === null
+				? "-"
+				: `${Math.round(target.medianDurationSeconds / 60)} 分`,
+	},
+	{ label: "最後", value: formatDateOnly(target.lastPerformedAt) },
+	{ label: "読了", value: formatDateOnly(target.manualReadAt) },
+	{ label: "質問", value: `${target.questionCount} 件` },
+];
 
 const errorMessageOf = (error: unknown): string =>
 	error instanceof SkillApiError && error.status === 409
@@ -121,7 +152,13 @@ export function SkillDetailScreen({ skillId }: { skillId: string }) {
 					setConfirmTarget({
 						userId,
 						userName: person.userName,
+						organizationName: person.organizationName,
 						candidateLevel: person.candidateLevel,
+						occurrenceCount: person.occurrenceCount,
+						medianDurationSeconds: person.medianDurationSeconds,
+						lastPerformedAt: person.lastPerformedAt,
+						manualReadAt: person.manualReadAt,
+						questionCount: person.questionCount,
 					});
 				}}
 				onOpenSharingRequest={() => {
@@ -149,8 +186,10 @@ export function SkillDetailScreen({ skillId }: { skillId: string }) {
 					open
 					title="習熟度を確認"
 					personName={confirmTarget.userName}
+					organizationName={confirmTarget.organizationName}
 					skillName={detail.skillName}
 					candidateLevel={confirmTarget.candidateLevel}
+					summary={confirmSummaryOf(confirmTarget)}
 					submitLabel="確認する"
 					submitting={submitting}
 					errorMessage={confirmErrorMessage}

@@ -89,8 +89,10 @@ export function UserSkillsScreen({ userId }: { userId: string }) {
 					open
 					title="申告する"
 					personName={data.userName}
+					organizationName={data.organizationName}
 					skillName={target.skillName}
 					candidateLevel={target.candidateLevel}
+					summary={[]}
 					submitLabel="申告する"
 					submitting={submitting}
 					errorMessage={dialogErrorMessage}

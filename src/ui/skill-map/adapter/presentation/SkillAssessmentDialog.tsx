@@ -1,18 +1,21 @@
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { Button } from "../../../../components/ui/button";
 import {
 	type SkillLevel,
 	skillLevels,
 } from "../../../../domain/skill/SkillLevel";
-import { cn } from "../../../../lib/utils";
 import { SkillLevelBadge } from "./SkillLevelBadge";
+
+export type SkillAssessmentSummaryItem = { label: string; value: ReactNode };
 
 export type SkillAssessmentDialogProps = {
 	open: boolean;
 	title: string;
 	personName: string;
+	organizationName: string;
 	skillName: string;
 	candidateLevel: SkillLevel | null;
+	summary: SkillAssessmentSummaryItem[];
 	submitLabel: string;
 	submitting?: boolean;
 	errorMessage?: string | null;
@@ -24,8 +27,10 @@ export function SkillAssessmentDialog({
 	open,
 	title,
 	personName,
+	organizationName,
 	skillName,
 	candidateLevel,
+	summary,
 	submitLabel,
 	submitting = false,
 	errorMessage = null,
@@ -46,30 +51,32 @@ export function SkillAssessmentDialog({
 				aria-labelledby={titleId}
 				className="flex max-h-full w-full flex-col gap-4 overflow-y-auto rounded-t-lg bg-white p-5 shadow-lg md:max-w-lg md:rounded-lg"
 			>
-				<div className="flex items-start justify-between gap-3">
-					<div className="min-w-0">
-						<h2 id={titleId} className="text-lg font-semibold">
-							{title}
-						</h2>
-						<p className="text-sm text-neutral-600">
-							{personName} ／ {skillName}
-						</p>
-					</div>
-					<Button variant="ghost" size="sm" onClick={onClose}>
-						閉じる
-					</Button>
+				<div className="min-w-0">
+					<h2 id={titleId} className="text-lg font-semibold">
+						{title}
+					</h2>
+					<p className="text-sm text-neutral-600">
+						{skillName} ・ {personName} ・ {organizationName}
+					</p>
 				</div>
+				<dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-md bg-neutral-50 p-4 text-sm sm:grid-cols-3">
+					{summary.map((item) => (
+						<div key={item.label} className="flex flex-col gap-1">
+							<dt className="text-neutral-600">{item.label}</dt>
+							<dd className="font-semibold">{item.value}</dd>
+						</div>
+					))}
+				</dl>
 				<fieldset className="flex flex-col gap-2">
 					<legend className="mb-2 text-sm font-semibold">段階</legend>
 					{skillLevels.map((level) => (
 						<label
 							key={level}
-							className={cn(
-								"flex cursor-pointer items-center gap-3 rounded-md border p-3",
+							className={
 								selectedLevel === level
-									? "border-action bg-neutral-100"
-									: "border-neutral-200",
-							)}
+									? "flex cursor-pointer items-center gap-3 rounded-md border border-action p-3"
+									: "flex cursor-pointer items-center gap-3 rounded-md border border-neutral-200 p-3"
+							}
 						>
 							<input
 								type="radio"
@@ -77,21 +84,18 @@ export function SkillAssessmentDialog({
 								value={level}
 								checked={selectedLevel === level}
 								onChange={() => setSelectedLevel(level)}
-								className="sr-only"
+								className="size-4 accent-action"
 							/>
 							<SkillLevelBadge level={level} showName />
-							{candidateLevel === level ? (
-								<span className="ml-auto text-sm text-neutral-600">候補</span>
-							) : null}
 						</label>
 					))}
 				</fieldset>
 				<label className="flex flex-col gap-1 text-sm">
-					<span className="font-semibold">メモ</span>
+					<span className="font-semibold">コメント</span>
 					<textarea
 						value={commentText}
 						onChange={(event) => setCommentText(event.target.value)}
-						rows={3}
+						rows={2}
 						className="rounded-md border border-neutral-300 p-2"
 					/>
 				</label>
@@ -101,6 +105,9 @@ export function SkillAssessmentDialog({
 					</p>
 				) : null}
 				<div className="flex justify-end gap-2">
+					<Button variant="outline" onClick={onClose}>
+						キャンセル
+					</Button>
 					<Button
 						disabled={selectedLevel === null || submitting}
 						onClick={() => {

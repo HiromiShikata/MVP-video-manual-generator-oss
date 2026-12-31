@@ -12,6 +12,8 @@ const renderDialog = (
 			open
 			title="習熟度を確認"
 			personName="佐藤 結衣"
+			organizationName="総務部"
+			summary={[]}
 			skillName="請求書の登録"
 			candidateLevel={3}
 			submitLabel="確認する"
