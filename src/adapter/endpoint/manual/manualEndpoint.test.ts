@@ -14,6 +14,7 @@ import type { UserDirectory } from "../../../domain/usecase/ports";
 import type { User } from "../../../domain/user/User";
 import { USER_EDIT_FEATURE_FLAG } from "../../../featureFlags";
 import type {
+	ManualGenerationFailureRepository,
 	ManualDocumentStore,
 	ManualLookup,
 	ManualRepository,
@@ -99,6 +100,9 @@ type EndpointFakes = {
 	manualRecordingIndex: { listRecordingIdsByWorkId: ReturnType<typeof vi.fn> };
 	consumeDailyOperation: ReturnType<typeof vi.fn>;
 	manualVoiceOwnerReader: { findVoiceOwnerUserId: ReturnType<typeof vi.fn> };
+	manualGenerationFailureRepository: ManualGenerationFailureRepository & {
+		findLatestManualGenerationFailureOccurredAt: ReturnType<typeof vi.fn>;
+	};
 };
 
 const makeDependencies = (
@@ -162,6 +166,12 @@ const makeDependencies = (
 	const manualVoiceOwnerReader = {
 		findVoiceOwnerUserId: vi.fn().mockResolvedValue(viewerId),
 	};
+	const manualGenerationFailureRepository = {
+		saveManualGenerationFailure: vi.fn().mockResolvedValue(undefined),
+		findLatestManualGenerationFailureOccurredAt: vi
+			.fn()
+			.mockResolvedValue(null),
+	};
 	const consumeDailyOperation = vi.fn().mockResolvedValue({
 		status: "counted",
 		usageCount: {
@@ -210,6 +220,7 @@ const makeDependencies = (
 		manualSummaryRepository,
 		manualRecordingIndex,
 		manualVoiceOwnerReader,
+		manualGenerationFailureRepository,
 		manualGenerate: vi.fn(),
 		runInBackground: vi.fn(),
 		recordingFrameReader: {
@@ -238,6 +249,7 @@ const makeDependencies = (
 		manualRecordingIndex,
 		consumeDailyOperation,
 		manualVoiceOwnerReader,
+		manualGenerationFailureRepository,
 	};
 };
 
@@ -1109,6 +1121,21 @@ describe("manual detail reads", () => {
 		expect(await response?.json()).toMatchObject({
 			manualId,
 			workId: "work-1",
+		});
+	});
+
+	it("returns the latest saved feedback regeneration failure", async () => {
+		const fakes = makeDependencies();
+		fakes.manualGenerationFailureRepository.findLatestManualGenerationFailureOccurredAt.mockResolvedValue(
+			"2026-12-24T00:00:04.000Z",
+		);
+		const response = await handleManualRequest(
+			request(`/api/manuals/${manualId}`),
+			fakes.dependencies,
+		);
+
+		expect(await response?.json()).toMatchObject({
+			regenerationFailedAt: "2026-12-24T00:00:04.000Z",
 		});
 	});
 

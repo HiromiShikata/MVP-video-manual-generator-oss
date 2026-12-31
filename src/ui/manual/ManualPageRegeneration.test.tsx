@@ -8,7 +8,10 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ManualPage } from "./index";
 
-const detailWithVersions = (versionNumbers: number[]) => ({
+const detailWithVersions = (
+	versionNumbers: number[],
+	regenerationFailedAt: string | null = null,
+) => ({
 	manualId: "manual-1",
 	workId: "work-1",
 	sourceRecordingIds: ["recording-1"],
@@ -34,6 +37,7 @@ const detailWithVersions = (versionNumbers: number[]) => ({
 	},
 	voiceReuseAllowed: false,
 	canChangeVoiceReuse: false,
+	regenerationFailedAt,
 });
 
 describe("ManualPage feedback and regeneration", () => {
@@ -136,6 +140,98 @@ describe("ManualPage feedback and regeneration", () => {
 			await vi.advanceTimersByTimeAsync(5000);
 		});
 		expect(detailRequests).toBe(requestsAfterLimit);
+		expect(screen.queryByText(/作り直しています/)).toBeNull();
+	});
+
+	it("keeps the previous document readable and shows one failure sentence", async () => {
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+			const requestUrl = input instanceof Request ? input.url : String(input);
+			const method = init?.method ?? "GET";
+			if (requestUrl.endsWith("/api/manuals") && method === "GET")
+				return Response.json([
+					{ manualId: "manual-1", workId: "work-1", workName: "Monthly" },
+				]);
+			return Response.json(
+				detailWithVersions([1], "2026-12-25T02:00:00Z"),
+			);
+		});
+
+		render(<ManualPage />);
+		await waitFor(() =>
+			expect(screen.getByRole("button", { name: "Monthly" })).toBeTruthy(),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Monthly" }));
+		await waitFor(() =>
+			expect(
+				screen.getByText(
+					"作り直しに失敗しました。少し時間をおいて、フィードバックをもう一度送信してください。",
+				),
+			).toBeInTheDocument(),
+		);
+		expect(screen.getByText("Done")).toBeInTheDocument();
+	});
+
+	it("does not treat a stale failure as the result of a new feedback regeneration", async () => {
+		vi.useFakeTimers();
+		let feedbackSubmitted = false;
+		let detailRequestsAfterFeedback = 0;
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+			const requestUrl = input instanceof Request ? input.url : String(input);
+			const method = init?.method ?? "GET";
+			if (requestUrl.endsWith("/api/manuals") && method === "GET")
+				return Response.json([
+					{ manualId: "manual-1", workId: "work-1", workName: "Monthly" },
+				]);
+			if (requestUrl.endsWith("/feedbacks") && method === "POST") {
+				feedbackSubmitted = true;
+				return Response.json({}, { status: 201 });
+			}
+			if (feedbackSubmitted) detailRequestsAfterFeedback += 1;
+			return Response.json(
+				detailWithVersions(
+					[1],
+					feedbackSubmitted && detailRequestsAfterFeedback > 1
+						? "2026-12-25T03:00:00Z"
+						: "2026-12-25T02:00:00Z",
+				),
+			);
+		});
+
+		render(<ManualPage />);
+		await act(async () => {
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Monthly" }));
+		await act(async () => {
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+		fireEvent.change(screen.getByLabelText("フィードバック"), {
+			target: { value: "修正してください" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "送信" }));
+		await act(async () => {
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+		expect(screen.getByText(/作り直しています/)).toBeInTheDocument();
+		expect(screen.queryByRole("alert")).toBeNull();
+
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(5000);
+		});
+		await act(async () => {
+			await Promise.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+		expect(screen.getByRole("alert")).toHaveTextContent(
+			"作り直しに失敗しました。少し時間をおいて、フィードバックをもう一度送信してください。",
+		);
 		expect(screen.queryByText(/作り直しています/)).toBeNull();
 	});
 });
