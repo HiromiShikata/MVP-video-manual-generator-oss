@@ -10,7 +10,9 @@ export const extendFeatureFlags = (
 	const flags = featureFlags.split(",").filter(Boolean);
 	const extendedFlags = flags.flatMap((flag) => [
 		flag,
-		featureFlagExtensions.find(([baseFlag]) => baseFlag === flag)?.[1],
+		...featureFlagExtensions
+			.filter(([baseFlag]) => baseFlag === flag)
+			.map(([, extensionFlag]) => extensionFlag),
 	]);
 
 	return [
