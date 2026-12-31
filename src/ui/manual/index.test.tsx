@@ -224,4 +224,62 @@ describe("ManualPage", () => {
 			}
 		},
 	);
+
+	it.each([
+		{
+			reason: "stepSharingFrame",
+			message:
+				"離れた手順が同じ画面の画像を指したため、手順書を作れませんでした。もう一度作成してください。",
+		},
+		{
+			reason: "stepWithoutFrame",
+			message:
+				"どの手順にも画面の画像を選べなかったため、手順書を作れませんでした。もう一度作成してください。",
+		},
+		{
+			reason: "stepOutsideOccurrence",
+			message:
+				"手順が作業の時間の範囲外を指したため、手順書を作れませんでした。もう一度作成してください。",
+		},
+	])(
+		"shows the manual generation reason for $reason and keeps creation available",
+		async ({ reason, message }) => {
+			const fetchMock = vi
+				.spyOn(globalThis, "fetch")
+				.mockImplementation(async (input, init) => {
+					const requestUrl = input instanceof Request ? input.url : String(input);
+					if (requestUrl.endsWith("/api/manuals"))
+						return Response.json(monthlyReportSummary);
+					if (requestUrl.endsWith("/feedbacks") && init?.method === "POST")
+						return Response.json({ error: reason }, { status: 422 });
+					return Response.json({
+						...manualDetailBody(false),
+						sourceRecordingIds: [],
+					});
+				});
+
+			render(<ManualPage selectedManualId="manual-1" />);
+			await waitFor(() =>
+				expect(screen.getByLabelText("フィードバック")).toBeInTheDocument(),
+			);
+			fireEvent.change(screen.getByLabelText("フィードバック"), {
+				target: { value: "修正してください" },
+			});
+			fireEvent.click(screen.getByRole("button", { name: "送信" }));
+			await waitFor(() =>
+				expect(screen.getByRole("alert")).toHaveTextContent(message),
+			);
+			const createButton = screen.getByRole("button", { name: "送信" });
+			expect(createButton).not.toBeDisabled();
+			fireEvent.click(createButton);
+			await waitFor(() =>
+				expect(
+					fetchMock.mock.calls.filter(
+						([input, init]) =>
+							String(input).endsWith("/feedbacks") && init?.method === "POST",
+					),
+				).toHaveLength(2),
+			);
+		},
+	);
 });
