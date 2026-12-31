@@ -527,13 +527,36 @@ describe("manualGenerate", () => {
 			expect(writes).toEqual([]);
 		});
 
-		it("fails with stepWithoutFrame and saves nothing when a step still has no frame after the retry", async () => {
-			const { dependencies, writes, stepWriterCalls } = createFakes({
+		it("drops a step that still has no frame after the retry and saves the other steps", async () => {
+			const { dependencies, savedDocuments, stepWriterCalls } = createFakes({
 				recordingFrames: [frameAt(RECORDING_ID, 15)],
 				drafts: [
 					stepDraft([openStep, noFrameStep]),
 					stepDraft([openStep, noFrameStep]),
 				],
+				stepScenesEnabled: true,
+			});
+
+			const result = await manualGenerate(dependencies)(request);
+
+			expect(result).toMatchObject({ status: "ok" });
+			expect(stepWriterCalls).toHaveLength(2);
+			expect(savedDocuments[0]).toMatchObject({
+				steps: [
+					{
+						stepNumber: 1,
+						heading: "Open the menu",
+						sceneRecordingId: RECORDING_ID,
+						sceneRecordingOffsetSeconds: 15,
+					},
+				],
+			});
+		});
+
+		it("fails with stepWithoutFrame and saves nothing when no step keeps a frame after the retry", async () => {
+			const { dependencies, writes, stepWriterCalls } = createFakes({
+				recordingFrames: [frameAt(RECORDING_ID, 15)],
+				drafts: [stepDraft([noFrameStep]), stepDraft([noFrameStep])],
 				stepScenesEnabled: true,
 			});
 
