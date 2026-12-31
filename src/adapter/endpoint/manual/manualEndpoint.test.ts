@@ -128,6 +128,7 @@ const makeDependencies = (
 			>
 		> & {
 			findManualByWorkId: ReturnType<typeof vi.fn>;
+			listManualFeedbacksByVersion: ReturnType<typeof vi.fn>;
 			listVideoEditInstructionsByVersion: ReturnType<typeof vi.fn>;
 			updateVoiceReuseAllowed: ReturnType<typeof vi.fn>;
 		} = {
