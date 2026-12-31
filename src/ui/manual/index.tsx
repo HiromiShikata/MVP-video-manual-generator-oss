@@ -30,22 +30,12 @@ const initialVideoEditDraft: VideoEditDraft = {
 	endOffsetSeconds: 0,
 };
 
-const manualGenerationFailureMessages: Record<string, string> = {
-	stepSharingFrame:
-		"離れた手順が同じ画面の画像を指したため、手順書を作れませんでした。もう一度作成してください。",
-	stepWithoutFrame:
-		"どの手順にも画面の画像を選べなかったため、手順書を作れませんでした。もう一度作成してください。",
-	stepOutsideOccurrence:
-		"手順が作業の時間の範囲外を指したため、手順書を作れませんでした。もう一度作成してください。",
-};
-
 const messageOf = (error: unknown): string => {
-	if (error instanceof ManualRequestError) {
-		if (error.reason === "dailyLimitReached")
-			return "1日の操作の上限に達しました";
-		if (error.reason !== null && manualGenerationFailureMessages[error.reason])
-			return manualGenerationFailureMessages[error.reason];
-	}
+	if (
+		error instanceof ManualRequestError &&
+		error.reason === "dailyLimitReached"
+	)
+		return "1日の操作の上限に達しました";
 	return error instanceof Error ? error.message : "操作できませんでした";
 };
 
