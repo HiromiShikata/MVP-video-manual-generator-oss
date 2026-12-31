@@ -3,10 +3,11 @@ import type {
 	WorkSharingRequestDetail,
 	WorkSharingRequestInboxItem,
 } from "../../domain/WorkSharingRequestInbox";
+import {
+	toWorkSharingRequestInboxItem,
+	type WorkSharingRequestRecord,
+} from "./workSharingRequestInboxItem";
 
-type WorkSharingRequestRecord = Omit<WorkSharingRequestInboxItem, "title"> & {
-	workId: string;
-};
 type SelectedWorkSharingRequestDetail = Omit<
 	WorkSharingRequestDetail,
 	"requestText" | "title"
@@ -15,7 +16,6 @@ type SelectedWorkSharingRequestDetail = Omit<
 	workName?: string;
 	requestText: string | null;
 };
-type WorkListResponse = { rows?: Array<{ workId: string; workName: string }> };
 class ApiRequestError extends Error {
 	readonly status: number;
 
@@ -46,32 +46,13 @@ export const useWorkSharingRequestInbox = (
 		useState<SelectedWorkSharingRequestDetail | null>(null);
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 	const [replyText, setReplyText] = useState("");
-	const [workNames, setWorkNames] = useState<Record<string, string>>({});
 	const selectedDetailIdRef = useRef<string | null>(null);
 	const load = useCallback(async () => {
 		try {
-			const requestBody = await fetchJson("/api/work-sharing-requests");
-			let workBody: unknown = { rows: [] };
-			try {
-				workBody = await fetchJson("/api/works");
-			} catch {
-				workBody = { rows: [] };
-			}
-			const requests = requestBody as WorkSharingRequestRecord[];
-			const rows = (workBody as WorkListResponse).rows ?? [];
-			const names = Object.fromEntries(
-				rows.map((row) => [row.workId, row.workName]),
-			);
-			setWorkNames(names);
-			setItems(
-				requests.map((request) => ({
-					workSharingRequestId: request.workSharingRequestId,
-					title: names[request.workId] ?? request.workId,
-					deliveredAt: request.deliveredAt,
-					requestStatus: request.requestStatus,
-					estimatedRequiredMinutes: request.estimatedRequiredMinutes,
-				})),
-			);
+			const requests = (await fetchJson(
+				"/api/work-sharing-requests",
+			)) as WorkSharingRequestRecord[];
+			setItems(requests.map(toWorkSharingRequestInboxItem));
 			setLoaded(true);
 		} catch (error) {
 			setErrorMessage(error instanceof Error ? error.message : String(error));
@@ -83,15 +64,12 @@ export const useWorkSharingRequestInbox = (
 				? null
 				: {
 						...selectedDetail,
-						title:
-							selectedDetail.workName ??
-							workNames[selectedDetail.workId] ??
-							selectedDetail.workId,
+						title: selectedDetail.workName ?? "",
 						requestText:
 							selectedDetail.requestText ??
-							`${selectedDetail.workName ?? workNames[selectedDetail.workId] ?? selectedDetail.workId}について、${selectedDetail.estimatedRequiredMinutes}分の手順を共有してください。`,
+							`${selectedDetail.workName ?? ""}について、${selectedDetail.estimatedRequiredMinutes}分の手順を共有してください。`,
 					},
-		[selectedDetail, workNames],
+		[selectedDetail],
 	);
 	useEffect(() => {
 		void load();
@@ -101,7 +79,7 @@ export const useWorkSharingRequestInbox = (
 		try {
 			const body = (await fetchJson(
 				`/api/work-sharing-requests/${encodeURIComponent(workSharingRequestId)}`,
-			)) as WorkSharingRequestRecord & {
+			)) as Omit<WorkSharingRequestRecord, "workName"> & {
 				requestText?: string;
 				recordingClips?: WorkSharingRequestDetail["recordingClips"];
 				workStatistics?: WorkSharingRequestDetail["workStatistics"];
