@@ -665,4 +665,24 @@ describe("work list navigation", () => {
 		).toBeInTheDocument();
 		expect(fetchMock).not.toHaveBeenCalledWith("/api/works");
 	});
+
+	it("shows the unanswered request count on a screen other than 依頼", async () => {
+		window.history.replaceState({}, "", "/manuals");
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			if (input === "/api/work-sharing-requests")
+				return new Response(
+					JSON.stringify([
+						{ requestStatus: "unanswered" },
+						{ requestStatus: "unanswered" },
+						{ requestStatus: "shared" },
+					]),
+				);
+			return new Response("[]");
+		});
+		render(<App initialUser={signedInUser} workSharingEnabled={true} />);
+		expect(
+			await screen.findByTestId("unhandled-request-count"),
+		).toHaveTextContent("2");
+		window.history.replaceState({}, "", "/");
+	});
 });
