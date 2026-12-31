@@ -480,7 +480,41 @@ describe("RecordingControlContainer open recording of this user", () => {
 		expect(recovery.deleteRecording).not.toHaveBeenCalled();
 	});
 
+	it("stops capturing the screen when the screen is unmounted during a recording", async () => {
+		installMediaFakes();
+		const fetchMock = vi
+			.spyOn(globalThis, "fetch")
+			.mockImplementation(async (input, init) => {
+				if (input === "/api/recordings" && init?.method === "POST")
+					return new Response(JSON.stringify({ recordingId: "recording-1" }), {
+						status: 201,
+					});
+				return new Response(JSON.stringify({}), { status: 200 });
+			});
+		const view = render(<RecordingControlContainer />);
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "録画を開始" }));
+			await flushMicrotasks();
+		});
+		const displayStream = await vi.mocked(
+			navigator.mediaDevices.getDisplayMedia,
+		).mock.results[0]?.value;
+		const [displayTrack] = displayStream?.getTracks() ?? [];
+		expect(displayTrack).toBeDefined();
+		expect(displayTrack?.stop).not.toHaveBeenCalled();
+
+		view.unmount();
+
+		expect(displayTrack?.stop).toHaveBeenCalled();
+		expect(
+			fetchMock.mock.calls.some(([input]) =>
+				String(input).endsWith("/recording-1/stop"),
+			),
+		).toBe(false);
+	});
+
 	it("shows the short-recording reason and returns to idle when the server rejects a stop with 409", async () => {
+		installMediaFakes();
 		const openRecording = {
 			recordingId: "rec-open",
 			recorderUserId: "user-1",
