@@ -387,7 +387,9 @@ export const handleRequest = async (
 		if (
 			requestedRoles.length !== roleIds.length ||
 			requestedRoles.some((role) => role.roleKind === "superUser") ||
-			requestedRoles.some((role) => !canGrantRole(grantCaller, role)) ||
+			requestedRoles
+				.filter((role) => !user.roleIds.includes(role.roleId as string))
+				.some((role) => !canGrantRole(grantCaller, role)) ||
 			(!callerIsTenantAdministrator &&
 				positionSetChanges &&
 				(user.userId === currentUser.userId ||

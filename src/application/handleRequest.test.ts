@@ -2162,3 +2162,82 @@ describe("administration permission rules across user, role and name paths", () 
 		});
 	});
 });
+
+describe("user edit keeps roles the editor cannot grant", () => {
+	const registrarRole: Role = {
+		roleId: "registrar",
+		roleKind: "tenantDefined",
+		tenantId: tenantOne,
+		roleName: "Registrar",
+		permissionCodes: ["registerUser"],
+	};
+	const viewerRole: Role = {
+		roleId: "viewer",
+		roleKind: "tenantDefined",
+		tenantId: tenantOne,
+		roleName: "Viewer",
+		permissionCodes: ["viewAcrossOrganizations"],
+	};
+	const signedInRegistrar = () => {
+		const dependencies = new FakeDependencies();
+		dependencies.roles = [ownerRole, registrarRole, viewerRole];
+		dependencies.users = [
+			{ ...activeUser, userId: "caller" as UserId, roleIds: ["registrar"] },
+			{
+				...activeUser,
+				userId: "target" as UserId,
+				displayName: "Target",
+				loginEmail: "target@example.com",
+				roleIds: ["viewer"],
+			},
+		];
+		dependencies.sessions.set(
+			createHash("sha256").update("known").digest("hex"),
+			{
+				userId: "caller" as UserId,
+				expiresAt: "2026-12-24T00:00:00Z" as UtcIso8601,
+			},
+		);
+		return dependencies;
+	};
+
+	it("allows a registrar to save a user whose held role the registrar cannot grant", async () => {
+		const dependencies = signedInRegistrar();
+		const response = await handleRequest(
+			request(
+				"PATCH",
+				"/api/users/target",
+				{
+					roleIds: ["viewer"],
+					userOrganizationPositions: [],
+					userOrganizations: [],
+				},
+				"session=known",
+			),
+			dependencies.asDependencies(),
+			new Set(["user-edit"]),
+		);
+		expect(response.status).toBe(200);
+		expect(dependencies.updatedUsers).toHaveLength(1);
+	});
+
+	it("still refuses a registrar that adds a role it cannot grant to that user", async () => {
+		const dependencies = signedInRegistrar();
+		const response = await handleRequest(
+			request(
+				"PATCH",
+				"/api/users/target",
+				{
+					roleIds: ["viewer", "owner"],
+					userOrganizationPositions: [],
+					userOrganizations: [],
+				},
+				"session=known",
+			),
+			dependencies.asDependencies(),
+			new Set(["user-edit"]),
+		);
+		expect(response.status).toBe(403);
+		expect(dependencies.updatedUsers).toHaveLength(0);
+	});
+});
