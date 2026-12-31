@@ -119,6 +119,7 @@ describe("OpenAiManualStepWriter request", () => {
 		expect(call.init.headers["content-type"]).toBe("application/json");
 		const body = JSON.parse(call.init.body) as {
 			model: string;
+			store: boolean;
 			text: {
 				format: {
 					type: string;
@@ -128,6 +129,7 @@ describe("OpenAiManualStepWriter request", () => {
 			};
 		};
 		expect(body.model).toBe(openAiManualStepModel);
+		expect(body.store).toBe(false);
 		expect(body.text.format.type).toBe("json_schema");
 		expect(body.text.format.strict).toBe(true);
 		expect(body.text.format.schema.additionalProperties).toBe(false);

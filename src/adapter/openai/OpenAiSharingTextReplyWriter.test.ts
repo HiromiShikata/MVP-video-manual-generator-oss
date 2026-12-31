@@ -93,10 +93,12 @@ describe("OpenAiSharingTextReplyWriter", () => {
 		expect(headers.Authorization).toBe("Bearer server-key");
 		const body = JSON.parse(String(calls[0]?.init.body)) as {
 			model: string;
+			store: boolean;
 			instructions: string;
 			input: string;
 		};
 		expect(body.model).toBe("gpt-6.3-astra");
+		expect(body.store).toBe(false);
 		expect(body.input).toContain("業務ID: work-monthly-profit");
 		expect(body.input).toContain("AI: 最初にどのファイルを開きますか？");
 		expect(body.input).toContain("担当者: サンプルの発言 A です。");
