@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { userCsvColumns } from "../../application/bulkImport/userCsv";
+import { apiFetch } from "../app/apiFetch";
 import {
 	type BulkImportReply,
 	type BulkImportResponse,
@@ -27,7 +28,7 @@ export const sendBulkImport = async (
 	commit: boolean,
 	tenantId?: string,
 ): Promise<BulkImportReply> => {
-	const response = await fetch(endpoint, {
+	const response = await apiFetch(endpoint, {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({ csvText, commit, tenantId }),
@@ -64,13 +65,13 @@ export function UsersPageContainer({
 				positionResponse,
 				roleResponse,
 			] = await Promise.all([
-				fetch("/api/users").then(checkResponse),
-				fetch("/api/organizations").then(checkResponse),
-				fetch("/api/positions").then(checkResponse),
-				fetch("/api/roles").then(checkResponse),
+				apiFetch("/api/users").then(checkResponse),
+				apiFetch("/api/organizations").then(checkResponse),
+				apiFetch("/api/positions").then(checkResponse),
+				apiFetch("/api/roles").then(checkResponse),
 			]);
 			if (currentUser.roleKind === "superUser") {
-				const tenantResponse = checkResponse(await fetch("/api/tenants"));
+				const tenantResponse = checkResponse(await apiFetch("/api/tenants"));
 				const tenantBody = (await tenantResponse.json()) as {
 					tenants: TenantOption[];
 				};
@@ -173,7 +174,7 @@ export function UsersPageContainer({
 		void load();
 	}, [load]);
 	const create = async (input: CreateUserInput) => {
-		const response = await fetch("/api/users", {
+		const response = await apiFetch("/api/users", {
 			method: "POST",
 			headers: { "content-type": "application/json" },
 			body: JSON.stringify({
@@ -203,7 +204,7 @@ export function UsersPageContainer({
 	const update = async (
 		input: UpdateUserInput,
 	): Promise<string | undefined> => {
-		const response = await fetch(`/api/users/${input.userId}`, {
+		const response = await apiFetch(`/api/users/${input.userId}`, {
 			method: "PATCH",
 			headers: { "content-type": "application/json" },
 			body: JSON.stringify({

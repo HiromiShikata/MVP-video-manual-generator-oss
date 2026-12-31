@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { apiFetch } from "../app/apiFetch";
 import type { CurrentUser } from "../currentUser";
 import { useEmptyStateFlag } from "../EmptyListLine";
 import { LIST_LOAD_FAILED_MESSAGE, requireOkResponseWhen } from "../listLoad";
@@ -17,11 +18,11 @@ export function RolesPageContainer({
 	const load = useCallback(async () => {
 		const checkResponse = requireOkResponseWhen(emptyStateEnabled);
 		try {
-			const response = checkResponse(await fetch("/api/roles"));
+			const response = checkResponse(await apiFetch("/api/roles"));
 			const body = (await response.json()) as { roles: RoleRow[] };
 			setRoles(body.roles);
 			if (currentUser.roleKind === "superUser") {
-				const tenantResponse = checkResponse(await fetch("/api/tenants"));
+				const tenantResponse = checkResponse(await apiFetch("/api/tenants"));
 				setTenants(
 					((await tenantResponse.json()) as { tenants: TenantOption[] })
 						.tenants,
@@ -41,7 +42,7 @@ export function RolesPageContainer({
 			roles={roles}
 			loaded={loaded}
 			onCreateRole={async (input) => {
-				const response = await fetch("/api/roles", {
+				const response = await apiFetch("/api/roles", {
 					method: "POST",
 					headers: { "content-type": "application/json" },
 					body: JSON.stringify(input),

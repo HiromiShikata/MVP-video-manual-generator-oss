@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { organizationCsvColumns } from "../../application/bulkImport/organizationCsv";
+import { apiFetch } from "../app/apiFetch";
 import { BulkUploadPanel } from "../bulk-upload/BulkUploadPanel";
 import { bulkDisplayColumns } from "../bulk-upload/bulkDisplayColumns";
 import { canManageBulkUpload } from "../bulk-upload/canManageBulkUpload";
@@ -24,13 +25,13 @@ export function OrganizationsPageContainer({
 	const load = useCallback(async () => {
 		const checkResponse = requireOkResponseWhen(emptyStateEnabled);
 		try {
-			const response = checkResponse(await fetch("/api/organizations"));
+			const response = checkResponse(await apiFetch("/api/organizations"));
 			const body = (await response.json()) as {
 				organizations: OrganizationRow[];
 			};
 			setOrganizations(body.organizations);
 			if (currentUser.roleKind === "superUser") {
-				const tenantResponse = checkResponse(await fetch("/api/tenants"));
+				const tenantResponse = checkResponse(await apiFetch("/api/tenants"));
 				setTenants(
 					((await tenantResponse.json()) as { tenants: TenantOption[] })
 						.tenants,
@@ -79,7 +80,7 @@ export function OrganizationsPageContainer({
 			bulkUploadEnabled={bulkUploadEnabled}
 			loaded={loaded}
 			onCreateOrganization={async (input) => {
-				const response = await fetch("/api/organizations", {
+				const response = await apiFetch("/api/organizations", {
 					method: "POST",
 					headers: { "content-type": "application/json" },
 					body: JSON.stringify(input),

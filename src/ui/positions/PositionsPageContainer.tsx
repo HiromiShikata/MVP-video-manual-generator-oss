@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { positionCsvColumns } from "../../application/bulkImport/positionCsv";
+import { apiFetch } from "../app/apiFetch";
 import { BulkUploadPanel } from "../bulk-upload/BulkUploadPanel";
 import { bulkDisplayColumns } from "../bulk-upload/bulkDisplayColumns";
 import { canManageBulkUpload } from "../bulk-upload/canManageBulkUpload";
@@ -24,7 +25,7 @@ export function PositionsPageContainer({
 	const load = useCallback(async () => {
 		const checkResponse = requireOkResponseWhen(emptyStateEnabled);
 		try {
-			const response = checkResponse(await fetch("/api/positions"));
+			const response = checkResponse(await apiFetch("/api/positions"));
 			const body = (await response.json()) as {
 				positions: Array<{
 					positionId?: string;
@@ -51,7 +52,7 @@ export function PositionsPageContainer({
 					})),
 			);
 			if (currentUser.roleKind === "superUser") {
-				const tenantResponse = checkResponse(await fetch("/api/tenants"));
+				const tenantResponse = checkResponse(await apiFetch("/api/tenants"));
 				setTenants(
 					((await tenantResponse.json()) as { tenants: TenantOption[] })
 						.tenants,
@@ -100,7 +101,7 @@ export function PositionsPageContainer({
 			bulkUploadEnabled={bulkUploadEnabled}
 			loaded={loaded}
 			onCreatePosition={async (input) => {
-				const response = await fetch("/api/positions", {
+				const response = await apiFetch("/api/positions", {
 					method: "POST",
 					headers: { "content-type": "application/json" },
 					body: JSON.stringify(input),

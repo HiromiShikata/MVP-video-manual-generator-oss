@@ -1,3 +1,4 @@
+import { ApiRequestError, apiFetch } from "../../../app/apiFetch";
 export type SettingsData = { displayName: string; tenantName: string | null };
 export type SettingsSaveResult =
 	{ ok: true; data?: SettingsData } | { ok: false; errorCode: string };
@@ -5,7 +6,7 @@ const save = async (
 	path: string,
 	body: unknown,
 ): Promise<SettingsSaveResult> => {
-	const response = await fetch(path, {
+	const response = await apiFetch(path, {
 		method: "PUT",
 		headers: { "content-type": "application/json" },
 		credentials: "include",
@@ -33,10 +34,17 @@ const save = async (
 	};
 };
 export const fetchSettings = async (): Promise<SettingsData> => {
-	const response = await fetch("/api/settings", { credentials: "include" });
+	const response = await apiFetch("/api/settings", { credentials: "include" });
 	if (!response.ok)
 		throw new Error(`Settings request failed: ${response.status}`);
 	return (await response.json()) as SettingsData;
+};
+export const signOut = async (): Promise<void> => {
+	const response = await apiFetch("/api/sessions", {
+		method: "DELETE",
+		credentials: "include",
+	});
+	if (!response.ok) throw new ApiRequestError(response.status);
 };
 export const saveDisplayName = (displayName: string) =>
 	save("/api/settings/display-name", { displayName });

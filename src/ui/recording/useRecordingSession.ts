@@ -126,6 +126,39 @@ export function useRecordingSession(
 		return new Uint8Array(await blob.arrayBuffer());
 	};
 
+	useEffect(
+		() => () => {
+			if (mediaRecorderReference.current === null) return;
+			recordingActiveReference.current = false;
+			if (rotationTimerReference.current !== null) {
+				clearTimeout(rotationTimerReference.current);
+				rotationTimerReference.current = null;
+			}
+			if (frameTimerReference.current !== null) {
+				clearInterval(frameTimerReference.current);
+				frameTimerReference.current = null;
+			}
+			for (const recorder of [
+				mediaRecorderReference.current,
+				analysisRecorderReference.current,
+			])
+				if (recorder !== null && recorder.state !== "inactive") recorder.stop();
+			for (const track of captureTracksReference.current) track.stop();
+			captureTracksReference.current = [];
+			frameCaptureReference.current?.dispose();
+			frameCaptureReference.current = null;
+			recordingStartedAtReference.current = null;
+			const audioContext = audioContextReference.current;
+			audioContextReference.current = null;
+			audioContext?.close().catch((error: unknown) => console.error(error));
+			mediaRecorderReference.current = null;
+			analysisRecorderReference.current = null;
+			uploadQueueReference.current = null;
+			releaseRecordingLockReference.current?.();
+			releaseRecordingLockReference.current = null;
+		},
+		[],
+	);
 	const start = async () => {
 		if (!supported) return;
 		let displayTracks: MediaStreamTrack[] = [];

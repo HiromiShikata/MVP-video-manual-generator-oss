@@ -1,4 +1,5 @@
 import type { SkillLevel } from "../../../../domain/skill/SkillLevel";
+import { apiFetch } from "../../../app/apiFetch";
 
 export type SkillApiFetcher = (
 	input: RequestInfo | URL,
@@ -37,7 +38,7 @@ export const userSkillsPath = (userId: string): string =>
 
 export const getSkillJson = async <T>(
 	path: string,
-	fetcher: SkillApiFetcher = fetch,
+	fetcher: SkillApiFetcher = apiFetch,
 ): Promise<T> => readJson<T>(await fetcher(path));
 
 export const postSkillAssessment = async (

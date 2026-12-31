@@ -19,6 +19,14 @@ const recordingDetailPageMeta = {
 export default recordingDetailPageMeta;
 type RecordingDetailPageStory = StoryObj<typeof recordingDetailPageMeta>;
 
+export const WithRecordedLength: RecordingDetailPageStory = {
+	args: {
+		recording: { ...recording, durationSeconds: 16380 },
+		date: "2026-12-22",
+		person: "利用者 C",
+	},
+};
+
 export const WithVideoAndWorkOccurrences: RecordingDetailPageStory = {
 	args: {
 		recording,
