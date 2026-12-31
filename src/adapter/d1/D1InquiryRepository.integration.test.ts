@@ -16,7 +16,6 @@ import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
 import { D1InquiryRepository } from "./D1InquiryRepository";
 import type { D1Like } from "./D1Like";
 
-// Starting the local D1 runtime takes longer than the default hook timeout when the host is busy.
 const HOOK_TIMEOUT_MILLISECONDS = 120_000;
 
 const persistDirectory = mkdtempSync(join(tmpdir(), "d1-inquiry-integration-"));
