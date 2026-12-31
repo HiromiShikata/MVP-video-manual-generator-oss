@@ -90,6 +90,22 @@ describe("RecordingVideoPlayer", () => {
 		expect(slider).toHaveClass("max-sm:order-first", "max-sm:basis-full");
 	});
 
+	it("keeps the center play button clear of the narrow-screen control bar", () => {
+		render(
+			<RecordingVideoPlayer
+				source="/recording.webm"
+				durationSeconds={280692}
+			/>,
+		);
+		const centerPlayButton = screen.getByTestId("video-center-play");
+
+		expect(centerPlayButton).toHaveClass(
+			"max-sm:size-12",
+			"max-sm:self-start",
+			"max-sm:mt-6",
+		);
+	});
+
 	it("formats current time and follows video events", () => {
 		const { container } = render(
 			<RecordingVideoPlayer
