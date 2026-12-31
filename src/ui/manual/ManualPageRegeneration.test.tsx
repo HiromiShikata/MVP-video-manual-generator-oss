@@ -237,6 +237,7 @@ describe("ManualPage feedback and regeneration", () => {
 	it("does not show a failure notice when the detail response omits the field", async () => {
 		vi.useFakeTimers();
 		let feedbackSubmitted = false;
+		let detailRequestsAfterFeedback = 0;
 		vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
 			const requestUrl = input instanceof Request ? input.url : String(input);
 			const method = init?.method ?? "GET";
@@ -248,8 +249,13 @@ describe("ManualPage feedback and regeneration", () => {
 				feedbackSubmitted = true;
 				return Response.json({}, { status: 201 });
 			}
+			if (feedbackSubmitted) detailRequestsAfterFeedback += 1;
 			return Response.json(
-				detailWithVersions([feedbackSubmitted ? 2 : 1], null, false),
+				detailWithVersions(
+					feedbackSubmitted && detailRequestsAfterFeedback > 1 ? [1, 2] : [1],
+					null,
+					false,
+				),
 			);
 		});
 
