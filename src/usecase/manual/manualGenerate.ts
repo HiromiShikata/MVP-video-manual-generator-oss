@@ -339,8 +339,6 @@ export const manualGenerate =
 		});
 		const invalidStepHeading = (step: ManualStepDraft["steps"][number]) =>
 			step.heading !== undefined && toStepHeading(step.heading) === null;
-		let invalidStepHeadingDetected =
-			stepScenesEnabled && draft.steps.some(invalidStepHeading);
 		const rejectsStep = (
 			step: ManualStepDraft["steps"][number],
 			earlierSteps: ManualStepDraft["steps"],
@@ -359,8 +357,6 @@ export const manualGenerate =
 				feedbackTexts,
 				rejectedSteps,
 			});
-			invalidStepHeadingDetected ||=
-				stepScenesEnabled && draft.steps.some(invalidStepHeading);
 			if (
 				draft.steps.some((step) => !isStepInsideOccurrences(step, source)) ||
 				(stepScenesEnabled &&
@@ -373,9 +369,9 @@ export const manualGenerate =
 			)
 				return { status: "error", reason: "stepOutsideOccurrence" };
 		}
-		if (invalidStepHeadingDetected)
-			return { status: "error", reason: "document_emptyHeading" };
 		if (stepScenesEnabled) {
+			if (draft.steps.some(invalidStepHeading))
+				return { status: "error", reason: "document_emptyHeading" };
 			const merged = mergeAdjacentStepsSharingFrame(draft.steps);
 			if (merged.status === "error")
 				return { status: "error", reason: merged.reason };
