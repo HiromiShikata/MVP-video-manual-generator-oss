@@ -24,8 +24,6 @@ const holdsEveryPermission = (
 ): boolean =>
 	permissionCodes.every((code) => caller.permissionCodes.includes(code));
 
-// Owner and SuperAdmin may grant any role; the Owner role itself is granted by
-// them only. Anyone else may grant only a role whose permissions they all hold.
 export const canGrantRole = (caller: RoleGrantCaller, role: Role): boolean => {
 	if (caller.isSuperUser) return true;
 	if (role.roleKind === "superUser") return false;
@@ -34,8 +32,6 @@ export const canGrantRole = (caller: RoleGrantCaller, role: Role): boolean => {
 	return holdsEveryPermission(caller, role.permissionCodes);
 };
 
-// Owner and SuperAdmin may create a role with any permission. Anyone else may
-// create a role only with permissions they all hold.
 export const canCreateRoleWithPermissions = (
 	caller: RoleGrantCaller,
 	permissionCodes: readonly PermissionCode[],

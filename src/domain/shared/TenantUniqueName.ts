@@ -9,8 +9,6 @@ export type TenantUniqueNameResult =
 	| { status: "ok"; name: string }
 	| { status: "error"; error: TenantUniqueNameError };
 
-// One naming rule for organizations, positions and their bulk imports: the
-// name is trimmed, required, at most 100 characters, and unique in the tenant.
 export const validateTenantUniqueName = (input: {
 	label: string;
 	name: string;
