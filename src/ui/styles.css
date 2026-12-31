@@ -26,6 +26,15 @@
 	--color-sidebar-hover: var(--palette-sidebar-hover);
 	--color-sidebar-active: var(--palette-sidebar-active);
 	--color-sidebar-active-ink: var(--palette-sidebar-active-ink);
+	--color-skill-level-1-bg: var(--palette-skill-level-1-bg);
+	--color-skill-level-1-ink: var(--palette-skill-level-1-ink);
+	--color-skill-level-2-bg: var(--palette-skill-level-2-bg);
+	--color-skill-level-2-ink: var(--palette-skill-level-2-ink);
+	--color-skill-level-3-bg: var(--palette-skill-level-3-bg);
+	--color-skill-level-3-ink: var(--palette-skill-level-3-ink);
+	--color-skill-level-4-bg: var(--palette-skill-level-4-bg);
+	--color-skill-level-4-ink: var(--palette-skill-level-4-ink);
+	--color-skill-candidate: var(--palette-skill-candidate);
 	--color-page: var(--palette-page);
 	--color-error: var(--palette-error);
 	--color-recording: var(--palette-recording);
@@ -68,6 +77,15 @@
 	--palette-sidebar-hover: oklch(97% 0 none);
 	--palette-sidebar-active: transparent;
 	--palette-sidebar-active-ink: oklch(14.5% 0 none);
+	--palette-skill-level-1-bg: oklch(97% 0 none);
+	--palette-skill-level-1-ink: oklch(20.5% 0 none);
+	--palette-skill-level-2-bg: oklch(87% 0 none);
+	--palette-skill-level-2-ink: oklch(20.5% 0 none);
+	--palette-skill-level-3-bg: oklch(43.9% 0 none);
+	--palette-skill-level-3-ink: #ffffff;
+	--palette-skill-level-4-bg: oklch(20.5% 0 none);
+	--palette-skill-level-4-ink: #ffffff;
+	--palette-skill-candidate: oklch(43.9% 0 none);
 	--palette-page: #ffffff;
 	--palette-error: oklch(50.5% 0.213 27.518);
 	--palette-recording: oklch(57.7% 0.245 27.325);
@@ -106,10 +124,19 @@
 	--palette-recording: #dc2626;
 	--palette-success: #166534;
 	--palette-progress: #596579;
+	--palette-skill-level-1-bg: #e9eff6;
+	--palette-skill-level-1-ink: #163b65;
+	--palette-skill-level-2-bg: #c9d8ea;
+	--palette-skill-level-2-ink: #163b65;
+	--palette-skill-level-3-bg: #3f6fa6;
+	--palette-skill-level-3-ink: #ffffff;
+	--palette-skill-level-4-bg: #163b65;
+	--palette-skill-level-4-ink: #ffffff;
+	--palette-skill-candidate: #3f6fa6;
 	color: #1f2937;
 }
 
-:root[data-brand="on"][data-sidebar="light"] {
+:root[data-brand="on"][data-skill-map="on"] {
 	--palette-sidebar: #f3f6fa;
 	--palette-sidebar-ink: #1f2937;
 	--palette-sidebar-muted: #596579;

@@ -14,7 +14,11 @@ import {
 import { useAppRoute } from "./app/useAppRoute";
 import { useCurrentUser } from "./app/useCurrentUser";
 import { AppShell } from "./app-shell/AppShell";
-import { adminRouteCodes, routeLabels } from "./app-shell/routes";
+import {
+	adminRouteCodes,
+	routeLabels,
+	skillRouteCodes,
+} from "./app-shell/routes";
 import { productNameFor } from "./brand/brand";
 import { useBrandTheme } from "./brand/useBrandTheme";
 import type { CurrentUser } from "./currentUser";
@@ -28,6 +32,10 @@ import { RecordingDetailPageContainer } from "./recording/RecordingDetailPageCon
 import { RecordingListPageContainer } from "./recording/RecordingListPageContainer";
 import { RolesPageContainer } from "./roles/RolesPageContainer";
 import { SettingsPageContainer } from "./settings";
+import { SkillDetailScreen } from "./skill-detail";
+import { SkillMapScreen } from "./skill-map";
+import { useSkillMapTheme } from "./skill-map/useSkillMapTheme";
+import { UserSkillsScreen } from "./user-skills";
 import { UsersPageContainer } from "./users/UsersPageContainer";
 import { WorkListPageContainer } from "./work-list/WorkListPageContainer";
 import { WorkSharingRequestInboxPage } from "./work-sharing-inbox";
@@ -37,12 +45,14 @@ export function App({
 	workSharingEnabled,
 	manualEnabled,
 	recordingEnabled,
+	skillMapEnabled,
 	bulkUploadEnabled,
 }: {
 	initialUser?: CurrentUser | null;
 	workSharingEnabled?: boolean;
 	manualEnabled?: boolean;
 	recordingEnabled?: boolean;
+	skillMapEnabled?: boolean;
 	bulkUploadEnabled?: boolean;
 }) {
 	const { user, setUser, loaded } = useCurrentUser(initialUser);
@@ -80,8 +90,20 @@ export function App({
 	}, [bulkUploadEnabled, manualEnabled, recordingEnabled, workSharingEnabled]);
 	const enabledFeatureFlags = loadedFeatureFlags ?? [];
 	const brandEnabled = enabledFeatureFlags.includes(BRAND_FEATURE_FLAG);
-	const skillMapEnabled = enabledFeatureFlags.includes(SKILL_MAP_FEATURE_FLAG);
-	useBrandTheme(brandEnabled, skillMapEnabled);
+	useBrandTheme(brandEnabled);
+	const skillMapFeatureEnabled =
+		skillMapEnabled ?? enabledFeatureFlags.includes(SKILL_MAP_FEATURE_FLAG);
+	useSkillMapTheme(skillMapFeatureEnabled && brandEnabled);
+	const featureFlagsKnown =
+		skillMapEnabled !== undefined || loadedFeatureFlags !== null;
+	useEffect(() => {
+		if (
+			featureFlagsKnown &&
+			!skillMapFeatureEnabled &&
+			skillRouteCodes.includes(activeRoute)
+		)
+			navigateTo("requests", null, { replace: true });
+	}, [activeRoute, featureFlagsKnown, skillMapFeatureEnabled, navigateTo]);
 	const settingsEnabled = enabledFeatureFlags.includes(SETTINGS_FEATURE_FLAG);
 	useEffect(() => {
 		if (
@@ -125,9 +147,20 @@ export function App({
 		bulkUploadEnabled ?? enabledFeatureFlags.includes(BULK_UPLOAD_FEATURE_FLAG);
 	const recordingScreenShown =
 		recordingFeatureEnabled && activeRoute === "recordings";
+	const skillMapListShown =
+		skillMapFeatureEnabled &&
+		activeRoute === "skills" &&
+		activeDetailId === null;
+	const skillDetailShown =
+		skillMapFeatureEnabled &&
+		activeRoute === "skills" &&
+		activeDetailId !== null;
+	const userSkillsShown =
+		skillMapFeatureEnabled && activeRoute === "userSkills";
 	const settingsScreenShown = settingsEnabled && activeRoute === "settings";
 	const showsPlaceholder =
 		!adminRouteCodes.includes(activeRoute) &&
+		!skillRouteCodes.includes(activeRoute) &&
 		activeRoute !== "settings" &&
 		!showsWorkSharingInbox &&
 		!showsWorkList &&
@@ -142,8 +175,10 @@ export function App({
 				currentUser={user}
 				activeRoute={activeRoute}
 				productName={productNameFor(brandEnabled)}
-				onNavigate={(code) => {
-					navigateTo(code);
+				activeDetailId={activeDetailId}
+				skillMapEnabled={skillMapFeatureEnabled}
+				onNavigate={(code, detailId) => {
+					navigateTo(code, detailId);
 				}}
 				recordingControlSlot={
 					recordingFeatureEnabled ? (
@@ -176,7 +211,7 @@ export function App({
 				{activeRoute === "roles" ? (
 					<RolesPageContainer
 						currentUser={user}
-						skillMapEnabled={skillMapEnabled}
+						skillMapEnabled={skillMapFeatureEnabled}
 					/>
 				) : null}
 				{settingsScreenShown ? (
@@ -184,7 +219,7 @@ export function App({
 				) : null}
 				{showsWorkSharingInbox ? (
 					<WorkSharingRequestInboxPage
-						skillMapEnabled={skillMapEnabled}
+						skillMapEnabled={skillMapFeatureEnabled}
 						selectedWorkSharingRequestId={activeDetailId}
 						onSelectWorkSharingRequest={(workSharingRequestId) =>
 							navigateTo("requests", workSharingRequestId)
@@ -192,7 +227,7 @@ export function App({
 					/>
 				) : null}
 				{showsWorkList ? (
-					<WorkListPageContainer skillMapEnabled={skillMapEnabled} />
+					<WorkListPageContainer skillMapEnabled={skillMapFeatureEnabled} />
 				) : null}
 				{recordingScreenShown && activeDetailId === null ? (
 					<RecordingListPageContainer
@@ -210,10 +245,21 @@ export function App({
 				) : null}
 				{showsManualPage ? (
 					<ManualPage
-						skillMapEnabled={skillMapEnabled}
+						skillMapEnabled={skillMapFeatureEnabled}
 						selectedManualId={activeDetailId}
 						onSelectManual={(manualId) => navigateTo("manuals", manualId)}
 					/>
+				) : null}
+				{skillMapListShown ? (
+					<SkillMapScreen
+						onSelectSkill={(skillId) => navigateTo("skills", skillId)}
+					/>
+				) : null}
+				{skillDetailShown && activeDetailId !== null ? (
+					<SkillDetailScreen key={activeDetailId} skillId={activeDetailId} />
+				) : null}
+				{userSkillsShown && activeDetailId !== null ? (
+					<UserSkillsScreen key={activeDetailId} userId={activeDetailId} />
 				) : null}
 				{showsPlaceholder && !showsAnyPage ? (
 					<h1 className="text-2xl font-semibold">{routeLabels[activeRoute]}</h1>

@@ -1,0 +1,71 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { UserSkillsPage, type UserSkillsPageProps } from "./UserSkillsPage";
+import { userSkillsSample, userSkillsSampleHistory } from "./userSkillsSamples";
+
+const props = (
+	overrides: Partial<UserSkillsPageProps> = {},
+): UserSkillsPageProps => ({
+	userName: "林 翔太",
+	organizationName: "総務部",
+	isViewer: true,
+	skills: userSkillsSample,
+	assessmentHistory: userSkillsSampleHistory,
+	onSelfReport: () => {},
+	...overrides,
+});
+
+describe("UserSkillsPage", () => {
+	it("shows the viewer heading and the name with the organization", () => {
+		render(<UserSkillsPage {...props()} />);
+		expect(screen.getByRole("heading", { name: "自分のスキル" })).toBeTruthy();
+		expect(screen.getByText("林 翔太 ・ 総務部")).toBeTruthy();
+	});
+
+	it("shows the confirmation date with the assessor and the self-report", () => {
+		render(<UserSkillsPage {...props()} />);
+		const table = screen.getAllByRole("table")[0];
+		const cashRow = within(table)
+			.getByRole("rowheader", { name: /入金の消込/ })
+			.closest("tr");
+		if (cashRow === null) throw new Error("row for 入金の消込 is missing");
+		expect(within(cashRow).getByText(/2027\/01\/07 渡辺 大輔/)).toBeTruthy();
+		expect(within(cashRow).getByText(/申告 3 ・ 2026\/12\/28/)).toBeTruthy();
+	});
+
+	it("shows the manual-less note on a skill without a manual", () => {
+		render(<UserSkillsPage {...props()} />);
+		expect(screen.getAllByText("マニュアル なし").length).toBeGreaterThan(0);
+	});
+
+	it("shows the assessment history table with date, work, kind, level and recorder", () => {
+		render(<UserSkillsPage {...props()} />);
+		const history = screen.getAllByRole("table")[1];
+		expect(
+			within(history).getByRole("columnheader", { name: "記録者" }),
+		).toBeTruthy();
+		expect(within(history).getByText("渡辺 大輔")).toBeTruthy();
+		expect(within(history).getByText("確認")).toBeTruthy();
+		expect(within(history).getByText("申告")).toBeTruthy();
+	});
+
+	it("shows the self-report button only to the viewer and reports the skill", () => {
+		const onSelfReport = vi.fn();
+		const { unmount } = render(<UserSkillsPage {...props({ onSelfReport })} />);
+		fireEvent.click(screen.getAllByRole("button", { name: "申告する" })[0]);
+		expect(onSelfReport).toHaveBeenCalledWith("skill-invoice");
+		unmount();
+
+		render(<UserSkillsPage {...props({ isViewer: false })} />);
+		expect(screen.queryByRole("button", { name: "申告する" })).toBeNull();
+	});
+
+	it("keeps the heading with an empty state and an empty history", () => {
+		render(
+			<UserSkillsPage {...props({ skills: [], assessmentHistory: [] })} />,
+		);
+		expect(screen.getByRole("heading", { name: "自分のスキル" })).toBeTruthy();
+		expect(screen.getByText("スキルがありません")).toBeTruthy();
+		expect(screen.getByText("履歴がありません")).toBeTruthy();
+	});
+});

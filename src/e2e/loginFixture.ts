@@ -17,3 +17,9 @@ export const e2eWorkId = "work-e2e-monthly-close";
 export const e2eVoiceSharingRequestId = "work-sharing-request-voice-e2e";
 
 export const ownerStorageStatePath = "test-results/owner-storage-state.json";
+
+export const e2ePersonDisplayName = "E2E 担当者";
+export const e2ePersonLoginEmail = "e2e-person@example.invalid";
+export const e2ePersonLoginPassword = "e2e-person-password-0003";
+export const e2eSkillId = "skill-e2e-monthly-close";
+export const e2eSkillName = "E2E 月次締めのスキル";
