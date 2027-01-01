@@ -107,7 +107,12 @@ export function BulkUploadPanel({
 	}
 
 	return (
-		<ModalDialog open title="CSVで一括登録" onClose={close}>
+		<ModalDialog
+			open
+			title="CSVで一括登録"
+			onClose={close}
+			widthClassName="md:max-w-4xl"
+		>
 			<p className="mb-3 text-sm text-neutral-600">
 				テンプレートに従ってCSVを作成し、検査してから登録してください。1回に100行までです。
 			</p>

@@ -263,6 +263,7 @@ export const useWorkSharingRequestInbox = (
 		replyText,
 		setReplyText,
 		select,
+		reload: load,
 		start,
 		sendReply,
 	};

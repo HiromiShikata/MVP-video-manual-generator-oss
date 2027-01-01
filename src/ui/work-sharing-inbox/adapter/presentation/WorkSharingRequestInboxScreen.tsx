@@ -41,7 +41,7 @@ export const WorkSharingRequestInboxScreen = ({
 			<h1 className="text-2xl font-bold text-neutral-950">依頼</h1>
 			{showsEmptyState ? <EmptyListLine objectName="依頼" /> : null}
 			{emptyStateEnabled && showsEmptyState ? null : (
-				<div className="grid min-w-0 min-h-[480px] grid-cols-1 rounded-lg border border-neutral-200 bg-white md:grid-cols-[360px_minmax(0,1fr)]">
+				<div className="grid min-w-0 min-h-[480px] grid-cols-1 overflow-hidden rounded-lg border border-neutral-200 bg-white md:grid-cols-[360px_minmax(0,1fr)]">
 					<ul className="border-b border-neutral-200 md:border-b-0 md:border-r">
 						{items.map((item) => (
 							<li key={item.workSharingRequestId}>

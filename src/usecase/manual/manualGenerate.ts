@@ -93,6 +93,7 @@ const toManualFrame = (frame: RecordingFrame): ManualFrame => ({
 const readSuppliedFrames = async (
 	frameSource: ManualRecordingFrameSource,
 	source: ManualSource,
+	logError: (message: string) => void,
 ): Promise<ManualFrame[]> => {
 	const recordingIds = [
 		...new Set(source.occurrences.map((occurrence) => occurrence.recordingId)),
@@ -109,16 +110,23 @@ const readSuppliedFrames = async (
 		occurrences: source.occurrences,
 		maxFrames: maxManualStepFrames,
 	});
-	return Promise.all(
+	const readFrames = await Promise.all(
 		selected.map(async ({ recordingId, offsetSeconds }) => {
-			const imageBytes = await frameSource.readRecordingFrame({
-				recordingId,
-				offsetSeconds,
-			});
-			if (imageBytes === null)
-				throw new Error(
-					`Missing recording frame: ${recordingId} at ${offsetSeconds}`,
+			const imageBytes = await frameSource
+				.readRecordingFrame({ recordingId, offsetSeconds })
+				.catch((error: unknown) => {
+					const reason = error instanceof Error ? error.message : String(error);
+					logError(
+						`Skipped unreadable recording frame: ${recordingId} at offset ${offsetSeconds} seconds (${reason})`,
+					);
+					return null;
+				});
+			if (imageBytes === null) {
+				logError(
+					`Skipped missing recording frame: ${recordingId} at offset ${offsetSeconds} seconds`,
 				);
+				return null;
+			}
 			return toManualFrame({
 				recordingId,
 				offsetSeconds,
@@ -127,6 +135,7 @@ const readSuppliedFrames = async (
 			});
 		}),
 	);
+	return readFrames.filter((frame): frame is ManualFrame => frame !== null);
 };
 
 const isStepOnSuppliedFrame = (
@@ -276,7 +285,11 @@ export const manualGenerate =
 			return { status: "skipped", reason: "manualExists" };
 		}
 		const frames = stepScenesEnabled
-			? await readSuppliedFrames(dependencies.frameSource, source)
+			? await readSuppliedFrames(
+					dependencies.frameSource,
+					source,
+					dependencies.logError,
+				)
 			: undefined;
 		if (frames !== undefined && frames.length === 0) {
 			return { status: "error", reason: "noRecordingFrames" };

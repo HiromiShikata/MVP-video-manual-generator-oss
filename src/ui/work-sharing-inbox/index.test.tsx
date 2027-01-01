@@ -297,6 +297,96 @@ describe("WorkSharingRequestInboxPage", () => {
 		},
 	);
 
+	it("reloads the list and the unhandled count after the sharing ends", async () => {
+		let requestStatus: "unanswered" | "shared" = "unanswered";
+		const onUnhandledRequestCountChange = vi.fn<(count: number) => void>();
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			const url = String(input);
+			if (url === "/api/work-sharing-requests")
+				return jsonResponse([
+					{ ...request("request-1", "work-1", 25), requestStatus },
+				]);
+			if (url === "/api/works") return jsonResponse(workList);
+			if (url === "/api/work-sharing-requests/request-1")
+				return jsonResponse(detail("request-1", "work-1", 25, "本文"));
+			if (url.endsWith("/sessions"))
+				return jsonResponse({
+					workSharingSessionId: "session-1",
+					sharingMode: "chat",
+					endedAt: null,
+				});
+			if (url.endsWith("/end")) {
+				requestStatus = "shared";
+				return jsonResponse({
+					workSharingSessionId: "session-1",
+					endedAt: "2026-12-24T01:00:00Z",
+				});
+			}
+			return jsonResponse({});
+		});
+		render(
+			<WorkSharingRequestInboxPage
+				onUnhandledRequestCountChange={onUnhandledRequestCountChange}
+			/>,
+		);
+		await waitFor(() =>
+			expect(onUnhandledRequestCountChange).toHaveBeenLastCalledWith(1),
+		);
+		fireEvent.click(screen.getByRole("button", { name: /月次決算/ }));
+		await screen.findByText("本文");
+		fireEvent.change(screen.getByRole("textbox", { name: "返信" }), {
+			target: { value: "はい" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "送信" }));
+		fireEvent.click(
+			await screen.findByRole("button", { name: "共有を終える" }),
+		);
+		await waitFor(() =>
+			expect(onUnhandledRequestCountChange).toHaveBeenLastCalledWith(0),
+		);
+	});
+
+	it("reloads the unhandled count when the opened session has already ended", async () => {
+		let requestStatus: "unanswered" | "shared" = "unanswered";
+		const onUnhandledRequestCountChange = vi.fn<(count: number) => void>();
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			const url = String(input);
+			if (url === "/api/work-sharing-requests")
+				return jsonResponse([
+					{ ...request("request-1", "work-1", 25), requestStatus },
+				]);
+			if (url === "/api/works") return jsonResponse(workList);
+			if (url === "/api/work-sharing-requests/request-1")
+				return jsonResponse(detail("request-1", "work-1", 25, "本文"));
+			if (url.endsWith("/sessions")) {
+				requestStatus = "shared";
+				return jsonResponse({
+					workSharingSessionId: "session-1",
+					sharingMode: "chat",
+					endedAt: "2026-12-24T01:00:00Z",
+				});
+			}
+			return jsonResponse({});
+		});
+		render(
+			<WorkSharingRequestInboxPage
+				onUnhandledRequestCountChange={onUnhandledRequestCountChange}
+			/>,
+		);
+		await waitFor(() =>
+			expect(onUnhandledRequestCountChange).toHaveBeenLastCalledWith(1),
+		);
+		fireEvent.click(screen.getByRole("button", { name: /月次決算/ }));
+		await screen.findByText("本文");
+		fireEvent.change(screen.getByRole("textbox", { name: "返信" }), {
+			target: { value: "はい" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "送信" }));
+		await waitFor(() =>
+			expect(onUnhandledRequestCountChange).toHaveBeenLastCalledWith(0),
+		);
+	});
+
 	it("starts chat sharing from the reply form and opens screen 07", async () => {
 		const fetchMock = vi
 			.spyOn(globalThis, "fetch")

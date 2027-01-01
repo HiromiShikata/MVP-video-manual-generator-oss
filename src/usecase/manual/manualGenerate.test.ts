@@ -115,6 +115,7 @@ type FakeOptions = {
 	}[];
 	recordingAudioSegments?: RecordingSegmentAudio[];
 	transcriptionErrors?: number[];
+	unreadableFrameOffsets?: number[];
 	audioReadError?: boolean;
 };
 
@@ -229,6 +230,8 @@ const createFakes = (options: FakeOptions = {}) => {
 				offsetSeconds: number;
 			}) => {
 				frameReads.push(offsetSeconds);
+				if (options.unreadableFrameOffsets?.includes(offsetSeconds))
+					return null;
 				return (
 					recordingFrames.find(
 						(frame) =>
@@ -838,6 +841,65 @@ describe("manualGenerate", () => {
 					},
 				],
 			});
+		});
+
+		it("logs an unreadable frame with its recording and offset, and generates from the readable frames", async () => {
+			const { dependencies, savedDocuments, logError } = createFakes({
+				recordingFrames: [
+					frameAt(RECORDING_ID, 0),
+					frameAt(RECORDING_ID, 60),
+					frameAt(RECORDING_ID, 120),
+				],
+				unreadableFrameOffsets: [60],
+				source: {
+					...validSource,
+					occurrences: [
+						{
+							recordingId: RECORDING_ID,
+							startOffsetSeconds: 0,
+							endOffsetSeconds: 180,
+						},
+					],
+				},
+				drafts: [
+					stepDraft([
+						{ ...openStep, sceneRecordingOffsetSeconds: 0 },
+						{ ...confirmStep, sceneRecordingOffsetSeconds: 120 },
+					]),
+				],
+				stepScenesEnabled: true,
+			});
+
+			await expect(
+				manualGenerate(dependencies)(request),
+			).resolves.toMatchObject({ status: "ok" });
+			expect(logError).toHaveBeenCalledWith(
+				expect.stringContaining(`${RECORDING_ID} at offset 60`),
+			);
+			expect(
+				(
+					savedDocuments[0] as {
+						steps: { sceneRecordingOffsetSeconds: number }[];
+					}
+				).steps.map((step) => step.sceneRecordingOffsetSeconds),
+			).toEqual([0, 120]);
+		});
+
+		it("fails with noRecordingFrames when every frame is unreadable", async () => {
+			const { dependencies, logError, writes } = createFakes({
+				recordingFrames: [frameAt(RECORDING_ID, 15)],
+				unreadableFrameOffsets: [15],
+				stepScenesEnabled: true,
+			});
+
+			await expect(manualGenerate(dependencies)(request)).resolves.toEqual({
+				status: "error",
+				reason: "noRecordingFrames",
+			});
+			expect(logError).toHaveBeenCalledWith(
+				expect.stringContaining(`${RECORDING_ID} at offset 15`),
+			);
+			expect(writes).toEqual([]);
 		});
 
 		it("fails with stepWithoutFrame and saves nothing when no step keeps a frame after the retry", async () => {
@@ -1796,15 +1858,19 @@ describe("manualGenerate step scene frames", () => {
 		).toBe(true);
 	});
 
-	it("rejects when a listed recording frame cannot be read", async () => {
-		const { dependencies, stepWriterCalls } = createFakes({
+	it("fails with noRecordingFrames, after logging it, when the only listed recording frame cannot be read", async () => {
+		const { dependencies, stepWriterCalls, logError } = createFakes({
 			stepScenesEnabled: true,
 			recordingFrames: [frameAt(RECORDING_ID, 15)],
 		});
 		dependencies.frameSource.readRecordingFrame = async () => null;
 
-		await expect(manualGenerate(dependencies)(request)).rejects.toThrow(
-			"Missing recording frame",
+		await expect(manualGenerate(dependencies)(request)).resolves.toEqual({
+			status: "error",
+			reason: "noRecordingFrames",
+		});
+		expect(logError).toHaveBeenCalledWith(
+			expect.stringContaining(`${RECORDING_ID} at offset 15`),
 		);
 		expect(stepWriterCalls).toHaveLength(0);
 	});

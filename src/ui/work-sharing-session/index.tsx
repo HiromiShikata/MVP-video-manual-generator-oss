@@ -10,16 +10,19 @@ export const WorkSharingSessionPage = ({
 	sharingMode,
 	breadcrumbTitle,
 	ended,
+	onSharingEnded,
 }: {
 	workSharingSessionId: string;
 	sharingMode: SharingSessionMode;
 	breadcrumbTitle: string;
 	ended?: boolean;
+	onSharingEnded?: () => void;
 }) => {
 	const repository = useWorkSharingSession(
 		workSharingSessionId,
 		sharingMode,
 		ended,
+		onSharingEnded,
 	);
 	const [sharingMethod, setSharingMethod] =
 		useState<SharingSessionMethod>("newScreenShare");

@@ -26,7 +26,10 @@ export const WorkSharingRequestInboxPage = ({
 	} | null>(null);
 	const repository = useWorkSharingRequestInbox(
 		selectedWorkSharingRequestId,
-		(id, mode, title, ended) => setSession({ id, mode, title, ended }),
+		(id, mode, title, ended) => {
+			setSession({ id, mode, title, ended });
+			if (ended) void repository.reload();
+		},
 		workNameTitles,
 	);
 	useEffect(() => {
@@ -47,6 +50,7 @@ export const WorkSharingRequestInboxPage = ({
 				sharingMode={session.mode}
 				breadcrumbTitle={session.title}
 				ended={session.ended}
+				onSharingEnded={() => void repository.reload()}
 			/>
 		);
 	return (
