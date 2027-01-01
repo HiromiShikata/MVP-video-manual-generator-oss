@@ -6,6 +6,10 @@ import {
 	within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+	skillDetailPath,
+	skillListPath,
+} from "../skill-map/adapter/repository/skillApiClient";
 import { SkillDetailScreen } from "./index";
 
 describe("skill detail screen", () => {
@@ -28,6 +32,79 @@ describe("skill detail screen", () => {
 		expect(screen.queryByText("Failed to fetch")).not.toBeInTheDocument();
 	});
 
+	it("offers every visible department and saves the selected department ids", async () => {
+		const detail = {
+			skillId: "skill-invoice",
+			skillName: "請求書の登録",
+			independentPersonCount: 0,
+			referenceDurationSeconds: null,
+			durationLimitSeconds: null,
+			manual: null,
+			works: [],
+			people: [],
+			assessmentHistory: [],
+			organizations: [
+				{ organizationId: "org-accounting", organizationName: "経理部" },
+			],
+			canManageProficiency: true,
+		};
+		const organizations = [
+			{ organizationId: "org-general", organizationName: "総務部" },
+			{ organizationId: "org-accounting", organizationName: "経理部" },
+			{ organizationId: "org-facility", organizationName: "施設部" },
+		];
+		const requests: Array<{
+			url: string;
+			method: string;
+			body: string | undefined;
+		}> = [];
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+			const url = String(input);
+			const method = init?.method ?? "GET";
+			requests.push({ url, method, body: init?.body?.toString() });
+			if (method === "GET" && url === skillDetailPath("skill-invoice"))
+				return new Response(JSON.stringify(detail), { status: 200 });
+			if (method === "GET" && url === skillListPath(null))
+				return new Response(JSON.stringify({ organizations }), { status: 200 });
+			if (
+				method === "PUT" &&
+				url === `${skillDetailPath("skill-invoice")}/organizations`
+			)
+				return new Response(null, { status: 204 });
+			throw new Error(`Unexpected request: ${method} ${url}`);
+		});
+
+		render(<SkillDetailScreen skillId="skill-invoice" />);
+		await waitFor(() =>
+			expect(screen.getByRole("button", { name: "部署を変更" })).toBeTruthy(),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "部署を変更" }));
+		const dialog = screen.getByRole("dialog");
+		expect(
+			within(dialog).getByRole("checkbox", { name: "総務部" }),
+		).not.toBeChecked();
+		expect(
+			within(dialog).getByRole("checkbox", { name: "経理部" }),
+		).toBeChecked();
+		expect(
+			within(dialog).getByRole("checkbox", { name: "施設部" }),
+		).not.toBeChecked();
+
+		const saveButton = within(dialog).getByRole("button", { name: "保存する" });
+		fireEvent.click(within(dialog).getByRole("checkbox", { name: "経理部" }));
+		expect(saveButton).toBeDisabled();
+		fireEvent.click(within(dialog).getByRole("checkbox", { name: "総務部" }));
+		fireEvent.click(saveButton);
+
+		await waitFor(() =>
+			expect(requests).toContainEqual({
+				url: `${skillDetailPath("skill-invoice")}/organizations`,
+				method: "PUT",
+				body: JSON.stringify({ organizationIds: ["org-general"] }),
+			}),
+		);
+	});
+
 	it.each([403, 404, 400])(
 		"shows organization update status %s as an error instead of success",
 		async (status) => {
@@ -46,23 +123,30 @@ describe("skill detail screen", () => {
 				],
 				canManageProficiency: true,
 			};
-			let requestCount = 0;
 			vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-				requestCount += 1;
-				if (requestCount === 1) {
+				const url = String(input);
+				const method = init?.method ?? "GET";
+				if (method === "GET" && url === skillDetailPath("skill-invoice")) {
 					return new Response(JSON.stringify(detail), {
 						status: 200,
 						headers: { "content-type": "application/json" },
 					});
 				}
 				if (
-					init?.method === "PUT" &&
-					String(input).includes("/organizations")
+					method === "PUT" &&
+					url === `${skillDetailPath("skill-invoice")}/organizations`
 				) {
 					return new Response(JSON.stringify({ error: "rejected" }), {
 						status,
 					});
 				}
+				if (method === "GET" && url === skillListPath(null))
+					return new Response(
+						JSON.stringify({ organizations: detail.organizations }),
+						{
+							status: 200,
+						},
+					);
 				return new Response(JSON.stringify(detail), { status: 200 });
 			});
 

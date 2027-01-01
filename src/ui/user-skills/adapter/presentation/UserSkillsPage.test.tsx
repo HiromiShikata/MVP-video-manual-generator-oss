@@ -17,12 +17,14 @@ const props = (
 
 describe("UserSkillsPage", () => {
 	it("shows the viewer heading and the name with the organization", () => {
-		render(<UserSkillsPage {...props()} />);
+		render(
+			<UserSkillsPage {...props({ skills: [], assessmentHistory: [] })} />,
+		);
 		expect(screen.getByRole("heading", { name: "自分のスキル" })).toBeTruthy();
 		expect(screen.getByText("林 翔太 ・ 総務部")).toBeTruthy();
 	});
 
-	it("shows the confirmation date with the assessor and the self-report", () => {
+	it("shows the confirmation date with the assessor and the self-report level with its date", () => {
 		render(<UserSkillsPage {...props()} />);
 		const table = screen.getAllByRole("table")[0];
 		const cashRow = within(table)
@@ -30,9 +32,27 @@ describe("UserSkillsPage", () => {
 			.closest("tr");
 		if (cashRow === null) throw new Error("row for 入金の消込 is missing");
 		expect(within(cashRow).getByText(/2027\/01\/07 渡辺 大輔/)).toBeTruthy();
-		expect(
-			within(cashRow).getByText(/申告 一人でできる ・ 2026\/12\/28/),
-		).toBeTruthy();
+		const selfReportCell = Array.from(cashRow.querySelectorAll("td")).find(
+			(cell) => cell.textContent?.includes("2026/12/28"),
+		);
+		if (selfReportCell === null) throw new Error("self-report cell is missing");
+		expect(selfReportCell).toHaveTextContent("一人でできる");
+		expect(selfReportCell).toHaveTextContent("2026/12/28");
+		expect(selfReportCell).not.toHaveTextContent("申告");
+	});
+
+	it("keeps long skill-column values unbroken", () => {
+		render(<UserSkillsPage {...props()} />);
+		const table = screen.getAllByRole("table")[0];
+		for (const value of [
+			"請求書の登録",
+			"経費精算の確認",
+			"マニュアル なし",
+			"渡辺 大輔",
+			"録画しながらあと 1 回行う",
+		]) {
+			expect(within(table).getByText(value)).toHaveClass("whitespace-nowrap");
+		}
 	});
 
 	it("uses the specified skill and history table headers", () => {
