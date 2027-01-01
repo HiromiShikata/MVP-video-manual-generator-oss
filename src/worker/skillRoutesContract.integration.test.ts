@@ -765,156 +765,92 @@ describe("read routes", () => {
 		);
 	});
 
-	it("returns the complete skill detail and person skill bodies", async () => {
-		const detailResponse = await fetchRoute("/api/skills/skill-invoice");
-		expect(detailResponse.status).toBe(200);
-		const detail = await bodyOf(detailResponse);
-		expect({
-			...detail,
-			people: sorted(detail.people as JsonRecord[], "userId"),
-			works: sorted(detail.works as JsonRecord[], "workId"),
-			assessmentHistory: detail.assessmentHistory,
-		}).toEqual({
-			skillId: "skill-invoice",
-			skillName: "Invoice Entry",
-			independentPersonCount: 1,
-			referenceDurationSeconds: 50,
-			durationLimitSeconds: 100,
-			manual: {
-				manualId: "manual-invoice",
-				manualVersionNumber: 2,
-				readPersonCount: 1,
-			},
-			works: [
-				{ workId: "work-one", workName: "Invoice Entry" },
-				{ workId: "work-one-old", workName: "Invoice Entry" },
-			],
-			people: [
-				{
-					userId: "person-dual",
-					userName: "Person Dual",
-					organizationId: "organization-a",
-					organizationName: "Organization A",
-					confirmed: {
-						skillAssessmentId: "assessment-confirmed",
-						assessmentKind: "supervisorConfirmation",
-						skillLevel: 3,
-						commentText: "confirmed",
-						assessedByUserId: "person-viewer",
-						assessedByUserName: "Person Viewer",
-						assessedAt: "2026-12-29T13:00:00.000Z",
-					},
-					selfReport: {
-						skillAssessmentId: "assessment-self",
-						assessmentKind: "selfReport",
-						skillLevel: 2,
-						commentText: "self",
-						assessedByUserId: "person-dual",
-						assessedByUserName: "Person Dual",
-						assessedAt: "2026-12-29T14:00:00.000Z",
-					},
-					candidateLevel: 4,
-					occurrenceCount: 3,
-					medianDurationSeconds: 50,
-					lastPerformedAt: "2026-12-29T04:00:00.000Z",
-					manualReadAt: "2026-12-29T11:00:00.000Z",
-					nextRequirement: { kind: "none" },
-					questionCount: 1,
-				},
-				{
-					userId: "person-viewer",
-					userName: "Person Viewer",
-					organizationId: "organization-a",
-					organizationName: "Organization A",
-					confirmed: null,
-					selfReport: null,
-					candidateLevel: 2,
-					occurrenceCount: 1,
-					medianDurationSeconds: 40,
-					lastPerformedAt: "2026-12-29T01:00:00.000Z",
-					manualReadAt: null,
-					nextRequirement: {
-						kind: "recordOccurrences",
-						remainingOccurrenceCount: 2,
-					},
-					questionCount: 1,
-				},
-			],
-			assessmentHistory: [
-				{
-					skillAssessmentId: "assessment-self",
-					assessmentKind: "selfReport",
-					skillLevel: 2,
-					commentText: "self",
-					assessedByUserId: "person-dual",
-					assessedByUserName: "Person Dual",
-					assessedAt: "2026-12-29T14:00:00.000Z",
-					assessedUserId: "person-dual",
-					assessedUserName: "Person Dual",
-				},
-				{
-					skillAssessmentId: "assessment-confirmed",
-					assessmentKind: "supervisorConfirmation",
-					skillLevel: 3,
-					commentText: "confirmed",
-					assessedByUserId: "person-viewer",
-					assessedByUserName: "Person Viewer",
-					assessedAt: "2026-12-29T13:00:00.000Z",
-					assessedUserId: "person-dual",
-					assessedUserName: "Person Dual",
-				},
-				{
-					skillAssessmentId: "assessment-old",
-					assessmentKind: "supervisorConfirmation",
-					skillLevel: 2,
-					commentText: "old",
-					assessedByUserId: "person-viewer",
-					assessedByUserName: "Person Viewer",
-					assessedAt: "2026-12-28T00:00:00.000Z",
-					assessedUserId: "person-dual",
-					assessedUserName: "Person Dual",
-				},
-			],
-			canManageProficiency: true,
+	describe("skill detail and person skills", () => {
+		let personStatus: number;
+		let person: JsonRecord;
+		beforeAll(async () => {
+			const personResponse = await fetchRoute("/api/users/person-dual/skills");
+			personStatus = personResponse.status;
+			person = await bodyOf(personResponse);
 		});
 
-		const personResponse = await fetchRoute("/api/users/person-dual/skills");
-		expect(personResponse.status).toBe(200);
-		const person = await bodyOf(personResponse);
-		expect(person).toEqual({
-			userId: "person-dual",
-			userName: "Person Dual",
-			organizationName: "Organization A",
-			isViewer: false,
-			skills: [
-				{
-					skillId: "skill-expense",
-					skillName: "Expense Review",
-					manual: null,
-					confirmed: null,
-					selfReport: null,
-					candidateLevel: null,
-					occurrenceCount: 0,
-					medianDurationSeconds: null,
-					lastPerformedAt: null,
-					manualReadAt: null,
-					nextRequirement: { kind: "readCurrentManual" },
-					questionCount: 0,
+		it("returns the complete skill detail and person skill bodies", async () => {
+			const detailResponse = await fetchRoute("/api/skills/skill-invoice");
+			expect(detailResponse.status).toBe(200);
+			const detail = await bodyOf(detailResponse);
+			expect({
+				...detail,
+				people: sorted(detail.people as JsonRecord[], "userId"),
+				works: sorted(detail.works as JsonRecord[], "workId"),
+				assessmentHistory: detail.assessmentHistory,
+			}).toEqual({
+				skillId: "skill-invoice",
+				skillName: "Invoice Entry",
+				independentPersonCount: 1,
+				referenceDurationSeconds: 50,
+				durationLimitSeconds: 100,
+				manual: {
+					manualId: "manual-invoice",
+					manualVersionNumber: 2,
+					readPersonCount: 1,
 				},
-				{
-					skillId: "skill-invoice",
-					skillName: "Invoice Entry",
-					manual: { manualId: "manual-invoice", manualVersionNumber: 2 },
-					confirmed: {
-						skillAssessmentId: "assessment-confirmed",
-						assessmentKind: "supervisorConfirmation",
-						skillLevel: 3,
-						commentText: "confirmed",
-						assessedByUserId: "person-viewer",
-						assessedByUserName: "Person Viewer",
-						assessedAt: "2026-12-29T13:00:00.000Z",
+				works: [
+					{ workId: "work-one", workName: "Invoice Entry" },
+					{ workId: "work-one-old", workName: "Invoice Entry" },
+				],
+				people: [
+					{
+						userId: "person-dual",
+						userName: "Person Dual",
+						organizationId: "organization-a",
+						organizationName: "Organization A",
+						confirmed: {
+							skillAssessmentId: "assessment-confirmed",
+							assessmentKind: "supervisorConfirmation",
+							skillLevel: 3,
+							commentText: "confirmed",
+							assessedByUserId: "person-viewer",
+							assessedByUserName: "Person Viewer",
+							assessedAt: "2026-12-29T13:00:00.000Z",
+						},
+						selfReport: {
+							skillAssessmentId: "assessment-self",
+							assessmentKind: "selfReport",
+							skillLevel: 2,
+							commentText: "self",
+							assessedByUserId: "person-dual",
+							assessedByUserName: "Person Dual",
+							assessedAt: "2026-12-29T14:00:00.000Z",
+						},
+						candidateLevel: 4,
+						occurrenceCount: 3,
+						medianDurationSeconds: 50,
+						lastPerformedAt: "2026-12-29T04:00:00.000Z",
+						manualReadAt: "2026-12-29T11:00:00.000Z",
+						nextRequirement: { kind: "none" },
+						questionCount: 1,
 					},
-					selfReport: {
+					{
+						userId: "person-viewer",
+						userName: "Person Viewer",
+						organizationId: "organization-a",
+						organizationName: "Organization A",
+						confirmed: null,
+						selfReport: null,
+						candidateLevel: 2,
+						occurrenceCount: 1,
+						medianDurationSeconds: 40,
+						lastPerformedAt: "2026-12-29T01:00:00.000Z",
+						manualReadAt: null,
+						nextRequirement: {
+							kind: "recordOccurrences",
+							remainingOccurrenceCount: 2,
+						},
+						questionCount: 1,
+					},
+				],
+				assessmentHistory: [
+					{
 						skillAssessmentId: "assessment-self",
 						assessmentKind: "selfReport",
 						skillLevel: 2,
@@ -922,92 +858,92 @@ describe("read routes", () => {
 						assessedByUserId: "person-dual",
 						assessedByUserName: "Person Dual",
 						assessedAt: "2026-12-29T14:00:00.000Z",
+						assessedUserId: "person-dual",
+						assessedUserName: "Person Dual",
 					},
-					candidateLevel: 4,
-					occurrenceCount: 3,
-					medianDurationSeconds: 50,
-					lastPerformedAt: "2026-12-29T04:00:00.000Z",
-					manualReadAt: "2026-12-29T11:00:00.000Z",
-					nextRequirement: { kind: "none" },
-					questionCount: 1,
-				},
-			],
-			assessmentHistory: [
-				{
-					skillAssessmentId: "assessment-self",
-					skillId: "skill-invoice",
-					skillName: "Invoice Entry",
-					assessmentKind: "selfReport",
-					skillLevel: 2,
-					commentText: "self",
-					assessedByUserId: "person-dual",
-					assessedByUserName: "Person Dual",
-					assessedAt: "2026-12-29T14:00:00.000Z",
-				},
-				{
-					skillAssessmentId: "assessment-confirmed",
-					skillId: "skill-invoice",
-					skillName: "Invoice Entry",
-					assessmentKind: "supervisorConfirmation",
-					skillLevel: 3,
-					commentText: "confirmed",
-					assessedByUserId: "person-viewer",
-					assessedByUserName: "Person Viewer",
-					assessedAt: "2026-12-29T13:00:00.000Z",
-				},
-				{
-					skillAssessmentId: "assessment-old",
-					skillId: "skill-invoice",
-					skillName: "Invoice Entry",
-					assessmentKind: "supervisorConfirmation",
-					skillLevel: 2,
-					commentText: "old",
-					assessedByUserId: "person-viewer",
-					assessedByUserName: "Person Viewer",
-					assessedAt: "2026-12-28T00:00:00.000Z",
-				},
-			],
-		});
-	});
+					{
+						skillAssessmentId: "assessment-confirmed",
+						assessmentKind: "supervisorConfirmation",
+						skillLevel: 3,
+						commentText: "confirmed",
+						assessedByUserId: "person-viewer",
+						assessedByUserName: "Person Viewer",
+						assessedAt: "2026-12-29T13:00:00.000Z",
+						assessedUserId: "person-dual",
+						assessedUserName: "Person Dual",
+					},
+					{
+						skillAssessmentId: "assessment-old",
+						assessmentKind: "supervisorConfirmation",
+						skillLevel: 2,
+						commentText: "old",
+						assessedByUserId: "person-viewer",
+						assessedByUserName: "Person Viewer",
+						assessedAt: "2026-12-28T00:00:00.000Z",
+						assessedUserId: "person-dual",
+						assessedUserName: "Person Dual",
+					},
+				],
+				canManageProficiency: true,
+			});
 
-	it("returns the complete person skill response", async () => {
-		const response = await fetchRoute("/api/users/person-dual/skills");
-		expect(response.status).toBe(200);
-		expect(await bodyOf(response)).toEqual({
-			userId: "person-dual",
-			userName: "Person Dual",
-			organizationName: "Organization A",
-			isViewer: false,
-			skills: [
-				{
-					skillId: "skill-expense",
-					skillName: "Expense Review",
-					manual: null,
-					confirmed: null,
-					selfReport: null,
-					candidateLevel: null,
-					occurrenceCount: 0,
-					medianDurationSeconds: null,
-					lastPerformedAt: null,
-					manualReadAt: null,
-					nextRequirement: { kind: "readCurrentManual" },
-					questionCount: 0,
-				},
-				{
-					skillId: "skill-invoice",
-					skillName: "Invoice Entry",
-					manual: { manualId: "manual-invoice", manualVersionNumber: 2 },
-					confirmed: {
-						skillAssessmentId: "assessment-confirmed",
-						assessmentKind: "supervisorConfirmation",
-						skillLevel: 3,
-						commentText: "confirmed",
-						assessedByUserId: "person-viewer",
-						assessedByUserName: "Person Viewer",
-						assessedAt: "2026-12-29T13:00:00.000Z",
+			expect(personStatus).toBe(200);
+			expect(person).toEqual({
+				userId: "person-dual",
+				userName: "Person Dual",
+				organizationName: "Organization A",
+				isViewer: false,
+				skills: [
+					{
+						skillId: "skill-expense",
+						skillName: "Expense Review",
+						manual: null,
+						confirmed: null,
+						selfReport: null,
+						candidateLevel: null,
+						occurrenceCount: 0,
+						medianDurationSeconds: null,
+						lastPerformedAt: null,
+						manualReadAt: null,
+						nextRequirement: { kind: "readCurrentManual" },
+						questionCount: 0,
 					},
-					selfReport: {
+					{
+						skillId: "skill-invoice",
+						skillName: "Invoice Entry",
+						manual: { manualId: "manual-invoice", manualVersionNumber: 2 },
+						confirmed: {
+							skillAssessmentId: "assessment-confirmed",
+							assessmentKind: "supervisorConfirmation",
+							skillLevel: 3,
+							commentText: "confirmed",
+							assessedByUserId: "person-viewer",
+							assessedByUserName: "Person Viewer",
+							assessedAt: "2026-12-29T13:00:00.000Z",
+						},
+						selfReport: {
+							skillAssessmentId: "assessment-self",
+							assessmentKind: "selfReport",
+							skillLevel: 2,
+							commentText: "self",
+							assessedByUserId: "person-dual",
+							assessedByUserName: "Person Dual",
+							assessedAt: "2026-12-29T14:00:00.000Z",
+						},
+						candidateLevel: 4,
+						occurrenceCount: 3,
+						medianDurationSeconds: 50,
+						lastPerformedAt: "2026-12-29T04:00:00.000Z",
+						manualReadAt: "2026-12-29T11:00:00.000Z",
+						nextRequirement: { kind: "none" },
+						questionCount: 1,
+					},
+				],
+				assessmentHistory: [
+					{
 						skillAssessmentId: "assessment-self",
+						skillId: "skill-invoice",
+						skillName: "Invoice Entry",
 						assessmentKind: "selfReport",
 						skillLevel: 2,
 						commentText: "self",
@@ -1015,52 +951,123 @@ describe("read routes", () => {
 						assessedByUserName: "Person Dual",
 						assessedAt: "2026-12-29T14:00:00.000Z",
 					},
-					candidateLevel: 4,
-					occurrenceCount: 3,
-					medianDurationSeconds: 50,
-					lastPerformedAt: "2026-12-29T04:00:00.000Z",
-					manualReadAt: "2026-12-29T11:00:00.000Z",
-					nextRequirement: { kind: "none" },
-					questionCount: 1,
-				},
-			],
-			assessmentHistory: [
-				{
-					skillAssessmentId: "assessment-self",
-					skillId: "skill-invoice",
-					skillName: "Invoice Entry",
-					assessmentKind: "selfReport",
-					skillLevel: 2,
-					commentText: "self",
-					assessedByUserId: "person-dual",
-					assessedByUserName: "Person Dual",
-					assessedAt: "2026-12-29T14:00:00.000Z",
-				},
-				{
-					skillAssessmentId: "assessment-confirmed",
-					skillId: "skill-invoice",
-					skillName: "Invoice Entry",
-					assessmentKind: "supervisorConfirmation",
-					skillLevel: 3,
-					commentText: "confirmed",
-					assessedByUserId: "person-viewer",
-					assessedByUserName: "Person Viewer",
-					assessedAt: "2026-12-29T13:00:00.000Z",
-				},
-				{
-					skillAssessmentId: "assessment-old",
-					skillId: "skill-invoice",
-					skillName: "Invoice Entry",
-					assessmentKind: "supervisorConfirmation",
-					skillLevel: 2,
-					commentText: "old",
-					assessedByUserId: "person-viewer",
-					assessedByUserName: "Person Viewer",
-					assessedAt: "2026-12-28T00:00:00.000Z",
-				},
-			],
+					{
+						skillAssessmentId: "assessment-confirmed",
+						skillId: "skill-invoice",
+						skillName: "Invoice Entry",
+						assessmentKind: "supervisorConfirmation",
+						skillLevel: 3,
+						commentText: "confirmed",
+						assessedByUserId: "person-viewer",
+						assessedByUserName: "Person Viewer",
+						assessedAt: "2026-12-29T13:00:00.000Z",
+					},
+					{
+						skillAssessmentId: "assessment-old",
+						skillId: "skill-invoice",
+						skillName: "Invoice Entry",
+						assessmentKind: "supervisorConfirmation",
+						skillLevel: 2,
+						commentText: "old",
+						assessedByUserId: "person-viewer",
+						assessedByUserName: "Person Viewer",
+						assessedAt: "2026-12-28T00:00:00.000Z",
+					},
+				],
+			});
 		});
-		expect((await fetchRoute("/api/users/person-c/skills")).status).toBe(403);
+
+		it("returns the complete person skill response", async () => {
+			expect(personStatus).toBe(200);
+			expect(person).toEqual({
+				userId: "person-dual",
+				userName: "Person Dual",
+				organizationName: "Organization A",
+				isViewer: false,
+				skills: [
+					{
+						skillId: "skill-expense",
+						skillName: "Expense Review",
+						manual: null,
+						confirmed: null,
+						selfReport: null,
+						candidateLevel: null,
+						occurrenceCount: 0,
+						medianDurationSeconds: null,
+						lastPerformedAt: null,
+						manualReadAt: null,
+						nextRequirement: { kind: "readCurrentManual" },
+						questionCount: 0,
+					},
+					{
+						skillId: "skill-invoice",
+						skillName: "Invoice Entry",
+						manual: { manualId: "manual-invoice", manualVersionNumber: 2 },
+						confirmed: {
+							skillAssessmentId: "assessment-confirmed",
+							assessmentKind: "supervisorConfirmation",
+							skillLevel: 3,
+							commentText: "confirmed",
+							assessedByUserId: "person-viewer",
+							assessedByUserName: "Person Viewer",
+							assessedAt: "2026-12-29T13:00:00.000Z",
+						},
+						selfReport: {
+							skillAssessmentId: "assessment-self",
+							assessmentKind: "selfReport",
+							skillLevel: 2,
+							commentText: "self",
+							assessedByUserId: "person-dual",
+							assessedByUserName: "Person Dual",
+							assessedAt: "2026-12-29T14:00:00.000Z",
+						},
+						candidateLevel: 4,
+						occurrenceCount: 3,
+						medianDurationSeconds: 50,
+						lastPerformedAt: "2026-12-29T04:00:00.000Z",
+						manualReadAt: "2026-12-29T11:00:00.000Z",
+						nextRequirement: { kind: "none" },
+						questionCount: 1,
+					},
+				],
+				assessmentHistory: [
+					{
+						skillAssessmentId: "assessment-self",
+						skillId: "skill-invoice",
+						skillName: "Invoice Entry",
+						assessmentKind: "selfReport",
+						skillLevel: 2,
+						commentText: "self",
+						assessedByUserId: "person-dual",
+						assessedByUserName: "Person Dual",
+						assessedAt: "2026-12-29T14:00:00.000Z",
+					},
+					{
+						skillAssessmentId: "assessment-confirmed",
+						skillId: "skill-invoice",
+						skillName: "Invoice Entry",
+						assessmentKind: "supervisorConfirmation",
+						skillLevel: 3,
+						commentText: "confirmed",
+						assessedByUserId: "person-viewer",
+						assessedByUserName: "Person Viewer",
+						assessedAt: "2026-12-29T13:00:00.000Z",
+					},
+					{
+						skillAssessmentId: "assessment-old",
+						skillId: "skill-invoice",
+						skillName: "Invoice Entry",
+						assessmentKind: "supervisorConfirmation",
+						skillLevel: 2,
+						commentText: "old",
+						assessedByUserId: "person-viewer",
+						assessedByUserName: "Person Viewer",
+						assessedAt: "2026-12-28T00:00:00.000Z",
+					},
+				],
+			});
+			expect((await fetchRoute("/api/users/person-c/skills")).status).toBe(403);
+		});
 	});
 });
 
@@ -1279,19 +1286,20 @@ describe("skill map contract routes", () => {
 		).toBe(404);
 	}, 120000);
 
-	it("allows a sharer without management permission to answer questions", async () => {
-		const sharer = {
-			...viewer,
-			userId: "person-dual",
-			roleIds: [],
-			userOrganizationPositions: [
-				{
-					userId: "person-dual",
-					organizationId: "organization-a",
-					positionId: "junior",
-				},
-			],
-		} as unknown as User;
+	const sharer = {
+		...viewer,
+		userId: "person-dual",
+		roleIds: [],
+		userOrganizationPositions: [
+			{
+				userId: "person-dual",
+				organizationId: "organization-a",
+				positionId: "junior",
+			},
+		],
+	} as unknown as User;
+
+	it("allows a sharer without management permission to list questions", async () => {
 		const response = await fetchRoute(
 			"/api/manuals/manual-invoice/questions",
 			"GET",
@@ -1385,6 +1393,9 @@ describe("skill map contract routes", () => {
 				},
 			],
 		});
+	});
+
+	it("allows a sharer without management permission to answer questions", async () => {
 		const answer = await fetchRoute(
 			"/api/manual-questions/question-open/answer",
 			"POST",

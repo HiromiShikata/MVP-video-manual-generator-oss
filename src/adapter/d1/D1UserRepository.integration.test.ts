@@ -80,91 +80,95 @@ describe("D1UserRepository user assignments against local D1", () => {
 		).rejects.toThrow();
 	});
 
-	it("lists more than 100 users and preserves empty related rows", async () => {
-		const database = proxy.env.DB as unknown as D1SkillDatabase;
-		await proxy.env.DB.prepare(
-			"INSERT INTO tenants (tenant_id, tenant_name) VALUES (?, ?)",
-		)
-			.bind("tenant-large", "Large Tenant")
-			.run();
-		await database.batch([
-			database
-				.prepare(
-					"INSERT INTO organizations (organization_id, tenant_id, organization_name) VALUES (?, ?, ?)",
-				)
-				.bind("organization-large", "tenant-large", "Large Organization"),
-			database
-				.prepare(
-					"INSERT INTO positions (position_id, tenant_id, position_rank, position_name) VALUES (?, ?, ?, ?)",
-				)
-				.bind("position-large", "tenant-large", 1, "Large Position"),
-			database
-				.prepare(
-					"INSERT INTO roles (role_id, tenant_id, role_kind, role_name, permission_codes) VALUES (?, ?, ?, ?, ?)",
-				)
-				.bind(
-					"role-large",
-					"tenant-large",
-					"tenantDefined",
-					"Large Role",
-					"[]",
-				),
-		]);
-		const userStatements = Array.from({ length: 101 }, (_, index) => {
-			const userId = `large-user-${index}`;
-			return database
-				.prepare(
-					"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
-				)
-				.bind(
-					userId,
-					"tenant-large",
-					`Large User ${index}`,
-					`${userId}@example.test`,
-					"hash",
-					"active",
-				);
+	describe("with more than 100 users", () => {
+		beforeAll(async () => {
+			const database = proxy.env.DB as unknown as D1SkillDatabase;
+			await proxy.env.DB.prepare(
+				"INSERT INTO tenants (tenant_id, tenant_name) VALUES (?, ?)",
+			)
+				.bind("tenant-large", "Large Tenant")
+				.run();
+			await database.batch([
+				database
+					.prepare(
+						"INSERT INTO organizations (organization_id, tenant_id, organization_name) VALUES (?, ?, ?)",
+					)
+					.bind("organization-large", "tenant-large", "Large Organization"),
+				database
+					.prepare(
+						"INSERT INTO positions (position_id, tenant_id, position_rank, position_name) VALUES (?, ?, ?, ?)",
+					)
+					.bind("position-large", "tenant-large", 1, "Large Position"),
+				database
+					.prepare(
+						"INSERT INTO roles (role_id, tenant_id, role_kind, role_name, permission_codes) VALUES (?, ?, ?, ?, ?)",
+					)
+					.bind(
+						"role-large",
+						"tenant-large",
+						"tenantDefined",
+						"Large Role",
+						"[]",
+					),
+			]);
+			const userStatements = Array.from({ length: 101 }, (_, index) => {
+				const userId = `large-user-${index}`;
+				return database
+					.prepare(
+						"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
+					)
+					.bind(
+						userId,
+						"tenant-large",
+						`Large User ${index}`,
+						`${userId}@example.test`,
+						"hash",
+						"active",
+					);
+			});
+			userStatements.push(
+				database
+					.prepare("INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)")
+					.bind("large-user-0", "role-large"),
+				database
+					.prepare(
+						"INSERT INTO user_organization_positions (user_id, organization_id, position_id) VALUES (?, ?, ?)",
+					)
+					.bind("large-user-0", "organization-large", "position-large"),
+				database
+					.prepare(
+						"INSERT INTO user_organizations (user_id, organization_id) VALUES (?, ?)",
+					)
+					.bind("large-user-0", "organization-large"),
+			);
+			await database.batch(userStatements);
 		});
-		userStatements.push(
-			database
-				.prepare("INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)")
-				.bind("large-user-0", "role-large"),
-			database
-				.prepare(
-					"INSERT INTO user_organization_positions (user_id, organization_id, position_id) VALUES (?, ?, ?)",
-				)
-				.bind("large-user-0", "organization-large", "position-large"),
-			database
-				.prepare(
-					"INSERT INTO user_organizations (user_id, organization_id) VALUES (?, ?)",
-				)
-				.bind("large-user-0", "organization-large"),
-		);
-		await database.batch(userStatements);
 
-		const users = await new D1UserRepository(
-			proxy.env.DB as unknown as D1Database,
-		).listUsers({ tenantId: "tenant-large" as User["tenantId"] });
-		expect(users).toHaveLength(101);
-		const assignedUser = users.find(
-			(candidate) => candidate.userId === "large-user-0",
-		);
-		expect(assignedUser?.roleIds).toEqual(["role-large"]);
-		expect(assignedUser?.userOrganizationPositions).toEqual([
-			{
-				userId: "large-user-0",
-				organizationId: "organization-large",
-				positionId: "position-large",
-			},
-		]);
-		expect(assignedUser?.userOrganizations).toEqual([
-			{ userId: "large-user-0", organizationId: "organization-large" },
-		]);
-		const emptyUser = users.find(
-			(candidate) => candidate.userId === "large-user-100",
-		);
-		expect(emptyUser?.roleIds).toEqual([]);
-		expect(emptyUser?.userOrganizationPositions).toEqual([]);
-		expect(emptyUser?.userOrganizations).toEqual([]);
+		it("lists more than 100 users and preserves empty related rows", async () => {
+			const users = await new D1UserRepository(
+				proxy.env.DB as unknown as D1Database,
+			).listUsers({ tenantId: "tenant-large" as User["tenantId"] });
+			expect(users).toHaveLength(101);
+			const assignedUser = users.find(
+				(candidate) => candidate.userId === "large-user-0",
+			);
+			expect(assignedUser?.roleIds).toEqual(["role-large"]);
+			expect(assignedUser?.userOrganizationPositions).toEqual([
+				{
+					userId: "large-user-0",
+					organizationId: "organization-large",
+					positionId: "position-large",
+				},
+			]);
+			expect(assignedUser?.userOrganizations).toEqual([
+				{ userId: "large-user-0", organizationId: "organization-large" },
+			]);
+			const emptyUser = users.find(
+				(candidate) => candidate.userId === "large-user-100",
+			);
+			expect(emptyUser?.roleIds).toEqual([]);
+			expect(emptyUser?.userOrganizationPositions).toEqual([]);
+			expect(emptyUser?.userOrganizations).toEqual([]);
+		});
 	});
 });

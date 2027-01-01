@@ -40,30 +40,32 @@ const snapshotRows = async (table: string): Promise<string[]> => {
 	return result.results.map((row) => JSON.stringify(row)).sort();
 };
 
+const queryBatch = async (
+	statements: ReturnType<D1SkillDatabase["prepare"]>[],
+) => (await proxy.env.DB.batch(statements)) as { results: unknown[] }[];
+
 const snapshotSample = async (): Promise<Record<string, string[]>> => {
-	const snapshot: Record<string, string[]> = {};
-	for (const table of sampleTables())
-		snapshot[table] = await snapshotRows(table);
-	return snapshot;
+	const tables = sampleTables();
+	const results = await queryBatch(
+		tables.map((table) => proxy.env.DB.prepare(`SELECT * FROM ${table}`)),
+	);
+	return Object.fromEntries(
+		tables.map((table, index) => [
+			table,
+			results[index].results.map((row) => JSON.stringify(row)).sort(),
+		]),
+	);
 };
 
 const snapshotOtherTenant = async (): Promise<string> => {
-	const tenant = await proxy.env.DB.prepare(
-		"SELECT * FROM tenants WHERE tenant_id = ?",
-	)
-		.bind(otherTenantId)
-		.all();
-	const organization = await proxy.env.DB.prepare(
-		"SELECT * FROM organizations WHERE tenant_id = ?",
-	)
-		.bind(otherTenantId)
-		.all();
-	const user = await proxy.env.DB.prepare(
-		"SELECT * FROM users WHERE tenant_id = ?",
-	)
-		.bind(otherTenantId)
-		.all();
-	return JSON.stringify([tenant.results, organization.results, user.results]);
+	const results = await queryBatch(
+		["tenants", "organizations", "users"].map((table) =>
+			proxy.env.DB.prepare(`SELECT * FROM ${table} WHERE tenant_id = ?`).bind(
+				otherTenantId,
+			),
+		),
+	);
+	return JSON.stringify(results.map((result) => result.results));
 };
 
 const runSeedChunks = async (passwordHash: string) => {
@@ -73,6 +75,9 @@ const runSeedChunks = async (passwordHash: string) => {
 
 beforeAll(async () => {
 	proxy = await createD1TestProxy<{ DB: D1SkillDatabase }>();
+});
+
+beforeAll(async () => {
 	await proxy.env.DB.batch([
 		proxy.env.DB.prepare(
 			"INSERT INTO tenants (tenant_id, tenant_name) VALUES (?, ?)",
@@ -93,6 +98,9 @@ beforeAll(async () => {
 	]);
 	passwordHash = await hashPassword(password);
 	otherBefore = await snapshotOtherTenant();
+});
+
+beforeAll(async () => {
 	await runSeedChunks(passwordHash);
 	sampleAfterFirstRun = await snapshotSample();
 	otherAfterFirstRun = await snapshotOtherTenant();
