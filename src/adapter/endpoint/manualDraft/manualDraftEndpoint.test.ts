@@ -3,6 +3,7 @@ import type { ManualDraft } from "../../../domain/manual/ManualDraft";
 import type { ManualDraftRepository } from "../../../domain/manual/ManualDraftRepository";
 import type {
 	ManualDraftId,
+	ManualId,
 	TenantId,
 	WorkNoteId,
 } from "../../../domain/shared/ids";
@@ -42,6 +43,22 @@ class Repo implements ManualDraftRepository {
 	}
 	async saveManualDraft({ manualDraft }: { manualDraft: ManualDraft }) {
 		this.drafts.set(manualDraft.manualDraftId, manualDraft);
+	}
+	async publishManualDraft({
+		draft,
+		publishedAt,
+	}: {
+		draft: ManualDraft;
+		document: unknown;
+		publishedAt: string;
+	}) {
+		this.drafts.set(draft.manualDraftId, {
+			...draft,
+			publishedAt: publishedAt as UtcIso8601,
+			publishedManualId: "manual-1",
+			publishedManualVersionNumber: 1,
+		});
+		return { manualId: "manual-1" as ManualId, manualVersionNumber: 1 };
 	}
 }
 
@@ -216,6 +233,7 @@ describe("manual draft routes", () => {
 
 	it("publishes a draft and returns its manual identity", async () => {
 		const { call } = build();
+		await call("POST", "/api/works/work-1/manual-drafts");
 		const response = await call("POST", "/api/manual-drafts/draft-1/publish");
 
 		expect(response?.status).toBe(201);
