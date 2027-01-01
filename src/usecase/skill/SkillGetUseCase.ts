@@ -1,8 +1,16 @@
 import {
+	type ManualUsage,
+	summarizeManualUsages,
+} from "../../domain/manual/ManualUsage";
+import {
 	canRegisterSkill,
 	canViewSkillProficiencyOf,
 } from "../../domain/permission/skillProficiencyPermission";
-import { parseSkillId } from "../../domain/shared/ids";
+import {
+	parseManualId,
+	parseSkillId,
+	type TenantId,
+} from "../../domain/shared/ids";
 import { findLatestConfirmedSkillAssessment } from "../../domain/skill/SkillAssessment";
 import {
 	calculateNextSkillRequirement,
@@ -19,6 +27,27 @@ import {
 	directoryData,
 	type SkillUseCaseDependencies,
 } from "./skillSupport";
+
+const manualUsagesOf = async (
+	deps: SkillUseCaseDependencies,
+	tenantId: TenantId,
+	manualId: string | null,
+): Promise<ManualUsage[] | null> => {
+	if (deps.manualUsageRepository === undefined) return null;
+	const typedManualId = manualId === null ? null : parseManualId(manualId);
+	if (typedManualId === null) return [];
+	return deps.manualUsageRepository.listManualUsagesByManual({
+		tenantId,
+		manualId: typedManualId,
+	});
+};
+
+const countUsagesByUserId = (usages: ManualUsage[]): Map<string, number> => {
+	const counts = new Map<string, number>();
+	for (const usage of usages)
+		counts.set(usage.userId, (counts.get(usage.userId) ?? 0) + 1);
+	return counts;
+};
 
 export const createSkillGetUseCase =
 	(deps: SkillUseCaseDependencies) =>
@@ -70,6 +99,23 @@ export const createSkillGetUseCase =
 				throw new Error("Referenced work is missing");
 			work.workName = workName ?? "";
 		}
+		const manualUsages = await manualUsagesOf(
+			deps,
+			input.viewer.tenantId,
+			manual?.manualId ?? null,
+		);
+		const usageCountByUserId =
+			manualUsages === null ? null : countUsagesByUserId(manualUsages);
+		const typedManualId =
+			manual === null ? null : parseManualId(manual.manualId);
+		const manualUsageSummary =
+			manualUsages === null || manual === null || typedManualId === null
+				? null
+				: summarizeManualUsages({
+						manualId: typedManualId,
+						latestManualVersionNumber: manual.manualVersionNumber,
+						usages: manualUsages,
+					});
 		const people = visiblePeople.map((person) => {
 			const evidence = snapshot.evidenceBySkillAndUser.get(
 				`${skill.skillId}:${person.userId}`,
@@ -117,6 +163,9 @@ export const createSkillGetUseCase =
 				manualReadAt: manual?.readAtByUserId.get(person.userId) ?? null,
 				nextRequirement: calculateNextSkillRequirement(evidence),
 				questionCount: manual?.questionCountByUserId.get(person.userId) ?? 0,
+				...(usageCountByUserId === null
+					? {}
+					: { manualUsageCount: usageCountByUserId.get(person.userId) ?? 0 }),
 			};
 		});
 		const organizationNames = new Map(
@@ -183,6 +232,16 @@ export const createSkillGetUseCase =
 							readPersonCount: visiblePeople.filter((person) =>
 								manual.readAtByUserId.has(person.userId),
 							).length,
+							...(manualUsageSummary === null
+								? {}
+								: {
+										usageUserCount: manualUsageSummary.distinctUserCount,
+										usageCount: manualUsageSummary.usageCount,
+										mostFrequentStuckStepNumber:
+											manualUsageSummary.mostFrequentStuckStepNumber,
+										mostFrequentStuckCount:
+											manualUsageSummary.mostFrequentStuckCount,
+									}),
 						},
 			works,
 			people,

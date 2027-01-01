@@ -43,8 +43,8 @@ vi.mock("../adapter/d1/D1UsageCountRepository", () => ({
 		return instances.usage;
 	},
 }));
-vi.mock("../adapter/r2/R2ManualDocumentStore", () => ({
-	createR2ManualDocumentStore: vi.fn(() => instances.documentStore),
+vi.mock("../adapter/d1/D1R2ManualDocumentStore", () => ({
+	createD1R2ManualDocumentStore: vi.fn(() => instances.documentStore),
 }));
 vi.mock("../adapter/storage/R2ManualVideoStorage", () => ({
 	createR2ManualVideoStorage: vi.fn(() => instances.videoStore),

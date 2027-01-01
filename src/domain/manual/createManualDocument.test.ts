@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { ManualId, RecordingId } from "../shared/ids";
-import { createManualDocument } from "./createManualDocument";
+import {
+	createManualDocument,
+	type ManualDocument,
+} from "./createManualDocument";
 
 const manualId = "manual-1" as ManualId;
 const firstRecordingId = "recording-1" as RecordingId;
@@ -137,5 +140,76 @@ describe("createManualDocument", () => {
 		},
 	])("returns the expected result for $name", ({ input, expected }) => {
 		expect(createManualDocument(input)).toEqual(expected);
+	});
+
+	it("creates a note-based document with a heading and no recording", () => {
+		const input = {
+			manualId,
+			manualVersionNumber: 1,
+			prerequisites: [],
+			completionCriteria: "Saved.\nReviewed.",
+			steps: [
+				{
+					heading: "Open the settings",
+					instruction: "Open the settings page",
+					sceneRecordingId: null,
+					sceneRecordingOffsetSeconds: null,
+				},
+			],
+		} as never;
+
+		expect(createManualDocument(input)).toEqual({
+			status: "ok",
+			document: {
+				manualId,
+				manualVersionNumber: 1,
+				prerequisites: [],
+				completionCriteria: "Saved.\nReviewed.",
+				steps: [
+					{
+						stepNumber: 1,
+						heading: "Open the settings",
+						instruction: "Open the settings page",
+						sceneRecordingId: null,
+						sceneRecordingOffsetSeconds: null,
+					},
+				],
+			},
+		});
+	});
+
+	it("keeps a no-recording step nullable in the created document", () => {
+		const input = {
+			manualId,
+			manualVersionNumber: 1,
+			prerequisites: [],
+			completionCriteria: "Saved.",
+			steps: [
+				{
+					instruction: "Review the saved settings",
+					sceneRecordingId: null,
+					sceneRecordingOffsetSeconds: null,
+				},
+			],
+		};
+		const expectedDocument: ManualDocument = {
+			manualId,
+			manualVersionNumber: 1,
+			prerequisites: [],
+			completionCriteria: "Saved.",
+			steps: [
+				{
+					stepNumber: 1,
+					instruction: "Review the saved settings",
+					sceneRecordingId: null,
+					sceneRecordingOffsetSeconds: null,
+				},
+			],
+		};
+
+		expect(createManualDocument(input)).toEqual({
+			status: "ok",
+			document: expectedDocument,
+		});
 	});
 });

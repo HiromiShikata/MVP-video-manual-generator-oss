@@ -6,13 +6,13 @@ import { D1ManualRepository } from "../adapter/d1/D1ManualRepository";
 import { D1ManualSourceReader } from "../adapter/d1/D1ManualSourceReader";
 import { D1ManualSummaryRepository } from "../adapter/d1/D1ManualSummaryRepository";
 import { createD1ManualVoiceOwnerReader } from "../adapter/d1/D1ManualVoiceOwnerReader";
+import { createD1R2ManualDocumentStore } from "../adapter/d1/D1R2ManualDocumentStore";
 import { D1UsageCountRepository } from "../adapter/d1/D1UsageCountRepository";
 import type { ManualEndpointDependencies } from "../adapter/endpoint/manual/manualEndpoint";
 import {
 	OpenAiManualStepWriter,
 	openAiManualStepModel,
 } from "../adapter/openai/OpenAiManualStepWriter";
-import { createR2ManualDocumentStore } from "../adapter/r2/R2ManualDocumentStore";
 import { createR2ManualVideoStorage } from "../adapter/storage/R2ManualVideoStorage";
 import { createR2RecordingFrameReader } from "../adapter/storage/R2RecordingFrameReader";
 import type { ManualId } from "../domain/shared/ids";
@@ -38,7 +38,8 @@ export const createManualGenerationRunner = (input: {
 }): ManualGenerationRunner => {
 	const usageCountRepository = new D1UsageCountRepository(input.database);
 	const manualRepository = new D1ManualRepository(input.database);
-	const manualDocumentStore = createR2ManualDocumentStore(
+	const manualDocumentStore = createD1R2ManualDocumentStore(
+		input.database,
 		input.recordingsBucket,
 	);
 	const generate = manualGenerate({
@@ -82,7 +83,8 @@ export const createManualEndpointDependencies = (input: {
 }): ManualEndpointDependencies => {
 	const usageCountRepository = new D1UsageCountRepository(input.database);
 	const manualRepository = new D1ManualRepository(input.database);
-	const manualDocumentStore = createR2ManualDocumentStore(
+	const manualDocumentStore = createD1R2ManualDocumentStore(
+		input.database,
 		input.recordingsBucket,
 	);
 	const manualVideoStorage = createR2ManualVideoStorage(input.recordingsBucket);

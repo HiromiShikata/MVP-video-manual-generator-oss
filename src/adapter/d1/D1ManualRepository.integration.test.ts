@@ -1,41 +1,22 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getPlatformProxy, type PlatformProxy } from "wrangler";
+import type { PlatformProxy } from "wrangler";
 import type { Manual } from "../../domain/manual/Manual";
 import type { ManualVersion } from "../../domain/manual/ManualVersion";
 import type { ManualId } from "../../domain/shared/ids";
 import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
 import type { D1Like } from "./D1Like";
 import { D1ManualRepository } from "./D1ManualRepository";
-
-const persistDirectory = mkdtempSync(join(tmpdir(), "d1-manual-integration-"));
-const migrationSql = readFileSync(
-	join(process.cwd(), "migrations", "0003_manual.sql"),
-	"utf8",
-);
+import { createD1TestProxy } from "./testing/D1TestDatabase";
 
 type Proxy = PlatformProxy<{ DB: D1Like }>;
 let proxy: Proxy;
 
 beforeAll(async () => {
-	proxy = await getPlatformProxy<{ DB: D1Like }>({
-		environment: "staging",
-		persist: { path: persistDirectory },
-	});
-	const statements = migrationSql
-		.split(";")
-		.map((statement) => statement.trim())
-		.filter((statement) => statement.length > 0);
-	for (const statement of statements) {
-		await proxy.env.DB.prepare(statement).bind().run();
-	}
+	proxy = await createD1TestProxy<{ DB: D1Like }>();
 });
 
 afterAll(async () => {
 	await proxy.dispose();
-	rmSync(persistDirectory, { recursive: true, force: true });
 });
 
 describe("D1ManualRepository against a local D1 database", () => {

@@ -1,6 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { SkillDetailPage } from "./SkillDetailPage";
-import { skillDetailSamplePeople } from "./skillDetailSamples";
+import {
+	skillDetailSamplePeople,
+	skillDetailSamplePeopleWithManualUsage,
+} from "./skillDetailSamples";
 
 const skillDetailPageMeta = {
 	title: "Skill Detail/SkillDetailPage",
@@ -40,4 +43,8 @@ export const WithoutManagePermission: SkillDetailPageStory = {
 
 export const NoWorksAndNoPeople: SkillDetailPageStory = {
 	args: { works: [], people: [], manual: null },
+};
+
+export const WithManualUsage: SkillDetailPageStory = {
+	args: { people: skillDetailSamplePeopleWithManualUsage },
 };

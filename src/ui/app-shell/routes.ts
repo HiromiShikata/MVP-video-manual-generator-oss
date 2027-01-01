@@ -2,6 +2,9 @@ export const routeCodes = [
 	"requests",
 	"recordings",
 	"works",
+	"workNotes",
+	"manualDrafts",
+	"inquiries",
 	"manuals",
 	"users",
 	"organizations",
@@ -38,6 +41,9 @@ export const routeLabels: Record<RouteCode, string> = {
 	requests: "依頼",
 	recordings: "録画",
 	works: "業務",
+	workNotes: "業務メモ",
+	manualDrafts: "マニュアルの案",
+	inquiries: "問い合わせ",
 	manuals: "マニュアル",
 	users: "ユーザー",
 	organizations: "組織",
@@ -48,6 +54,11 @@ export const routeLabels: Record<RouteCode, string> = {
 	settings: "設定",
 };
 
+const routePathSegmentOfCode: Partial<Record<RouteCode, string>> = {
+	workNotes: "work-notes",
+	manualDrafts: "manual-drafts",
+};
+
 export const routePathOf = (
 	code: RouteCode,
 	detailId?: string | null,
@@ -56,9 +67,10 @@ export const routePathOf = (
 		return detailId === null || detailId === undefined
 			? "/users"
 			: `/users/${encodeURIComponent(detailId)}/skills`;
+	const segment = routePathSegmentOfCode[code] ?? code;
 	return detailId === null || detailId === undefined
-		? `/${code}`
-		: `/${code}/${encodeURIComponent(detailId)}`;
+		? `/${segment}`
+		: `/${segment}/${encodeURIComponent(detailId)}`;
 };
 
 export const routeOfPathname = (pathname: string): AppRoute => {
@@ -75,7 +87,10 @@ export const routeOfPathname = (pathname: string): AppRoute => {
 	}
 	const match = /^\/([^/]+)(?:\/([^/]+))?$/.exec(pathname);
 	if (match === null) return { code: defaultRouteCode, detailId: null };
-	const code = routeCodes.find((routeCode) => routeCode === match[1]);
+	const code = routeCodes.find(
+		(routeCode) =>
+			(routePathSegmentOfCode[routeCode] ?? routeCode) === match[1],
+	);
 	if (code === undefined) return { code: defaultRouteCode, detailId: null };
 	if (match[2] === undefined) return { code, detailId: null };
 	try {

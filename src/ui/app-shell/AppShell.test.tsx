@@ -62,4 +62,40 @@ describe("application shell", () => {
 		expect(usersLink).toHaveAttribute("aria-current", "page");
 		expect(usersLink).toHaveAttribute("href", "/users");
 	});
+
+	it.each([
+		{
+			name: "keeps the main menu as it was when work notes and inquiries are off",
+			workNotesEnabled: false,
+			inquiriesEnabled: false,
+			expectedMenuText: "依頼録画業務マニュアル",
+		},
+		{
+			name: "adds the work note and inquiry entries when their flag is on",
+			workNotesEnabled: true,
+			inquiriesEnabled: true,
+			expectedMenuText: "依頼録画業務マニュアル業務メモ問い合わせ",
+		},
+	])("$name", ({ workNotesEnabled, inquiriesEnabled, expectedMenuText }) => {
+		render(
+			<AppShell
+				currentUser={currentUser}
+				activeRoute="requests"
+				recordingControlSlot={null}
+				workNotesEnabled={workNotesEnabled}
+				inquiriesEnabled={inquiriesEnabled}
+			>
+				内容
+			</AppShell>,
+		);
+		expect(
+			screen.getByRole("navigation", { name: "メインメニュー" }),
+		).toHaveTextContent(expectedMenuText);
+		expect(screen.queryByRole("link", { name: "業務メモ" }) !== null).toBe(
+			workNotesEnabled,
+		);
+		expect(screen.queryByRole("link", { name: "問い合わせ" }) !== null).toBe(
+			inquiriesEnabled,
+		);
+	});
 });

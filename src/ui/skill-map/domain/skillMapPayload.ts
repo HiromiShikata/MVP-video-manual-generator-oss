@@ -26,6 +26,7 @@ export type SkillPersonPayload = {
 	manualReadAt: string | null;
 	nextRequirement: SkillNextRequirement;
 	questionCount: number;
+	manualUsageCount?: number;
 };
 
 export type SkillMapSkillPayload = {
@@ -72,6 +73,10 @@ export type SkillDetailResponse = {
 		manualId: string;
 		manualVersionNumber: number;
 		readPersonCount: number;
+		usageUserCount?: number;
+		usageCount?: number;
+		mostFrequentStuckStepNumber?: number | null;
+		mostFrequentStuckCount?: number;
 	} | null;
 	works: { workId: string; workName: string }[];
 	people: SkillPersonPayload[];

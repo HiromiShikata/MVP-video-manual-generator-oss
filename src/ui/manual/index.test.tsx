@@ -175,4 +175,56 @@ describe("ManualPage", () => {
 			screen.getByRole("img", { name: "Open the report" }),
 		).toHaveAttribute("src", "/scene/report.png");
 	});
+
+	it("opens a manual without any recording as a document without video parts", async () => {
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			const requestUrl = input instanceof Request ? input.url : String(input);
+			if (requestUrl.endsWith("/api/manuals"))
+				return Response.json([
+					{ manualId: "manual-1", workId: "work-1", workName: "Closing" },
+				]);
+			return Response.json({
+				manualId: "manual-1",
+				workId: "work-1",
+				sourceRecordingIds: [],
+				videoEditInstructions: [],
+				versions: [
+					{
+						manualVersionNumber: 1,
+						createdAt: "2026-12-24T00:00:00Z",
+						artifactKinds: ["document"],
+						feedbacks: [],
+					},
+				],
+				document: {
+					prerequisites: [],
+					completionCriteria: "Done",
+					steps: [
+						{
+							stepNumber: 1,
+							heading: "Check the number",
+							instruction: "Open the order and read the number",
+							sceneRecordingId: null,
+							sceneRecordingOffsetSeconds: null,
+						},
+					],
+				},
+			});
+		});
+		render(<ManualPage />);
+		fireEvent.click(await screen.findByRole("button", { name: "Closing" }));
+		await waitFor(() =>
+			expect(
+				screen.getByRole("heading", { name: "Check the number" }),
+			).toBeInTheDocument(),
+		);
+		expect(
+			screen.getByText("Open the order and read the number"),
+		).toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "動画" })).toBeNull();
+		expect(screen.queryByText("動画なし")).toBeNull();
+		expect(
+			screen.queryByRole("button", { name: "編集した動画を作る" }),
+		).toBeNull();
+	});
 });

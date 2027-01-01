@@ -1,5 +1,10 @@
+import { D1ManualLookup } from "../adapter/d1/D1ManualLookup";
+import { D1ManualReadingRepository } from "../adapter/d1/D1ManualReadingRepository";
+import { D1ManualRepository } from "../adapter/d1/D1ManualRepository";
+import { D1ManualUsageRepository } from "../adapter/d1/D1ManualUsageRepository";
 import { D1OrganizationRepository } from "../adapter/d1/D1OrganizationRepository";
 import { D1PositionRepository } from "../adapter/d1/D1PositionRepository";
+import { createD1R2ManualDocumentStore } from "../adapter/d1/D1R2ManualDocumentStore";
 import { D1RoleRepository } from "../adapter/d1/D1RoleRepository";
 import { D1SessionRepository } from "../adapter/d1/D1SessionRepository";
 import { D1SharingMessageRepository } from "../adapter/d1/D1SharingMessageRepository";
@@ -12,13 +17,28 @@ import { D1WorkListRepository } from "../adapter/d1/D1WorkListRepository";
 import { D1WorkSharingRequestDetailReader } from "../adapter/d1/D1WorkSharingRequestDetailReader";
 import { D1WorkSharingRequestRepository } from "../adapter/d1/D1WorkSharingRequestRepository";
 import { D1WorkSharingSessionRepository } from "../adapter/d1/D1WorkSharingSessionRepository";
+import {
+	handleInquiryRequest,
+	isInquiryPath,
+} from "../adapter/endpoint/inquiry/inquiryEndpoint";
 import { handleManualRequest } from "../adapter/endpoint/manual/manualEndpoint";
+import {
+	handleManualDraftRequest,
+	isManualDraftPath,
+} from "../adapter/endpoint/manualDraft/manualDraftEndpoint";
+import {
+	handleManualUsageRequest,
+	isManualUsagePath,
+} from "../adapter/endpoint/manualUsage/manualUsageEndpoint";
 import { handleRecordingRequest } from "../adapter/endpoint/recording/recordingEndpoint";
 import { handleSettingsRequest } from "../adapter/endpoint/settings/settingsEndpoint";
 import { handleWorkListRequest } from "../adapter/endpoint/workList/workListEndpoint";
+import {
+	handleWorkNoteRequest,
+	isWorkNotePath,
+} from "../adapter/endpoint/workNote/workNoteEndpoint";
 import { OpenAiGptLiveGateway } from "../adapter/openai/OpenAiGptLiveGateway";
 import { OpenAiSharingTextReplyWriter } from "../adapter/openai/OpenAiSharingTextReplyWriter";
-import { createR2ManualDocumentStore } from "../adapter/r2/R2ManualDocumentStore";
 import { createD1RecordingRepository } from "../adapter/repository/D1RecordingRepository";
 import { createR2RecordingCaptureStorage } from "../adapter/storage/R2RecordingCaptureStorage";
 import { createR2RecordingSegmentStorage } from "../adapter/storage/R2RecordingSegmentStorage";
@@ -33,11 +53,14 @@ import {
 	SETTINGS_FEATURE_FLAG,
 	SKILL_MAP_FEATURE_FLAG,
 	WORK_LIST_FEATURE_FLAG,
+	WORK_NOTE_FEATURE_FLAG,
 	WORK_SHARING_FEATURE_FLAG,
 } from "../featureFlags";
 import { runDailyWorkAnalysis } from "./dailyWorkAnalysis";
 import type { WorkerEnvironment } from "./environment";
 import { isFeatureFlagEnabled, parseFeatureFlags } from "./featureFlags";
+import { createInquiryUseCaseDependencies } from "./inquiryDependencies";
+import { createManualDraftEndpointDependencies } from "./manualDraftEndpointDependencies";
 import { createManualEndpointDependencies } from "./manualEndpointDependencies";
 import {
 	loginAttemptRateLimitersFrom,
@@ -46,6 +69,7 @@ import {
 import { createSharingEndManualGeneration } from "./sharingEndManualGeneration";
 import { handleSharingRoute } from "./sharingRoutes";
 import { handleSkillRequest, isSkillMapPath } from "./skillRoutes";
+import { createWorkNoteEndpointDependencies } from "./workNoteEndpointDependencies";
 
 const worker = {
 	async fetch(
@@ -192,6 +216,75 @@ const worker = {
 			if (sharingRouteResponse !== null) return sharingRouteResponse;
 		}
 
+		if (isManualUsagePath(requestUrl.pathname)) {
+			if (!isFeatureFlagEnabled(featureFlags, WORK_NOTE_FEATURE_FLAG))
+				return Response.json({ error: "notFound" }, { status: 404 });
+			if (
+				environment.DB !== undefined &&
+				environment.RECORDINGS !== undefined
+			) {
+				const manualUsageResponse = await handleManualUsageRequest(request, {
+					viewerResolver:
+						environment.viewerResolver ??
+						createD1ViewerResolver(environment.DB),
+					manualLookup: new D1ManualLookup(environment.DB),
+					manualRepository: new D1ManualRepository(environment.DB),
+					manualDocumentStore: createD1R2ManualDocumentStore(
+						environment.DB,
+						environment.RECORDINGS,
+					),
+					manualUsageRepository: new D1ManualUsageRepository(environment.DB),
+					manualReadingRepository: new D1ManualReadingRepository(
+						environment.DB,
+					),
+					now: () => new Date().toISOString() as UtcIso8601,
+					newId: () => crypto.randomUUID(),
+				});
+				if (manualUsageResponse !== null) return manualUsageResponse;
+			}
+		}
+
+		if (isManualDraftPath(requestUrl.pathname)) {
+			if (!isFeatureFlagEnabled(featureFlags, WORK_NOTE_FEATURE_FLAG))
+				return Response.json({ error: "notFound" }, { status: 404 });
+			if (environment.DB !== undefined) {
+				const manualDraftResponse = await handleManualDraftRequest(
+					request,
+					createManualDraftEndpointDependencies({
+						database: environment.DB,
+						viewerResolver:
+							environment.viewerResolver ??
+							createD1ViewerResolver(environment.DB),
+						openAiApiKey: environment.OPENAI_API_KEY ?? "",
+						openAiBaseUrl: environment.OPENAI_BASE_URL,
+						recordingsBucket: environment.RECORDINGS,
+						featureFlags,
+					}),
+				);
+				if (manualDraftResponse !== null) return manualDraftResponse;
+			}
+		}
+
+		if (
+			environment.DB !== undefined &&
+			isFeatureFlagEnabled(featureFlags, WORK_NOTE_FEATURE_FLAG) &&
+			isWorkNotePath(requestUrl.pathname)
+		) {
+			const workNoteResponse = await handleWorkNoteRequest(
+				request,
+				createWorkNoteEndpointDependencies({
+					database: environment.DB,
+					viewerResolver:
+						environment.viewerResolver ??
+						createD1ViewerResolver(environment.DB),
+					userDirectory: environment.userDirectory,
+					openAiApiKey: environment.OPENAI_API_KEY ?? "",
+					openAiBaseUrl: environment.OPENAI_BASE_URL,
+					featureFlags,
+				}),
+			);
+			if (workNoteResponse !== null) return workNoteResponse;
+		}
 		if (
 			isFeatureFlagEnabled(featureFlags, MANUAL_FEATURE_FLAG) &&
 			environment.DB !== undefined &&
@@ -223,13 +316,45 @@ const worker = {
 		) {
 			const skillResponse = await handleSkillRequest(request, {
 				database: environment.DB,
-				manualDocumentStore: createR2ManualDocumentStore(
+				manualDocumentStore: createD1R2ManualDocumentStore(
+					environment.DB,
 					environment.RECORDINGS,
 				),
 				viewerResolver:
 					environment.viewerResolver ?? createD1ViewerResolver(environment.DB),
+				manualUsageRepository: isFeatureFlagEnabled(
+					featureFlags,
+					WORK_NOTE_FEATURE_FLAG,
+				)
+					? new D1ManualUsageRepository(environment.DB)
+					: undefined,
 			});
 			if (skillResponse !== null) return skillResponse;
+		}
+
+		if (
+			isInquiryPath(requestUrl.pathname) &&
+			(environment.DB === undefined ||
+				environment.RECORDINGS === undefined ||
+				!isFeatureFlagEnabled(featureFlags, WORK_NOTE_FEATURE_FLAG))
+		)
+			return Response.json({ error: "notFound" }, { status: 404 });
+		if (
+			environment.DB !== undefined &&
+			environment.RECORDINGS !== undefined &&
+			isInquiryPath(requestUrl.pathname)
+		) {
+			const inquiryResponse = await handleInquiryRequest(request, {
+				viewerResolver:
+					environment.viewerResolver ?? createD1ViewerResolver(environment.DB),
+				useCase: createInquiryUseCaseDependencies({
+					DB: environment.DB,
+					RECORDINGS: environment.RECORDINGS,
+					OPENAI_API_KEY: environment.OPENAI_API_KEY,
+					OPENAI_BASE_URL: environment.OPENAI_BASE_URL,
+				}),
+			});
+			if (inquiryResponse !== null) return inquiryResponse;
 		}
 
 		if (!requestUrl.pathname.startsWith("/api/")) {

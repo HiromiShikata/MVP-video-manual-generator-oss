@@ -40,7 +40,12 @@ function Metric({
 			<span className="text-xs text-neutral-600">{label}</span>
 			<span className="text-sm font-semibold">
 				<span className="text-2xl">{value}</span>
-				{unit === "" ? null : <span className="ml-1">{unit}</span>}
+				{unit === "" ? null : (
+					<>
+						<span> </span>
+						<span className="ml-1 whitespace-nowrap">{unit}</span>
+					</>
+				)}
 			</span>
 		</div>
 	);
@@ -61,8 +66,16 @@ function Summary({
 > & { readPersonCount: number | null }) {
 	const referenceMinutes = minutesOf(referenceDurationSeconds);
 	const limitMinutes = minutesOf(durationLimitSeconds);
+	const usageMetrics =
+		manual !== null &&
+		manual.usageUserCount !== undefined &&
+		manual.usageCount !== undefined &&
+		manual.mostFrequentStuckStepNumber !== undefined &&
+		manual.mostFrequentStuckCount !== undefined
+			? manual
+			: null;
 	return (
-		<dl className="flex flex-col gap-2 md:grid md:grid-cols-5 md:gap-3">
+		<dl className="flex flex-col gap-2 md:grid md:grid-cols-4 md:gap-3 lg:grid-cols-8">
 			<Metric
 				label="一人で実施"
 				value={String(independentPersonCount)}
@@ -88,6 +101,33 @@ function Summary({
 				value={readPersonCount === null ? "-" : String(readPersonCount)}
 				unit={readPersonCount === null ? "" : "名"}
 			/>
+			{usageMetrics !== null ? (
+				<>
+					<Metric
+						label="使った人"
+						value={String(usageMetrics.usageUserCount)}
+						unit="名"
+					/>
+					<Metric
+						label="使った回数"
+						value={String(usageMetrics.usageCount)}
+						unit="回"
+					/>
+					<Metric
+						label="最も多いつまずき"
+						value={
+							usageMetrics.mostFrequentStuckStepNumber === null
+								? "なし"
+								: `手順 ${usageMetrics.mostFrequentStuckStepNumber}`
+						}
+						unit={
+							usageMetrics.mostFrequentStuckStepNumber === null
+								? ""
+								: `${usageMetrics.mostFrequentStuckCount} 回`
+						}
+					/>
+				</>
+			) : null}
 		</dl>
 	);
 }
@@ -121,6 +161,9 @@ function PersonTable({
 	SkillDetailPageProps,
 	"people" | "canManageProficiency" | "onConfirmLevel"
 >) {
+	const showsManualUsage = people.some(
+		(person) => person.manualUsageCount !== undefined,
+	);
 	return (
 		<div className="hidden overflow-x-auto rounded-md border border-neutral-200 bg-white md:block">
 			<table className="w-full min-w-max border-collapse text-sm">
@@ -147,6 +190,11 @@ function PersonTable({
 						<th scope="col" className="px-3 py-3 font-semibold">
 							読了
 						</th>
+						{showsManualUsage ? (
+							<th scope="col" className="px-3 py-3 font-semibold">
+								マニュアルの利用
+							</th>
+						) : null}
 						<th scope="col" className="px-3 py-3 font-semibold">
 							質問
 						</th>
@@ -182,6 +230,11 @@ function PersonTable({
 							<td className="whitespace-nowrap px-3 py-3">
 								{formatDateOnly(person.manualReadAt)}
 							</td>
+							{showsManualUsage ? (
+								<td className="whitespace-nowrap px-3 py-3">
+									{`${person.manualUsageCount ?? 0} 回`}
+								</td>
+							) : null}
 							<td className="whitespace-nowrap px-3 py-3">
 								{person.questionCount} 件
 							</td>
@@ -254,6 +307,12 @@ function PersonCards({
 								<dt className="text-xs text-neutral-600">読了</dt>
 								<dd>{formatDateOnly(person.manualReadAt)}</dd>
 							</div>
+							{person.manualUsageCount !== undefined ? (
+								<div>
+									<dt className="text-xs text-neutral-600">マニュアルの利用</dt>
+									<dd>{`${person.manualUsageCount} 回`}</dd>
+								</div>
+							) : null}
 							<div>
 								<dt className="text-xs text-neutral-600">質問</dt>
 								<dd>{person.questionCount} 件</dd>

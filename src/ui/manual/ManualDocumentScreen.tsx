@@ -12,8 +12,11 @@ import { type VideoEditDraft, VideoEditPanel } from "./VideoEditPanel";
 
 export type ManualDocumentScreenStep = Pick<
 	ManualDocument["steps"][number],
-	"stepNumber" | "instruction" | "sceneRecordingOffsetSeconds"
-> & { sceneImageUrl: string | null };
+	"stepNumber" | "heading" | "instruction"
+> & {
+	sceneRecordingOffsetSeconds: number | null;
+	sceneImageUrl: string | null;
+};
 
 export type ManualDocumentScreenProperties = {
 	workName: string;
@@ -34,6 +37,7 @@ export type ManualDocumentScreenProperties = {
 	canChangeVoiceReuse: boolean;
 	onVoiceReuseChange: (voiceReuseAllowed: boolean) => void;
 	feedbackHistory?: ManualFeedbackHistoryItem[];
+	documentOnly?: boolean;
 };
 
 export function ManualDocumentHeading({
@@ -73,6 +77,7 @@ export function ManualDocumentScreen({
 	canChangeVoiceReuse,
 	onVoiceReuseChange,
 	feedbackHistory = [],
+	documentOnly = false,
 }: ManualDocumentScreenProperties) {
 	const [activeView, setActiveView] = useState<"video" | "document">("video");
 
@@ -90,35 +95,37 @@ export function ManualDocumentScreen({
 					</select>
 				}
 			/>
-			<div className="flex flex-wrap items-center gap-2 border-b border-neutral-200 pb-3">
-				<Button
-					aria-pressed={activeView === "video"}
-					onClick={() => setActiveView("video")}
-					variant={activeView === "video" ? "default" : "outline"}
-				>
-					動画
-				</Button>
-				<Button
-					aria-pressed={activeView === "document"}
-					onClick={() => setActiveView("document")}
-					variant={activeView === "document" ? "default" : "outline"}
-				>
-					ドキュメント
-				</Button>
-				<button
-					aria-pressed={voiceReuseAllowed}
-					disabled={canChangeVoiceReuse === false}
-					className={
-						voiceReuseAllowed
-							? "rounded-full bg-neutral-900 px-3 py-1 text-sm text-white"
-							: "rounded-full bg-neutral-100 px-3 py-1 text-sm text-neutral-700"
-					}
-					onClick={() => onVoiceReuseChange(!voiceReuseAllowed)}
-					type="button"
-				>
-					本人の声
-				</button>
-			</div>
+			{documentOnly ? null : (
+				<div className="flex flex-wrap items-center gap-2 border-b border-neutral-200 pb-3">
+					<Button
+						aria-pressed={activeView === "video"}
+						onClick={() => setActiveView("video")}
+						variant={activeView === "video" ? "default" : "outline"}
+					>
+						動画
+					</Button>
+					<Button
+						aria-pressed={activeView === "document"}
+						onClick={() => setActiveView("document")}
+						variant={activeView === "document" ? "default" : "outline"}
+					>
+						ドキュメント
+					</Button>
+					<button
+						aria-pressed={voiceReuseAllowed}
+						disabled={canChangeVoiceReuse === false}
+						className={
+							voiceReuseAllowed
+								? "rounded-full bg-neutral-900 px-3 py-1 text-sm text-white"
+								: "rounded-full bg-neutral-100 px-3 py-1 text-sm text-neutral-700"
+						}
+						onClick={() => onVoiceReuseChange(!voiceReuseAllowed)}
+						type="button"
+					>
+						本人の声
+					</button>
+				</div>
+			)}
 			<div className="grid gap-6 lg:grid-cols-[1fr_320px]">
 				<div className="flex flex-col gap-8">
 					<section className="flex flex-col gap-2 rounded-md border border-neutral-200 bg-white p-4 text-sm">
@@ -144,26 +151,40 @@ export function ManualDocumentScreen({
 									{step.stepNumber}
 								</span>
 								<div className="flex min-w-0 flex-1 flex-col gap-3">
-									<h3 className="text-base font-semibold">
-										{step.instruction}
-									</h3>
-									<figure className="flex flex-col gap-1">
-										{step.sceneImageUrl !== null ? (
-											<img
-												alt={step.instruction}
-												className="w-full rounded-md border border-neutral-200"
-												src={step.sceneImageUrl}
-											/>
-										) : (
-											<div className="h-40 w-full rounded-md border border-neutral-200 bg-neutral-100" />
-										)}
-										<figcaption className="text-xs text-neutral-500">
-											録画{" "}
-											<span>
-												{formatRecordingTime(step.sceneRecordingOffsetSeconds)}
-											</span>
-										</figcaption>
-									</figure>
+									{step.heading === undefined || step.heading === null ? (
+										<h3 className="text-base font-semibold">
+											{step.instruction}
+										</h3>
+									) : (
+										<>
+											<h3 className="text-base font-bold">{step.heading}</h3>
+											<p>{step.instruction}</p>
+										</>
+									)}
+									{step.sceneImageUrl !== null ||
+									step.sceneRecordingOffsetSeconds !== null ? (
+										<figure className="flex flex-col gap-1">
+											{step.sceneImageUrl !== null ? (
+												<img
+													alt={step.instruction}
+													className="w-full rounded-md border border-neutral-200"
+													src={step.sceneImageUrl}
+												/>
+											) : (
+												<div className="h-40 w-full rounded-md border border-neutral-200 bg-neutral-100" />
+											)}
+											{step.sceneRecordingOffsetSeconds !== null ? (
+												<figcaption className="text-xs text-neutral-500">
+													録画{" "}
+													<span>
+														{formatRecordingTime(
+															step.sceneRecordingOffsetSeconds,
+														)}
+													</span>
+												</figcaption>
+											) : null}
+										</figure>
+									) : null}
 								</div>
 							</li>
 						))}
@@ -175,7 +196,7 @@ export function ManualDocumentScreen({
 						onDraftTextChange={onFeedbackDraftTextChange}
 						onSubmit={onFeedbackSubmit}
 					/>
-					{activeView === "video" ? (
+					{activeView === "video" && !documentOnly ? (
 						<VideoEditPanel
 							appliedEdits={appliedVideoEdits}
 							draft={videoEditDraft}

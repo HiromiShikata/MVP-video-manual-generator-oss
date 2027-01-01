@@ -128,3 +128,61 @@ describe("settings route", () => {
 		expect(adminRouteCodes).not.toContain("settings");
 	});
 });
+
+describe("work notes route", () => {
+	it.each([
+		{ pathname: "/work-notes", code: "workNotes", detailId: null },
+		{ pathname: "/work-notes/new", code: "workNotes", detailId: "new" },
+	])(
+		"maps $pathname to the work notes route",
+		({ pathname, code, detailId }) => {
+			expect(routeOfPathname(pathname)).toEqual({ code, detailId });
+		},
+	);
+
+	it.each([
+		{ code: "workNotes" as const, detailId: null, path: "/work-notes" },
+		{ code: "workNotes" as const, detailId: "new", path: "/work-notes/new" },
+	])("builds $path from the route", ({ code, detailId, path }) => {
+		expect(routePathOf(code, detailId)).toBe(path);
+	});
+});
+
+describe("manual draft route", () => {
+	it("reads and writes the draft id in the path", () => {
+		expect(routeOfPathname("/manual-drafts/draft-sample")).toEqual({
+			code: "manualDrafts",
+			detailId: "draft-sample",
+		});
+		expect(routePathOf("manualDrafts", "draft-sample")).toBe(
+			"/manual-drafts/draft-sample",
+		);
+	});
+});
+
+describe("inquiries route", () => {
+	it.each([
+		{ pathname: "/inquiries", code: "inquiries", detailId: null },
+		{
+			pathname: "/inquiries/inquiry-sample-1",
+			code: "inquiries",
+			detailId: "inquiry-sample-1",
+		},
+	])(
+		"maps $pathname to the inquiries route",
+		({ pathname, code, detailId }) => {
+			expect(routeOfPathname(pathname)).toEqual({ code, detailId });
+		},
+	);
+
+	it.each([
+		{ code: "inquiries" as const, detailId: null, path: "/inquiries" },
+		{
+			code: "inquiries" as const,
+			detailId: "inquiry-sample-1",
+			path: "/inquiries/inquiry-sample-1",
+		},
+	])("builds $path from the route", ({ code, detailId, path }) => {
+		expect(routePathOf(code, detailId)).toBe(path);
+	});
+});

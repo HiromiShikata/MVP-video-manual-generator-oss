@@ -225,13 +225,22 @@ const handleManualGet = async (
 					...document,
 					steps: await Promise.all(
 						document.steps.map(async (step) => {
+							if (
+								step.sceneRecordingId === null ||
+								step.sceneRecordingOffsetSeconds === null
+							)
+								return { ...step, sceneImageUrl: null };
 							if (!sourceRecordingIds.includes(step.sceneRecordingId))
 								return { ...step, sceneImageUrl: null };
 							const offset = await findStepFrameOffset(
 								deps,
 								manualId,
 								versions,
-								step,
+								{
+									...step,
+									sceneRecordingId: step.sceneRecordingId,
+									sceneRecordingOffsetSeconds: step.sceneRecordingOffsetSeconds,
+								},
 								sourceRecordingIds[0] === step.sceneRecordingId,
 							);
 							return {
@@ -344,6 +353,11 @@ const handleStepImageGet = async (
 	});
 	const step = document?.steps.find((item) => item.stepNumber === stepNumber);
 	if (!step) return json({ error: "stepNotFound" }, 404);
+	if (
+		step.sceneRecordingId === null ||
+		step.sceneRecordingOffsetSeconds === null
+	)
+		return json({ error: "stepNotFound" }, 404);
 	const sourceRecordingIds =
 		await deps.manualRecordingIndex.listRecordingIdsByWorkId({
 			workId:
@@ -355,7 +369,11 @@ const handleStepImageGet = async (
 		deps,
 		manualId,
 		versions,
-		step,
+		{
+			...step,
+			sceneRecordingId: step.sceneRecordingId,
+			sceneRecordingOffsetSeconds: step.sceneRecordingOffsetSeconds,
+		},
 		sourceRecordingIds[0] === step.sceneRecordingId,
 	);
 	if (offset === null) return json({ error: "stepNotFound" }, 404);

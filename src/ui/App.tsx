@@ -9,6 +9,7 @@ import {
 	SKILL_MAP_FEATURE_FLAG,
 	USER_EDIT_FEATURE_FLAG,
 	WORK_LIST_FEATURE_FLAG,
+	WORK_NOTE_FEATURE_FLAG,
 	WORK_SHARING_FEATURE_FLAG,
 } from "../featureFlags";
 import { apiFetch } from "./app/apiFetch";
@@ -17,6 +18,7 @@ import { useCurrentUser } from "./app/useCurrentUser";
 import { AppShell } from "./app-shell/AppShell";
 import {
 	adminRouteCodes,
+	type RouteCode,
 	routeLabels,
 	skillRouteCodes,
 } from "./app-shell/routes";
@@ -24,8 +26,11 @@ import { productNameFor } from "./brand/brand";
 import { useBrandTheme } from "./brand/useBrandTheme";
 import type { CurrentUser } from "./currentUser";
 import { EmptyStateFlagProvider } from "./EmptyListLine";
+import { InquiriesScreen } from "./inquiries";
 import { LoginPage } from "./login/LoginPage";
 import { ManualPage } from "./manual";
+import { ManualDraftScreen } from "./manual-drafts";
+import { ManualUsagePanelContainer } from "./manual-usages";
 import { OrganizationsPageContainer } from "./organizations/OrganizationsPageContainer";
 import { PositionsPageContainer } from "./positions/PositionsPageContainer";
 import { RecordingControlContainer } from "./recording/RecordingControlContainer";
@@ -39,7 +44,10 @@ import { useSkillMapTheme } from "./skill-map/useSkillMapTheme";
 import { UserSkillsScreen } from "./user-skills";
 import { UsersPageContainer } from "./users/UsersPageContainer";
 import { WorkListPageContainer } from "./work-list/WorkListPageContainer";
+import { WorkNotesScreen } from "./work-notes";
 import { WorkSharingRequestInboxPage } from "./work-sharing-inbox";
+
+const workNoteRouteCodes: readonly RouteCode[] = ["workNotes", "manualDrafts"];
 
 export function App({
 	initialUser = null,
@@ -124,6 +132,48 @@ export function App({
 		settingsEnabled,
 		user,
 	]);
+	const workNotesFeatureEnabled =
+		enabledFeatureFlags.includes(WORK_NOTE_FEATURE_FLAG) &&
+		user?.permissionCodes.includes("shareKnowledge") === true;
+	useEffect(() => {
+		if (
+			!loaded ||
+			user === null ||
+			loadedFeatureFlags === null ||
+			!workNoteRouteCodes.includes(activeRoute) ||
+			workNotesFeatureEnabled
+		)
+			return;
+		navigateTo("requests", null, { replace: true });
+	}, [
+		activeRoute,
+		loaded,
+		loadedFeatureFlags,
+		navigateTo,
+		user,
+		workNotesFeatureEnabled,
+	]);
+	const inquiriesFeatureEnabled = enabledFeatureFlags.includes(
+		WORK_NOTE_FEATURE_FLAG,
+	);
+	useEffect(() => {
+		if (
+			!loaded ||
+			user === null ||
+			loadedFeatureFlags === null ||
+			activeRoute !== "inquiries" ||
+			inquiriesFeatureEnabled
+		)
+			return;
+		navigateTo("requests", null, { replace: true });
+	}, [
+		activeRoute,
+		inquiriesFeatureEnabled,
+		loaded,
+		loadedFeatureFlags,
+		navigateTo,
+		user,
+	]);
 	if (!loaded) return null;
 	if (user === null)
 		return (
@@ -166,7 +216,9 @@ export function App({
 		!showsWorkSharingInbox &&
 		!showsWorkList &&
 		!showsManualPage &&
-		!recordingScreenShown;
+		!recordingScreenShown &&
+		!workNoteRouteCodes.includes(activeRoute) &&
+		activeRoute !== "inquiries";
 	const showsAnyPage = settingsScreenShown;
 	return (
 		<EmptyStateFlagProvider
@@ -187,6 +239,8 @@ export function App({
 					) : null
 				}
 				settingsEnabled={settingsEnabled}
+				workNotesEnabled={workNotesFeatureEnabled}
+				inquiriesEnabled={inquiriesFeatureEnabled}
 			>
 				{activeRoute === "users" ? (
 					<UsersPageContainer
@@ -240,10 +294,29 @@ export function App({
 						onNavigateToList={() => navigateTo("recordings")}
 					/>
 				) : null}
+				{activeRoute === "workNotes" && workNotesFeatureEnabled ? (
+					<WorkNotesScreen detailId={activeDetailId} />
+				) : null}
+				{activeRoute === "manualDrafts" &&
+				workNotesFeatureEnabled &&
+				activeDetailId !== null ? (
+					<ManualDraftScreen manualDraftId={activeDetailId} />
+				) : null}
+				{activeRoute === "inquiries" && inquiriesFeatureEnabled ? (
+					<InquiriesScreen detailId={activeDetailId} currentUser={user} />
+				) : null}
 				{showsManualPage ? (
 					<ManualPage
 						selectedManualId={activeDetailId}
 						onSelectManual={(manualId) => navigateTo("manuals", manualId)}
+					/>
+				) : null}
+				{showsManualPage &&
+				enabledFeatureFlags.includes(WORK_NOTE_FEATURE_FLAG) &&
+				activeDetailId !== null ? (
+					<ManualUsagePanelContainer
+						key={activeDetailId}
+						manualId={activeDetailId}
 					/>
 				) : null}
 				{skillMapListShown ? (

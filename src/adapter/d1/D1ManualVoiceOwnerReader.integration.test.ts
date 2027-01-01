@@ -1,37 +1,14 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getPlatformProxy, type PlatformProxy } from "wrangler";
+import type { PlatformProxy } from "wrangler";
 import type { D1Like } from "./D1Like";
 import { createD1ManualVoiceOwnerReader } from "./D1ManualVoiceOwnerReader";
+import { createD1TestProxy } from "./testing/D1TestDatabase";
 
-const persistDirectory = mkdtempSync(join(tmpdir(), "d1-manual-voice-owner-"));
 type Proxy = PlatformProxy<{ DB: D1Like }>;
 let proxy: Proxy;
 
 beforeAll(async () => {
-	proxy = await getPlatformProxy({
-		environment: "staging",
-		persist: { path: persistDirectory },
-	});
-	for (const migrationFile of [
-		"0001_schema.sql",
-		"0002_work_sharing.sql",
-		"0003_recordings.sql",
-		"0003_manual.sql",
-		"0004_work_analysis.sql",
-	]) {
-		const sql = readFileSync(
-			join(process.cwd(), "migrations", migrationFile),
-			"utf8",
-		);
-		for (const statement of sql
-			.split(";")
-			.map((value) => value.trim())
-			.filter(Boolean))
-			await proxy.env.DB.prepare(statement).bind().run();
-	}
+	proxy = await createD1TestProxy<{ DB: D1Like }>();
 	await proxy.env.DB.prepare(
 		"INSERT INTO tenants (tenant_id, tenant_name) VALUES (?, ?)",
 	)
@@ -106,7 +83,6 @@ beforeAll(async () => {
 
 afterAll(async () => {
 	await proxy.dispose();
-	rmSync(persistDirectory, { recursive: true, force: true });
 });
 
 describe("D1ManualVoiceOwnerReader against local D1", () => {

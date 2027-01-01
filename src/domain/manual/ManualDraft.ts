@@ -21,6 +21,8 @@ export interface ManualDraft {
 	createdByUserId: UserId;
 	createdAt: UtcIso8601;
 	publishedAt: UtcIso8601 | null;
+	publishedManualId?: string;
+	publishedManualVersionNumber?: number;
 	prerequisites: string[];
 	steps: ManualDraftStep[];
 	completionCriteria: string[];

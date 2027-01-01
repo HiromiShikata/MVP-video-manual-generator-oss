@@ -30,7 +30,9 @@ test("a wrong password is refused, then the correct login shows the header and s
 	await expect(header).toContainText(e2eDisplayName);
 	const mainMenu = page.getByRole("navigation", { name: "メインメニュー" });
 	for (const entry of mainMenuEntries) {
-		await expect(mainMenu.getByRole("link", { name: entry })).toBeVisible();
+		await expect(
+			mainMenu.getByRole("link", { name: entry, exact: true }),
+		).toBeVisible();
 	}
 	await expect(
 		page.getByRole("navigation", { name: "管理メニュー" }).getByRole("link", {

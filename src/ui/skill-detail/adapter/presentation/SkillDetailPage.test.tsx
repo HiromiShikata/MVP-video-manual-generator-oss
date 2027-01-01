@@ -1,7 +1,10 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { SkillDetailPage, type SkillDetailPageProps } from "./SkillDetailPage";
-import { skillDetailSamplePeople } from "./skillDetailSamples";
+import {
+	skillDetailSamplePeople,
+	skillDetailSamplePeopleWithManualUsage,
+} from "./skillDetailSamples";
 
 const props = (
 	overrides: Partial<SkillDetailPageProps> = {},
@@ -31,6 +34,37 @@ describe("SkillDetailPage", () => {
 		expect(screen.getByText("24")).toBeTruthy();
 		expect(screen.getByText("版 3")).toBeTruthy();
 		expect(screen.getByText("8")).toBeTruthy();
+	});
+
+	it("shows manual usage metrics when the API provides them", () => {
+		render(
+			<SkillDetailPage
+				{...props({
+					manual: {
+						manualId: "manual-invoice",
+						manualVersionNumber: 3,
+						readPersonCount: 8,
+						usageUserCount: 5,
+						usageCount: 12,
+						mostFrequentStuckStepNumber: 3,
+						mostFrequentStuckCount: 2,
+					},
+				})}
+			/>,
+		);
+		const metricText = (label: string) =>
+			screen.getByText(label).parentElement?.textContent;
+		expect(metricText("使った人")).toContain("5 名");
+		expect(metricText("使った回数")).toContain("12 回");
+		expect(metricText("最も多いつまずき")).toContain("手順 3 2 回");
+		expect(screen.getByText("2 回").className).toContain("whitespace-nowrap");
+	});
+
+	it("does not render manual usage metrics without optional data or a manual", () => {
+		render(<SkillDetailPage {...props()} />);
+		expect(screen.queryByText("使った人")).toBeNull();
+		expect(screen.queryByText("使った回数")).toBeNull();
+		expect(screen.queryByText("最も多いつまずき")).toBeNull();
 	});
 
 	it("shows the person table with count, median, question count and the confirm button", () => {
@@ -89,5 +123,29 @@ describe("SkillDetailPage", () => {
 		);
 		expect(screen.getByRole("heading", { name: "請求書の登録" })).toBeTruthy();
 		expect(screen.getByText("社員がいません")).toBeTruthy();
+	});
+
+	it.each([
+		{
+			name: "hides the manual usage column when the server omits the counts",
+			people: skillDetailSamplePeople,
+			expectedHeader: false,
+		},
+		{
+			name: "shows the manual usage column and each count when the server sends them",
+			people: skillDetailSamplePeopleWithManualUsage,
+			expectedHeader: true,
+		},
+	])("$name", ({ people, expectedHeader }) => {
+		render(<SkillDetailPage {...props({ people })} />);
+		const table = screen.getByRole("table");
+		expect(
+			within(table).queryByRole("columnheader", {
+				name: "マニュアルの利用",
+			}) !== null,
+		).toBe(expectedHeader);
+		if (!expectedHeader) return;
+		const satoRow = within(table).getByRole("rowheader", { name: /佐藤 結衣/ });
+		expect(satoRow.closest("tr")?.textContent?.includes("3 回")).toBe(true);
 	});
 });

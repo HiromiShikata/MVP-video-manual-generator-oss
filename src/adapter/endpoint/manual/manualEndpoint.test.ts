@@ -533,6 +533,42 @@ describe("handleManualRequest", () => {
 		});
 	});
 
+	it("returns null image metadata and rejects an image request for a note-based step", async () => {
+		const fakes = makeDependencies();
+		fakes.manualDocumentStore.findManualDocument.mockResolvedValue({
+			manualId,
+			manualVersionNumber: 2,
+			prerequisites: [],
+			completionCriteria: "Done",
+			steps: [
+				{
+					stepNumber: 1,
+					heading: "Open",
+					instruction: "Open it",
+					sceneRecordingId: null,
+					sceneRecordingOffsetSeconds: null,
+				},
+			],
+		} as never);
+
+		const detail = await handleManualRequest(
+			request(`/api/manuals/${manualId}`),
+			fakes.dependencies,
+		);
+		expect(detail?.status).toBe(200);
+		const detailBody = await detail?.json();
+		expect(detailBody.document.steps[0]).toMatchObject({
+			heading: "Open",
+			sceneImageUrl: null,
+		});
+
+		const image = await handleManualRequest(
+			request(`/api/manuals/${manualId}/versions/2/steps/1/image`),
+			fakes.dependencies,
+		);
+		expect(image?.status).toBe(404);
+	});
+
 	it.each([
 		["owner allowed", viewerId, true, true],
 		["non-owner denied", "user-2" as UserId, true, false],
