@@ -195,4 +195,128 @@ describe("WorkListTable", () => {
 		const fill = container.querySelector("span.block.h-2.rounded");
 		expect(fill?.classList.contains("bg-slate-500")).toBe(true);
 	});
+
+	it("sizes each share bar relative to the largest share in the table", () => {
+		const { container } = render(
+			<WorkListTable
+				rows={[
+					{
+						workId: "work-4",
+						workName: "見積書の作成",
+						userStatistics: [
+							{
+								userId: "user-sato",
+								userDisplayName: "利用者 B",
+								dailyOccurrenceCount: 1,
+								dailyTimeSpentSeconds: 600,
+								workingTimeSharePercent: 40,
+							},
+							{
+								userId: "user-tanaka",
+								userDisplayName: "利用者 D",
+								dailyOccurrenceCount: 1,
+								dailyTimeSpentSeconds: 600,
+								workingTimeSharePercent: 10,
+							},
+						],
+						manualStatus: "creating",
+					},
+					{
+						workId: "work-5",
+						workName: "在庫の確認",
+						userStatistics: [
+							{
+								userId: "user-yamamoto",
+								userDisplayName: "利用者 A",
+								dailyOccurrenceCount: 1,
+								dailyTimeSpentSeconds: 600,
+								workingTimeSharePercent: 20,
+							},
+						],
+						manualStatus: "none",
+					},
+				]}
+			/>,
+		);
+
+		const fills = Array.from(
+			container.querySelectorAll<HTMLElement>("span.block.h-2.rounded"),
+		);
+		expect(fills.map((fill) => fill.style.width)).toEqual([
+			"100%",
+			"25%",
+			"50%",
+		]);
+		expect(screen.getByText("40%")).toBeTruthy();
+		expect(screen.getByText("10%")).toBeTruthy();
+		expect(screen.getByText("20%")).toBeTruthy();
+	});
+
+	it("leaves every share bar empty when the largest share is zero", () => {
+		const { container } = render(
+			<WorkListTable
+				rows={[
+					{
+						workId: "work-zero",
+						workName: "休止中の業務",
+						userStatistics: [
+							{
+								userId: "user-sato",
+								userDisplayName: "利用者 B",
+								dailyOccurrenceCount: 0,
+								dailyTimeSpentSeconds: 0,
+								workingTimeSharePercent: 0,
+							},
+							{
+								userId: "user-tanaka",
+								userDisplayName: "利用者 D",
+								dailyOccurrenceCount: 0,
+								dailyTimeSpentSeconds: 0,
+								workingTimeSharePercent: 0,
+							},
+						],
+						manualStatus: "none",
+					},
+				]}
+			/>,
+		);
+
+		const fills = Array.from(
+			container.querySelectorAll<HTMLElement>("span.block.h-2.rounded"),
+		);
+		expect(fills.map((fill) => fill.style.width)).toEqual(["0%", "0%"]);
+	});
+
+	it("gives each share percentage a fixed minimum width so bars align", () => {
+		render(
+			<WorkListTable
+				rows={[
+					{
+						workId: "work-6",
+						workName: "週次の集計",
+						userStatistics: [
+							{
+								userId: "user-sato",
+								userDisplayName: "利用者 B",
+								dailyOccurrenceCount: 1,
+								dailyTimeSpentSeconds: 600,
+								workingTimeSharePercent: 100,
+							},
+							{
+								userId: "user-tanaka",
+								userDisplayName: "利用者 D",
+								dailyOccurrenceCount: 1,
+								dailyTimeSpentSeconds: 600,
+								workingTimeSharePercent: 9,
+							},
+						],
+						manualStatus: "creating",
+					},
+				]}
+			/>,
+		);
+
+		expect(screen.getByText("100%").classList.contains("min-w-12")).toBe(true);
+		expect(screen.getByText("9%").classList.contains("min-w-12")).toBe(true);
+	});
 });

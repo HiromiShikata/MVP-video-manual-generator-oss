@@ -34,6 +34,23 @@ const columnHeaders = [
 	"マニュアル",
 ];
 
+const largestWorkingTimeSharePercent = (rows: WorkListRow[]): number =>
+	rows.reduce(
+		(largest, row) =>
+			row.userStatistics.reduce(
+				(rowLargest, statistics) =>
+					Math.max(rowLargest, statistics.workingTimeSharePercent),
+				largest,
+			),
+		0,
+	);
+
+const shareBarWidthPercent = (
+	sharePercent: number,
+	largestSharePercent: number,
+): number =>
+	largestSharePercent === 0 ? 0 : (sharePercent / largestSharePercent) * 100;
+
 export const WorkListTable = ({ rows }: WorkListTableProperties) => (
 	<table className="block w-full text-sm md:table">
 		<thead className="!hidden bg-neutral-100 text-left text-neutral-600 md:!table-header-group">
@@ -95,7 +112,7 @@ export const WorkListTable = ({ rows }: WorkListTableProperties) => (
 										className="flex justify-between gap-4 px-4 py-2 before:font-normal before:text-neutral-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-3 md:before:hidden"
 									>
 										<div className="flex items-center gap-3">
-											<span className="font-bold">
+											<span className="min-w-12 font-bold">
 												{formatWorkingTimeSharePercent(
 													workerStatisticsItem.workingTimeSharePercent,
 												)}
@@ -107,7 +124,10 @@ export const WorkListTable = ({ rows }: WorkListTableProperties) => (
 												<span
 													className="block h-2 rounded bg-slate-500"
 													style={{
-														width: `${Math.min(100, workerStatisticsItem.workingTimeSharePercent)}%`,
+														width: `${shareBarWidthPercent(
+															workerStatisticsItem.workingTimeSharePercent,
+															largestWorkingTimeSharePercent(rows),
+														)}%`,
 													}}
 												/>
 											</span>
