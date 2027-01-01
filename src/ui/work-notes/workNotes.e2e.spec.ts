@@ -39,7 +39,7 @@ test.describe("work notes with the work-note flag on @flag-on", () => {
 
 		await openMainMenu(page, "業務メモ");
 		await expect(page.getByRole("heading", { name: "業務メモ" })).toBeVisible();
-		await page.getByRole("link", { name: "メモを書く" }).click();
+		await page.getByRole("button", { name: "メモを書く" }).click();
 		await expect(
 			page.getByRole("heading", { name: "メモを書く" }),
 		).toBeVisible();
@@ -47,13 +47,15 @@ test.describe("work notes with the work-note flag on @flag-on", () => {
 		await page.getByRole("button", { name: "新しい業務" }).click();
 		await page.getByRole("textbox", { name: "業務の名前" }).fill(workName);
 		await page
-			.getByLabel("メモ")
+			.getByLabel("メモ", { exact: true })
 			.fill("注文番号の欄を先に見ると、差し戻しが減る。");
 		await expect(page.getByText("21 / 10,000 文字")).toBeVisible();
 		await page.getByRole("button", { name: "保存" }).click();
 
 		await expect(page).toHaveURL(/\/work-notes\?workId=/);
-		await expect(page.getByRole("list")).toContainText(workName);
+		await expect(page.getByRole("button", { pressed: true })).toContainText(
+			workName,
+		);
 		await expect(
 			page.getByText("注文番号の欄を先に見ると、差し戻しが減る。"),
 		).toBeVisible();
@@ -64,7 +66,7 @@ test.describe("work notes with the work-note flag on @flag-on", () => {
 		await logIn(page);
 		await page.goto("/work-notes/new");
 		await page.getByLabel("業務を選ぶ").selectOption({ index: 1 });
-		await page.getByLabel("メモ").fill("あ".repeat(10001));
+		await page.getByLabel("メモ", { exact: true }).fill("あ".repeat(10001));
 		await expect(page.getByText("10001 / 10,000 文字")).toBeVisible();
 		await expect(
 			page.getByRole("alert").filter({ hasText: "10,000 文字以内" }),

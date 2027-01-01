@@ -83,7 +83,9 @@ test.describe
 			await page.getByRole("button", { name: "音声で書く" }).click();
 			await capture(page, "01-voice-recording");
 			await page.getByRole("button", { name: "録音を止める" }).click();
-			await expect(page.getByLabel("メモ")).toHaveValue(noteText);
+			await expect(page.getByLabel("メモ", { exact: true })).toHaveValue(
+				noteText,
+			);
 			await capture(page, "02-voice-transcribed");
 			await page.getByRole("button", { name: "保存" }).click();
 			await expect(
@@ -100,7 +102,7 @@ test.describe
 			await openMainMenu(page, "業務メモ");
 			await page.getByRole("button", { name: "メモを書く" }).click();
 			await page.getByLabel("業務を選ぶ").selectOption({ label: e2eWorkName });
-			await page.getByLabel("メモ").fill(noteText);
+			await page.getByLabel("メモ", { exact: true }).fill(noteText);
 			await page.getByRole("button", { name: "保存" }).click();
 			await expect(
 				page.getByRole("heading", { name: e2eWorkName }),
@@ -145,8 +147,8 @@ test.describe
 			await logInAsOwner(page);
 			await openMainMenu(page, "スキルマップ");
 			await page.getByRole("link", { name: e2eSkillName }).click();
-			await expect(metric(page, "使った人")).toContainText("1名");
-			await expect(metric(page, "使った回数")).toContainText("2回");
+			await expect(metric(page, "使った人")).toContainText("1 名");
+			await expect(metric(page, "使った回数")).toContainText("2 回");
 			await expect(metric(page, "多いつまずき")).toContainText("手順 1");
 			await capture(page, "08-skill-detail");
 		});
