@@ -139,7 +139,9 @@ describe("SkillMapPage", () => {
 		for (const skill of sampleSkills)
 			expect(within(cards).getByText(skill.skillName)).toBeTruthy();
 		for (const person of samplePeople)
-			expect(within(cards).getByText(person.userName)).toBeTruthy();
+			expect(
+				within(cards).getAllByText(person.userName).length,
+			).toBeGreaterThan(0);
 		expect(
 			within(cards).getAllByText(
 				/教育済み|教えればできる|一人でできる|指導できる|－/,

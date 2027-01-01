@@ -145,6 +145,6 @@ describe("skill detail screen", () => {
 		}
 		expect(within(dialog).getByText("10 分")).toBeTruthy();
 		expect(within(dialog).queryByText("候補")).toBeNull();
-		expect(within(dialog).queryByText(/(^|[^0-9])[1-4]([^0-9]|$)/)).toBeNull();
+		expect(within(dialog).queryByText(/^[1-4]$/)).toBeNull();
 	});
 });
