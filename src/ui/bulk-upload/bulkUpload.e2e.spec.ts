@@ -99,6 +99,7 @@ test("@flag-on a valid organizations CSV is validated per row and registered", a
 test("@flag-on a CSV with an error shows per-row errors and disables registration", async ({
 	page,
 }) => {
+	await page.setViewportSize({ width: 1280, height: 800 });
 	await logIn(page);
 	await openOrganizations(page);
 	await openBulkUploadDialog(page);
@@ -111,5 +112,8 @@ test("@flag-on a CSV with an error shows per-row errors and disables registratio
 	await page.getByRole("button", { name: "検査する" }).click();
 
 	await expect(page.getByText("直す: 組織名は必須です")).toBeVisible();
+	const dialogBox = await page.getByRole("dialog").boundingBox();
+	expect(dialogBox?.width).toBeGreaterThan(700);
+	expect(dialogBox?.width).toBeLessThanOrEqual(896);
 	await expect(page.getByRole("button", { name: "登録する" })).toBeDisabled();
 });
