@@ -30,19 +30,20 @@ export function AppShell({
 	settingsEnabled?: boolean;
 	children: ReactNode;
 }) {
+	const mainMenuRef = useRef<HTMLElement | null>(null);
+	const scrolledRouteRef = useRef<string | null>(null);
+	useEffect(() => {
+		const routeKey = `${activeRoute}:${activeDetailId}`;
+		if (!skillMapEnabled || scrolledRouteRef.current === routeKey) return;
+		scrolledRouteRef.current = routeKey;
+		mainMenuRef.current
+			?.querySelector<HTMLElement>('[aria-current="page"]')
+			?.scrollIntoView?.({ block: "nearest", inline: "center" });
+	});
 	const showAdmin =
 		currentUser.roleKind === "superUser" ||
 		currentUser.roleKind === "tenantAdministrator" ||
 		currentUser.permissionCodes.includes("registerUser");
-	const mainMenuRef = useRef<HTMLElement | null>(null);
-	useEffect(() => {
-		if (!skillMapEnabled) return;
-		void activeRoute;
-		void activeDetailId;
-		mainMenuRef.current
-			?.querySelector<HTMLElement>('[aria-current="page"]')
-			?.scrollIntoView?.({ block: "nearest", inline: "center" });
-	}, [activeRoute, activeDetailId, skillMapEnabled]);
 	const link = (code: RouteCode, detailId: string | null = null) => (
 		<a
 			key={code}
