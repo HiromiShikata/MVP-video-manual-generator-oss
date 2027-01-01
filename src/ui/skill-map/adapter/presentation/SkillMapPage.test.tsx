@@ -319,4 +319,9 @@ describe("SkillMapPage", () => {
 		fireEvent.click(link);
 		expect(onSelectSkill).toHaveBeenCalledWith("skill-attendance");
 	});
+
+	it("does not render the department switcher when there are no departments", () => {
+		render(<SkillMapPage {...baseProps({ organizations: [] })} />);
+		expect(screen.queryByRole("group", { name: "部署" })).toBeNull();
+	});
 });

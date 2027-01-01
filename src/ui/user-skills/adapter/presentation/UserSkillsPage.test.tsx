@@ -155,4 +155,56 @@ describe("UserSkillsPage", () => {
 		const { container } = render(<UserSkillsPage {...props()} />);
 		expect(container.querySelector(".text-xs")).toBeNull();
 	});
+
+	it("keeps every table text at the base size", () => {
+		render(<UserSkillsPage {...props()} />);
+		for (const table of screen.getAllByRole("table")) {
+			expect(table).toHaveClass("text-base");
+			expect(table.querySelector(".text-sm, .text-xs")).toBeNull();
+		}
+	});
+
+	it("fits the desktop skill table without a forced minimum width", () => {
+		render(<UserSkillsPage {...props()} />);
+		const table = screen.getAllByRole("table")[0];
+		expect(table).toHaveClass("w-full");
+		expect(table.className).not.toMatch(/min-w-/);
+		expect(
+			within(table).getByRole("button", { name: "申告する" }),
+		).toBeVisible();
+	});
+
+	it("keeps requirement phrases together in desktop and mobile layouts", () => {
+		const durationSkill = {
+			...userSkillsSample[0],
+			skillId: "skill-duration",
+			nextRequirement: {
+				kind: "reduceDurationToLimit" as const,
+				limitSeconds: 1200,
+			},
+		};
+		render(
+			<UserSkillsPage
+				{...props({ skills: [userSkillsSample[0], durationSkill] })}
+			/>,
+		);
+		for (const phrase of [
+			"録画しながらあと 1 回行う",
+			"1回を 20 分以内で行う",
+		]) {
+			const matches = screen.getAllByText(phrase, { exact: true });
+			expect(matches.length).toBe(2);
+			for (const match of matches)
+				expect(match).toHaveClass("whitespace-nowrap");
+		}
+	});
+
+	it("does not repeat another person's name in the organization subtitle", () => {
+		render(<UserSkillsPage {...props({ isViewer: false })} />);
+		expect(
+			screen.getByRole("heading", { name: "林 翔太 のスキル" }),
+		).toBeTruthy();
+		expect(screen.getByText("総務部", { selector: "p" })).toBeTruthy();
+		expect(screen.queryByText("林 翔太 ・ 総務部")).toBeNull();
+	});
 });
