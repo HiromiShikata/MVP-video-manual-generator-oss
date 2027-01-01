@@ -2,20 +2,36 @@ import type { WorkListGetResult } from "../../usecase/workList/WorkListGetUseCas
 import { userFacingErrorMessage } from "../app/userFacingErrorMessage";
 import { EmptyListLine, useEmptyStateFlag } from "../EmptyListLine";
 import { LIST_LOAD_FAILED_MESSAGE } from "../listLoad";
+import type { SkillSummaryValue } from "../skill/skillRequests";
 import { WorkAnalysisPending } from "../work-analysis-pending/WorkAnalysisPending";
 import { WorkListSummary } from "./WorkListSummary";
 import { WorkListTable } from "./WorkListTable";
+import {
+	type WorkSkillMapOrganizationOption,
+	WorkSkillMapPanel,
+	type WorkSkillMapTarget,
+} from "./WorkSkillMapPanel";
 
 export interface WorkListPageProperties {
 	loading: boolean;
 	error: Error | null;
 	data: WorkListGetResult | null;
+	skillMap?: {
+		selectedWorkIds: readonly string[];
+		onToggleWork: (workId: string) => void;
+		skills: SkillSummaryValue[];
+		organizations: WorkSkillMapOrganizationOption[];
+		defaultOrganizationIds: string[];
+		errorMessage: string | null;
+		onSubmit: (target: WorkSkillMapTarget, organizationIds: string[]) => void;
+	};
 }
 
 export const WorkListPage = ({
 	loading,
 	error,
 	data,
+	skillMap,
 }: WorkListPageProperties) => {
 	const emptyStateEnabled = useEmptyStateFlag();
 	const showsEmptyState =
@@ -43,8 +59,22 @@ export const WorkListPage = ({
 						analyzedRecordingDayCount={data.analyzedRecordingDayCount}
 						recorderCount={data.recorderCount}
 					/>
+					{skillMap !== undefined ? (
+						<WorkSkillMapPanel
+							onSubmit={skillMap.onSubmit}
+							errorMessage={skillMap.errorMessage}
+							selectedWorkCount={skillMap.selectedWorkIds.length}
+							skills={skillMap.skills}
+							organizations={skillMap.organizations}
+							defaultOrganizationIds={skillMap.defaultOrganizationIds}
+						/>
+					) : null}
 					<div className="overflow-x-auto">
-						<WorkListTable rows={data.rows} />
+						<WorkListTable
+							onToggleWork={skillMap?.onToggleWork}
+							rows={data.rows}
+							selectedWorkIds={skillMap?.selectedWorkIds}
+						/>
 					</div>
 				</>
 			) : null}

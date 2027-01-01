@@ -57,6 +57,26 @@ export const Screen05BeforeAnalysis: WorkListPageStory = {
 	},
 };
 
+export const Screen04WithSkillMap: WorkListPageStory = {
+	args: {
+		loading: false,
+		error: null,
+		data: analyzedData,
+		skillMap: {
+			selectedWorkIds: [],
+			onToggleWork: () => undefined,
+			skills: [{ skillId: "skill-1", skillName: "請求書の登録" }],
+			organizations: [
+				{ organizationId: "org-general", organizationName: "総務部" },
+				{ organizationId: "org-accounting", organizationName: "経理部" },
+			],
+			defaultOrganizationIds: ["org-general"],
+			errorMessage: null,
+			onSubmit: () => undefined,
+		},
+	},
+};
+
 export const LoadFailed: WorkListPageStory = {
 	args: {
 		loading: false,

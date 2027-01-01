@@ -8,6 +8,11 @@ import {
 	ManualFeedbackHistory,
 	type ManualFeedbackHistoryItem,
 } from "./ManualFeedbackHistory";
+import { ManualReadingControl } from "./ManualReadingControl";
+import {
+	type ManualStepQuestionItem,
+	ManualStepQuestions,
+} from "./ManualStepQuestions";
 import { type VideoEditDraft, VideoEditPanel } from "./VideoEditPanel";
 
 export type ManualDocumentScreenStep = Pick<
@@ -34,19 +39,42 @@ export type ManualDocumentScreenProperties = {
 	canChangeVoiceReuse: boolean;
 	onVoiceReuseChange: (voiceReuseAllowed: boolean) => void;
 	feedbackHistory?: ManualFeedbackHistoryItem[];
+	reading?: {
+		readAt: string | null;
+		onMarkRead: () => void;
+	};
+	stepQuestions?: {
+		questions: ManualStepQuestionItem[];
+		onAskQuestion: (
+			stepNumber: number,
+			questionText: string,
+		) => Promise<boolean>;
+		onAnswerQuestion: (
+			manualQuestionId: string,
+			answerText: string,
+		) => Promise<boolean>;
+	};
 };
 
 export function ManualDocumentHeading({
 	workName,
 	versionSelect = null,
+	skillMapEnabled = false,
 }: {
 	workName: string;
 	versionSelect?: ReactNode;
+	skillMapEnabled?: boolean;
 }) {
 	return (
 		<div className="flex flex-col gap-2">
 			<p className="text-sm text-neutral-500">マニュアル</p>
-			<div className="flex items-center justify-between gap-4">
+			<div
+				className={
+					skillMapEnabled
+						? "flex flex-col items-start gap-2"
+						: "flex items-center justify-between gap-4"
+				}
+			>
 				<h1 className="text-2xl font-bold">{workName}</h1>
 				{versionSelect}
 			</div>
@@ -73,21 +101,38 @@ export function ManualDocumentScreen({
 	canChangeVoiceReuse,
 	onVoiceReuseChange,
 	feedbackHistory = [],
+	reading,
+	stepQuestions,
 }: ManualDocumentScreenProperties) {
 	const [activeView, setActiveView] = useState<"video" | "document">("video");
+	const skillMapLayout = reading !== undefined || stepQuestions !== undefined;
+	const versionOption = (
+		<select
+			aria-label="版"
+			defaultValue={versionNumber}
+			className="rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-sm"
+		>
+			<option value={versionNumber}>版 {versionNumber}</option>
+		</select>
+	);
 
 	return (
 		<div className="flex flex-col gap-6 p-6">
 			<ManualDocumentHeading
 				workName={workName}
+				skillMapEnabled={skillMapLayout}
 				versionSelect={
-					<select
-						aria-label="版"
-						defaultValue={versionNumber}
-						className="rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-sm"
-					>
-						<option value={versionNumber}>版 {versionNumber}</option>
-					</select>
+					reading !== undefined ? (
+						<div className="flex flex-wrap items-center gap-4">
+							<ManualReadingControl
+								readAt={reading.readAt}
+								onMarkRead={reading.onMarkRead}
+							/>
+							{versionOption}
+						</div>
+					) : (
+						versionOption
+					)
 				}
 			/>
 			<div className="flex flex-wrap items-center gap-2 border-b border-neutral-200 pb-3">
@@ -119,7 +164,13 @@ export function ManualDocumentScreen({
 					本人の声
 				</button>
 			</div>
-			<div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+			<div
+				className={
+					skillMapLayout
+						? "grid items-start gap-6 lg:grid-cols-1"
+						: "grid gap-6 lg:grid-cols-[1fr_320px]"
+				}
+			>
 				<div className="flex flex-col gap-8">
 					<section className="flex flex-col gap-2 rounded-md border border-neutral-200 bg-white p-4 text-sm">
 						{prerequisites.length > 0 ? (
@@ -164,12 +215,28 @@ export function ManualDocumentScreen({
 											</span>
 										</figcaption>
 									</figure>
+									{stepQuestions !== undefined ? (
+										<ManualStepQuestions
+											questions={stepQuestions.questions.filter(
+												(question) => question.stepNumber === step.stepNumber,
+											)}
+											onAskQuestion={(questionText) =>
+												stepQuestions.onAskQuestion(
+													step.stepNumber,
+													questionText,
+												)
+											}
+											onAnswerQuestion={stepQuestions.onAnswerQuestion}
+										/>
+									) : null}
 								</div>
 							</li>
 						))}
 					</ol>
 				</div>
-				<aside className="flex flex-col gap-8 rounded-md border border-neutral-200 bg-white p-4">
+				<aside
+					className={`flex ${skillMapLayout ? "w-full " : ""}flex-col gap-8 rounded-md border border-neutral-200 bg-white p-4`}
+				>
 					<ManualFeedbackForm
 						draftText={feedbackDraftText}
 						onDraftTextChange={onFeedbackDraftTextChange}

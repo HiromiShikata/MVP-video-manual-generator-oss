@@ -1,4 +1,11 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ManualDocumentScreenProperties } from "./ManualDocumentScreen";
 import { ManualDocumentScreen } from "./ManualDocumentScreen";
@@ -106,6 +113,91 @@ describe("ManualDocumentScreen", () => {
 			"src",
 			"/scene/step-1.png",
 		);
+	});
+
+	it("keeps each skill-map question form closed until its step is selected", async () => {
+		const onAskQuestion = vi.fn(async () => true);
+		render(
+			<ManualDocumentScreen
+				{...properties()}
+				steps={[
+					{ ...properties().steps[0], sceneImageUrl: "/scene/step-1.png" },
+					properties().steps[1],
+				]}
+				reading={{ readAt: null, onMarkRead: vi.fn() }}
+				stepQuestions={{
+					questions: [],
+					onAskQuestion,
+					onAnswerQuestion: vi.fn(),
+				}}
+			/>,
+		);
+
+		expect(screen.queryAllByRole("textbox", { name: "質問" })).toHaveLength(0);
+		const askButtons = screen.getAllByRole("button", { name: "質問する" });
+		expect(askButtons).toHaveLength(2);
+		fireEvent.click(askButtons[0]);
+		const stepOne = within(
+			screen.getByText("取引一覧を開く").closest("li") as HTMLElement,
+		);
+		expect(stepOne.getAllByRole("textbox", { name: "質問" })).toHaveLength(1);
+		expect(
+			stepOne.getAllByRole("button", { name: "質問する" }).at(-1),
+		).toBeDisabled();
+		fireEvent.change(stepOne.getByRole("textbox", { name: "質問" }), {
+			target: { value: "確認したいこと" },
+		});
+		fireEvent.click(
+			stepOne
+				.getAllByRole("button", { name: "質問する" })
+				.at(-1) as HTMLElement,
+		);
+		expect(onAskQuestion).toHaveBeenCalledWith(1, "確認したいこと");
+		await waitFor(() =>
+			expect(screen.queryByRole("textbox", { name: "質問" })).toBeNull(),
+		);
+	});
+
+	it("uses the skill-map layout for wide manual pages", () => {
+		const { container } = render(
+			<ManualDocumentScreen
+				{...properties()}
+				steps={[
+					{ ...properties().steps[0], sceneImageUrl: "/scene/step-1.png" },
+				]}
+				reading={{ readAt: null, onMarkRead: vi.fn() }}
+				stepQuestions={{
+					questions: [],
+					onAskQuestion: vi.fn(),
+					onAnswerQuestion: vi.fn(),
+				}}
+			/>,
+		);
+		const image = screen.getByRole("img", { name: "取引一覧を開く" });
+		const contentLayout = image.closest("div.grid");
+		expect(image.classList.contains("w-full")).toBe(true);
+		expect(
+			Array.from(image.classList).some((token) => token.includes("min-w-[")),
+		).toBe(false);
+		expect(contentLayout?.className).toContain("lg:grid-cols-1");
+		expect(container.querySelector("aside")?.className).toContain("w-full");
+	});
+
+	it("places the skill-map manual title above its controls", () => {
+		render(
+			<ManualDocumentScreen
+				{...properties()}
+				reading={{ readAt: null, onMarkRead: vi.fn() }}
+				stepQuestions={{
+					questions: [],
+					onAskQuestion: vi.fn(),
+					onAnswerQuestion: vi.fn(),
+				}}
+			/>,
+		);
+		const heading = screen.getByRole("heading", { name: "月次処理" });
+		const titleRow = heading.parentElement;
+		expect(titleRow?.className).toContain("flex-col");
 	});
 
 	it("reflects persisted voice permission and disables it for non-owners", () => {

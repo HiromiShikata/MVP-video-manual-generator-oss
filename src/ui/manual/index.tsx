@@ -26,7 +26,12 @@ import {
 	readRecordingDurationSeconds,
 	renderManualEditedVideo,
 } from "./renderManualEditedVideo";
+import { useManualQuestions } from "./useManualQuestions";
 import { useManualDetail, useManualSummaries } from "./useManualRepository";
+import {
+	useManualReadingStatus,
+	useManualReadingStatuses,
+} from "./useManualSkillReading";
 import type { VideoEditDraft } from "./VideoEditPanel";
 
 const initialVideoEditDraft: VideoEditDraft = {
@@ -47,11 +52,14 @@ const messageOf = (error: unknown): string => {
 export function ManualPage({
 	selectedManualId = null,
 	onSelectManual = () => {},
+	skillMapEnabled = false,
 }: {
 	selectedManualId?: string | null;
 	onSelectManual?: (manualId: string) => void;
+	skillMapEnabled?: boolean;
 }) {
 	const { summaries } = useManualSummaries();
+	const readingStatuses = useManualReadingStatuses(skillMapEnabled);
 	const [localSelectedManualId, setLocalSelectedManualId] =
 		useState(selectedManualId);
 	useEffect(() => {
@@ -117,6 +125,15 @@ export function ManualPage({
 								: latest,
 						null,
 					);
+	const readingState = useManualReadingStatus(
+		skillMapEnabled,
+		localSelectedManualId,
+		latestVersion?.manualVersionNumber ?? null,
+	);
+	const manualQuestions = useManualQuestions(
+		skillMapEnabled,
+		localSelectedManualId,
+	);
 	const selectedSummary = summaries?.find(
 		(summary) => summary.manualId === localSelectedManualId,
 	);
@@ -197,6 +214,54 @@ export function ManualPage({
 			setActionErrorMessage(messageOf(error));
 		}
 	};
+	const onMarkRead = async () => {
+		if (latestVersion === null) return;
+		try {
+			const readAt = await readingState.markRead(
+				latestVersion.manualVersionNumber,
+			);
+			if (readAt !== undefined && localSelectedManualId !== null)
+				readingStatuses.recordRead(
+					localSelectedManualId,
+					latestVersion.manualVersionNumber,
+					readAt,
+				);
+			setActionErrorMessage(null);
+		} catch (error) {
+			setActionErrorMessage(messageOf(error));
+		}
+	};
+	const onAskQuestion = async (
+		stepNumber: number,
+		questionText: string,
+	): Promise<boolean> => {
+		if (latestVersion === null) return false;
+		try {
+			await manualQuestions.ask({
+				manualVersionNumber: latestVersion.manualVersionNumber,
+				stepNumber,
+				questionText,
+			});
+			setActionErrorMessage(null);
+			return true;
+		} catch (error) {
+			setActionErrorMessage(messageOf(error));
+			return false;
+		}
+	};
+	const onAnswerQuestion = async (
+		manualQuestionId: string,
+		answerText: string,
+	): Promise<boolean> => {
+		try {
+			await manualQuestions.answer(manualQuestionId, answerText);
+			setActionErrorMessage(null);
+			return true;
+		} catch (error) {
+			setActionErrorMessage(messageOf(error));
+			return false;
+		}
+	};
 	const onVoiceReuseChange = async (voiceReuseAllowed: boolean) => {
 		if (detail === null) return;
 		try {
@@ -247,18 +312,47 @@ export function ManualPage({
 			<ManualPageHeading
 				hasNoManuals={summaries !== null && summaries.length === 0}
 			/>
-			<div className="grid gap-6 md:grid-cols-[16rem_1fr]">
+			{readingStatuses.errorMessage ? (
+				<div role="alert" className="px-6 text-sm text-red-700">
+					{readingStatuses.errorMessage}
+				</div>
+			) : null}
+			{readingState.errorMessage ? (
+				<div role="alert" className="px-6 text-sm text-red-700">
+					{readingState.errorMessage}
+				</div>
+			) : null}
+			{manualQuestions.errorMessage ? (
+				<div role="alert" className="px-6 text-sm text-red-700">
+					{manualQuestions.errorMessage}
+				</div>
+			) : null}
+			<div
+				className={
+					skillMapEnabled
+						? "grid items-start gap-6 md:grid-cols-[16rem_1fr]"
+						: "grid gap-6 md:grid-cols-[16rem_1fr]"
+				}
+			>
 				<ManualListPanel
-					items={(summaries ?? []).map((summary) => ({
-						manualId: summary.manualId,
-						workName: summary.workName,
-					}))}
+					items={(summaries ?? []).map((summary) => {
+						const status =
+							readingStatuses.statuses?.find(
+								(item) => item.manualId === summary.manualId,
+							) ?? null;
+						return {
+							manualId: summary.manualId,
+							workName: summary.workName,
+							readingStatus: skillMapEnabled ? status : null,
+						};
+					})}
 					onSelect={(manualId) => {
 						setLocalSelectedManualId(manualId);
 						onSelectManual(manualId);
 						setActionErrorMessage(null);
 					}}
 					selectedManualId={localSelectedManualId}
+					showReadingStatus={skillMapEnabled}
 				/>
 				{detail !== null && latestVersion !== null ? (
 					<div className="relative flex flex-col gap-4">
@@ -268,6 +362,33 @@ export function ManualPage({
 							</output>
 						) : null}
 						<ManualDocumentScreen
+							reading={
+								skillMapEnabled
+									? {
+											readAt: readingState.status?.viewerReadAt ?? null,
+											onMarkRead: () => {
+												void onMarkRead();
+											},
+										}
+									: undefined
+							}
+							stepQuestions={
+								skillMapEnabled
+									? {
+											questions: manualQuestions.questions.filter(
+												(question) =>
+													question.manualVersionNumber ===
+													latestVersion?.manualVersionNumber,
+											),
+											onAskQuestion: (stepNumber, questionText) => {
+												return onAskQuestion(stepNumber, questionText);
+											},
+											onAnswerQuestion: (manualQuestionId, answerText) => {
+												return onAnswerQuestion(manualQuestionId, answerText);
+											},
+										}
+									: undefined
+							}
 							feedbackHistory={detail.versions.flatMap((version) =>
 								version.feedbacks.map((feedback) => ({
 									manualVersionNumber: version.manualVersionNumber,

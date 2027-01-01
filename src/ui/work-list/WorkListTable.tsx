@@ -23,6 +23,8 @@ export interface WorkListRow {
 
 export interface WorkListTableProperties {
 	rows: WorkListRow[];
+	selectedWorkIds?: readonly string[];
+	onToggleWork?: (workId: string) => void;
 }
 
 const columnHeaders = [
@@ -34,7 +36,11 @@ const columnHeaders = [
 	"マニュアル",
 ];
 
-export const WorkListTable = ({ rows }: WorkListTableProperties) => (
+export const WorkListTable = ({
+	rows,
+	selectedWorkIds = [],
+	onToggleWork,
+}: WorkListTableProperties) => (
 	<table className="block w-full border border-neutral-300 text-sm md:table">
 		<thead className="!hidden bg-neutral-100 text-left text-neutral-600 md:!table-header-group">
 			<tr>
@@ -49,6 +55,9 @@ export const WorkListTable = ({ rows }: WorkListTableProperties) => (
 			const workerStatistics = row.userStatistics.length
 				? row.userStatistics
 				: [null];
+			const workNameElement = (
+				<span className="min-w-[7.5rem] md:min-w-0">{row.workName}</span>
+			);
 
 			return (
 				<tbody key={row.workId} className="block md:table-row-group">
@@ -63,9 +72,18 @@ export const WorkListTable = ({ rows }: WorkListTableProperties) => (
 									data-label="業務"
 									className="flex justify-between gap-4 px-4 py-2 font-bold text-neutral-950 before:mr-4 before:font-normal before:text-neutral-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-3 md:before:hidden"
 								>
-									<span className="min-w-[7.5rem] md:min-w-0">
-										{row.workName}
-									</span>
+									{onToggleWork ? (
+										<div className="flex items-center gap-2">
+											<input
+												type="checkbox"
+												aria-label={`${row.workName}を選ぶ`}
+												checked={selectedWorkIds.includes(row.workId)}
+												onChange={() => onToggleWork(row.workId)}
+											/>
+											{workNameElement}
+										</div>
+									) : null}
+									{onToggleWork ? null : workNameElement}
 								</td>
 							)}
 							{workerStatisticsItem ? (

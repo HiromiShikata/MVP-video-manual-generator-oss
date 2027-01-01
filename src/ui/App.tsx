@@ -210,13 +210,17 @@ export function App({
 					/>
 				) : null}
 				{activeRoute === "roles" ? (
-					<RolesPageContainer currentUser={user} />
+					<RolesPageContainer
+						currentUser={user}
+						skillMapEnabled={skillMapFeatureEnabled}
+					/>
 				) : null}
 				{settingsScreenShown ? (
 					<SettingsPageContainer onUserUpdated={setUser} />
 				) : null}
 				{showsWorkSharingInbox ? (
 					<WorkSharingRequestInboxPage
+						skillMapEnabled={skillMapFeatureEnabled}
 						selectedWorkSharingRequestId={activeDetailId}
 						onSelectWorkSharingRequest={(workSharingRequestId) =>
 							navigateTo("requests", workSharingRequestId)
@@ -225,7 +229,9 @@ export function App({
 						workNameTitles={skillMapFeatureEnabled}
 					/>
 				) : null}
-				{showsWorkList ? <WorkListPageContainer /> : null}
+				{showsWorkList ? (
+					<WorkListPageContainer skillMapEnabled={skillMapFeatureEnabled} />
+				) : null}
 				{recordingScreenShown && activeDetailId === null ? (
 					<RecordingListPageContainer
 						onSelectRecording={(recordingId) =>
@@ -242,6 +248,7 @@ export function App({
 				) : null}
 				{showsManualPage ? (
 					<ManualPage
+						skillMapEnabled={skillMapFeatureEnabled}
 						selectedManualId={activeDetailId}
 						onSelectManual={(manualId) => navigateTo("manuals", manualId)}
 					/>

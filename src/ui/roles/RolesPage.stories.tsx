@@ -19,6 +19,20 @@ export const Default = {
 	},
 };
 
+export const WithSkillMapPermissions = {
+	args: {
+		roles: [
+			{
+				roleId: "role-2",
+				roleName: "人事",
+				roleKind: "tenantDefined" as const,
+				permissionCodes: ["exportProficiency"] as const,
+			},
+		],
+		skillMapEnabled: true,
+	},
+};
+
 export const Empty = {
 	args: {
 		roles: [],

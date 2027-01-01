@@ -29,6 +29,15 @@ const fetchJson = async (url: string, init?: RequestInit): Promise<unknown> => {
 	return response.json();
 };
 
+const workLabelOf = (
+	detail: { workId: string; workName?: string },
+	workNames: Record<string, string>,
+	workNameTitles: boolean,
+): string =>
+	workNameTitles
+		? (detail.workName ?? "")
+		: (detail.workName ?? workNames[detail.workId] ?? detail.workId);
+
 export const useWorkSharingRequestInbox = (
 	selectedWorkSharingRequestId: string | null,
 	onSessionStarted: (
@@ -37,6 +46,7 @@ export const useWorkSharingRequestInbox = (
 		title: string,
 		ended: boolean,
 	) => void,
+	skillMapEnabled = false,
 	// true when the skill-map flag is on: titles come from the server's workName.
 	// false keeps the titles of the work list, as before the flag existed.
 	workNameTitles = false,
@@ -88,25 +98,16 @@ export const useWorkSharingRequestInbox = (
 		() =>
 			selectedDetail === null
 				? null
-				: workNameTitles
-					? {
-							...selectedDetail,
-							title: selectedDetail.workName ?? "",
-							requestText:
-								selectedDetail.requestText ??
-								`${selectedDetail.workName ?? ""}について、${selectedDetail.estimatedRequiredMinutes}分の手順を共有してください。`,
-						}
-					: {
-							...selectedDetail,
-							title:
-								selectedDetail.workName ??
-								workNames[selectedDetail.workId] ??
-								selectedDetail.workId,
-							requestText:
-								selectedDetail.requestText ??
-								`${selectedDetail.workName ?? workNames[selectedDetail.workId] ?? selectedDetail.workId}について、${selectedDetail.estimatedRequiredMinutes}分の手順を共有してください。`,
-						},
-		[selectedDetail, workNames, workNameTitles],
+				: {
+						...selectedDetail,
+						title: workLabelOf(selectedDetail, workNames, workNameTitles),
+						requestText:
+							selectedDetail.requestText ??
+							(skillMapEnabled
+								? `「${workLabelOf(selectedDetail, workNames, workNameTitles)}」の手順を共有してください。見込みは ${selectedDetail.estimatedRequiredMinutes} 分です。`
+								: `${workLabelOf(selectedDetail, workNames, workNameTitles)}について、${selectedDetail.estimatedRequiredMinutes}分の手順を共有してください。`),
+					},
+		[selectedDetail, skillMapEnabled, workNames, workNameTitles],
 	);
 	useEffect(() => {
 		void load();

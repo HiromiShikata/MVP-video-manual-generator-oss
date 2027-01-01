@@ -6,8 +6,19 @@ export default {
 };
 
 const items = [
-	{ manualId: "manual-demo-1", workName: "Fictional month-end close" },
-	{ manualId: "manual-demo-2", workName: "Fictional invoice entry" },
+	{
+		manualId: "manual-demo-1",
+		workName: "Fictional month-end close",
+		readingStatus: {
+			currentVersionNumber: 3,
+			viewerReadAt: "2026-12-10T03:00:00Z",
+		},
+	},
+	{
+		manualId: "manual-demo-2",
+		workName: "Fictional invoice entry",
+		readingStatus: { currentVersionNumber: 2, viewerReadAt: null },
+	},
 ];
 
 export const Default = {
@@ -15,6 +26,7 @@ export const Default = {
 		items,
 		selectedManualId: "manual-demo-1",
 		onSelect: () => undefined,
+		showReadingStatus: true,
 	},
 };
 

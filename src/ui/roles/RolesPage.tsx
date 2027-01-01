@@ -3,7 +3,11 @@ import { EmptyListLine, useEmptyStateFlag } from "../EmptyListLine";
 import { SingleLineName } from "../object-table/SingleLineName";
 import type { TenantOption } from "../users/UsersPage";
 export type PermissionCode =
-	"shareKnowledge" | "registerUser" | "viewAcrossOrganizations";
+	| "shareKnowledge"
+	| "registerUser"
+	| "viewAcrossOrganizations"
+	| "manageProficiency"
+	| "exportProficiency";
 export type RoleRow = {
 	roleId: string;
 	roleName: string;
@@ -15,13 +19,20 @@ const permissions: [string, PermissionCode][] = [
 	["ユーザーを登録する", "registerUser"],
 	["組織を横断して見る", "viewAcrossOrganizations"],
 ];
+
+const skillMapPermissions: [string, PermissionCode][] = [
+	["習熟度の管理", "manageProficiency"],
+	["習熟度の出力", "exportProficiency"],
+];
 export function RolesPage({
 	roles,
 	loaded = true,
 	tenants,
 	errorMessage,
 	onCreateRole,
+	skillMapEnabled = false,
 }: {
+	skillMapEnabled?: boolean;
 	roles: RoleRow[];
 	loaded?: boolean;
 	tenants?: TenantOption[];
@@ -35,6 +46,9 @@ export function RolesPage({
 	const [open, setOpen] = useState(false);
 	const [name, setName] = useState("");
 	const [checked, setChecked] = useState<PermissionCode[]>([]);
+	const visiblePermissions = skillMapEnabled
+		? [...permissions, ...skillMapPermissions]
+		: permissions;
 	const [tenantId, setTenantId] = useState("");
 	const emptyStateEnabled = useEmptyStateFlag();
 	const showsEmptyState = emptyStateEnabled && loaded && roles.length === 0;
@@ -89,7 +103,7 @@ export function RolesPage({
 							className="ml-2 rounded border p-2"
 						/>
 					</label>
-					{permissions.map(([label, code]) => (
+					{visiblePermissions.map(([label, code]) => (
 						<label key={code}>
 							<input
 								type="checkbox"
@@ -111,26 +125,70 @@ export function RolesPage({
 			) : null}
 			{showsEmptyState ? <EmptyListLine objectName="ロール" /> : null}
 			{showsEmptyState ? null : (
-				<table className="w-full text-left text-sm">
-					<thead>
+				<table
+					className={
+						skillMapEnabled
+							? "w-full border border-neutral-300 text-left text-sm"
+							: "w-full text-left text-sm"
+					}
+				>
+					<thead
+						className={
+							skillMapEnabled ? "bg-neutral-100 text-neutral-600" : undefined
+						}
+					>
 						<tr>
-							<th scope="col">ロール名</th>
-							<th scope="col">権限</th>
+							<th
+								className={
+									skillMapEnabled ? "px-4 py-3 font-normal" : undefined
+								}
+								scope="col"
+							>
+								ロール名
+							</th>
+							<th
+								className={
+									skillMapEnabled ? "px-4 py-3 font-normal" : undefined
+								}
+								scope="col"
+							>
+								権限
+							</th>
 						</tr>
 					</thead>
 					<tbody>
 						{roles.map((role) => (
-							<tr key={role.roleId}>
-								<td>
+							<tr
+								className={
+									skillMapEnabled ? "border-t border-neutral-200" : undefined
+								}
+								key={role.roleId}
+							>
+								<td className={skillMapEnabled ? "px-4 py-3" : undefined}>
 									<SingleLineName name={role.roleName} />
 								</td>
-								<td>
-									{permissions.map(([label, code]) =>
-										role.permissionCodes.includes(code) ? (
-											<span key={code} className="mr-2">
-												{label}
-											</span>
-										) : null,
+								<td className={skillMapEnabled ? "px-4 py-3" : undefined}>
+									{skillMapEnabled ? (
+										<div className="flex flex-wrap gap-2">
+											{visiblePermissions.map(([label, code]) =>
+												role.permissionCodes.includes(code) ? (
+													<span
+														className="whitespace-nowrap rounded border border-neutral-300 px-2 py-1"
+														key={code}
+													>
+														{label}
+													</span>
+												) : null,
+											)}
+										</div>
+									) : (
+										visiblePermissions.map(([label, code]) =>
+											role.permissionCodes.includes(code) ? (
+												<span className="mr-2" key={code}>
+													{label}
+												</span>
+											) : null,
+										)
 									)}
 								</td>
 							</tr>
