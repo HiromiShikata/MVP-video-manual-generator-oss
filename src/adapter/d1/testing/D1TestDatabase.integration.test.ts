@@ -1,11 +1,28 @@
-import { readdirSync, readFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+	afterAll,
+	afterEach,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	it,
+} from "vitest";
 import type { PlatformProxy } from "wrangler";
 import type { D1Database } from "../D1Database";
 import { createD1TestProxy } from "./D1TestDatabase";
 import {
 	applyMigrations,
+	ensureD1TestTemplate,
 	readMigrationStatements,
 } from "./D1TestDatabaseTemplate";
 
@@ -57,6 +74,55 @@ describe("createD1TestProxy", () => {
 				.at(-1);
 			expect(statements).toContain(lastStatement);
 		}
+	});
+
+	describe("with an empty template cache", () => {
+		let cacheDirectory: string;
+
+		const writeBuiltFile = async (directory: string) => {
+			writeFileSync(join(directory, "built"), "");
+		};
+
+		const readCache = () =>
+			readdirSync(cacheDirectory).map((name) => join(cacheDirectory, name));
+
+		beforeEach(() => {
+			cacheDirectory = mkdtempSync(join(tmpdir(), "d1-template-cache-"));
+		});
+
+		afterEach(() => {
+			rmSync(cacheDirectory, { recursive: true, force: true });
+		});
+
+		it("leaves one complete template after parallel builds", async () => {
+			const [one, other] = await Promise.all([
+				ensureD1TestTemplate(cacheDirectory, writeBuiltFile),
+				ensureD1TestTemplate(cacheDirectory, writeBuiltFile),
+			]);
+
+			expect(other).toBe(one);
+			expect(readCache()).toEqual([one]);
+			expect(existsSync(join(one, "built"))).toBe(true);
+		});
+
+		it("reuses the template instead of building it again", async () => {
+			const first = await ensureD1TestTemplate(cacheDirectory, writeBuiltFile);
+
+			const second = await ensureD1TestTemplate(cacheDirectory, async () => {
+				throw new Error("built twice");
+			});
+
+			expect(second).toBe(first);
+		});
+
+		it("reports a failed build and leaves nothing behind", async () => {
+			const failing = ensureD1TestTemplate(cacheDirectory, async () => {
+				throw new Error("build failed");
+			});
+
+			await expect(failing).rejects.toThrow("build failed");
+			expect(readCache()).toEqual([]);
+		});
 	});
 
 	describe("compared with an empty database that is then migrated", () => {

@@ -1,21 +1,18 @@
+import { createHash } from "node:crypto";
 import {
+	existsSync,
+	mkdirSync,
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
+	renameSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { TestProject } from "vitest/node";
+import { fileURLToPath } from "node:url";
 import { getPlatformProxy } from "wrangler";
 import { type D1Database, runBatch } from "../D1Database";
-
-declare module "vitest" {
-	interface ProvidedContext {
-		d1TemplateDirectory: string;
-	}
-}
 
 export const D1_TEST_CONFIG = "wrangler.toml";
 export const D1_WITH_RECORDINGS_TEST_CONFIG = "wrangler.with-recordings.toml";
@@ -47,13 +44,13 @@ export const applyMigrations = async (database: D1Database): Promise<void> => {
 	);
 };
 
-const writeConfigs = (directory: string): void => {
+const databaseConfig = (): string => {
 	const compatibilityDate = /^compatibility_date = "([^"]+)"$/m.exec(
 		readFileSync(join(process.cwd(), "wrangler.toml"), "utf8"),
 	)?.[1];
 	if (compatibilityDate === undefined)
 		throw new Error("wrangler.toml has no compatibility_date");
-	const databaseConfig = `name = "d1-test"
+	return `name = "d1-test"
 compatibility_date = "${compatibilityDate}"
 
 [[d1_databases]]
@@ -61,10 +58,14 @@ binding = "DB"
 database_name = "d1-test"
 database_id = "d1-test"
 `;
-	writeFileSync(join(directory, D1_TEST_CONFIG), databaseConfig);
+};
+
+const writeConfigs = (directory: string): void => {
+	const config = databaseConfig();
+	writeFileSync(join(directory, D1_TEST_CONFIG), config);
 	writeFileSync(
 		join(directory, D1_WITH_RECORDINGS_TEST_CONFIG),
-		`${databaseConfig}
+		`${config}
 [[r2_buckets]]
 binding = "RECORDINGS"
 bucket_name = "d1-test-recordings"
@@ -73,6 +74,7 @@ bucket_name = "d1-test-recordings"
 };
 
 const buildTemplate = async (directory: string): Promise<void> => {
+	writeConfigs(directory);
 	const proxy = await getPlatformProxy<{ DB: D1Database }>({
 		configPath: join(directory, D1_TEST_CONFIG),
 		persist: { path: join(directory, D1_TEST_STATE) },
@@ -84,33 +86,33 @@ const buildTemplate = async (directory: string): Promise<void> => {
 	}
 };
 
-const includesDatabaseTest = (project: TestProject): boolean =>
-	project.vitest.config.watch ||
-	project.vitest.state
-		.getPaths()
-		.some((path) => readFileSync(path, "utf8").includes("D1TestDatabase"));
-
-type Template = { directory: string; ready: Promise<void> };
-
-const shared = globalThis as typeof globalThis & {
-	d1TestDatabaseTemplate?: Template;
+const templateKey = (): string => {
+	const migrationDirectory = join(process.cwd(), "migrations");
+	const hash = createHash("sha256")
+		.update(readFileSync(fileURLToPath(import.meta.url)))
+		.update(databaseConfig());
+	for (const fileName of readdirSync(migrationDirectory).sort())
+		hash
+			.update(`\0${fileName}\0`)
+			.update(readFileSync(join(migrationDirectory, fileName)));
+	return hash.digest("hex");
 };
 
-export default async function setup(project: TestProject) {
-	if (!includesDatabaseTest(project)) return;
-	if (shared.d1TestDatabaseTemplate === undefined) {
-		const directory = mkdtempSync(join(tmpdir(), "d1-template-"));
-		writeConfigs(directory);
-		shared.d1TestDatabaseTemplate = {
-			directory,
-			ready: buildTemplate(directory),
-		};
+export const ensureD1TestTemplate = async (
+	cacheDirectory = join(process.cwd(), "node_modules/.cache/d1-test-template"),
+	build: (directory: string) => Promise<void> = buildTemplate,
+): Promise<string> => {
+	const templateDirectory = join(cacheDirectory, templateKey());
+	if (existsSync(templateDirectory)) return templateDirectory;
+	mkdirSync(cacheDirectory, { recursive: true });
+	const buildDirectory = mkdtempSync(join(cacheDirectory, "building-"));
+	try {
+		await build(buildDirectory);
+		renameSync(buildDirectory, templateDirectory);
+	} catch (error) {
+		if (!existsSync(templateDirectory)) throw error;
+	} finally {
+		rmSync(buildDirectory, { recursive: true, force: true });
 	}
-	const template = shared.d1TestDatabaseTemplate;
-	await template.ready;
-	project.provide("d1TemplateDirectory", template.directory);
-	return () => {
-		rmSync(template.directory, { recursive: true, force: true });
-		shared.d1TestDatabaseTemplate = undefined;
-	};
-}
+	return templateDirectory;
+};
