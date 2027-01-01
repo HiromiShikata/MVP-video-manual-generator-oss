@@ -23,8 +23,8 @@ export type ManualDocument = {
 		stepNumber: number;
 		heading?: string;
 		instruction: string;
-		sceneRecordingId: RecordingId;
-		sceneRecordingOffsetSeconds: number;
+		sceneRecordingId: RecordingId | null;
+		sceneRecordingOffsetSeconds: number | null;
 		sceneImageUrl?: string | null;
 	}[];
 };
@@ -83,8 +83,8 @@ export const createManualDocument = (
 				stepNumber: index + 1,
 				...(step.heading !== undefined ? { heading: step.heading } : {}),
 				instruction: step.instruction,
-				sceneRecordingId: step.sceneRecordingId as RecordingId,
-				sceneRecordingOffsetSeconds: step.sceneRecordingOffsetSeconds as number,
+				sceneRecordingId: step.sceneRecordingId,
+				sceneRecordingOffsetSeconds: step.sceneRecordingOffsetSeconds,
 				...(step.sceneImageUrl !== undefined
 					? { sceneImageUrl: step.sceneImageUrl }
 					: {}),

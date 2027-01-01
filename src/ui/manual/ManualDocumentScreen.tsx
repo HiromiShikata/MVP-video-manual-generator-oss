@@ -157,12 +157,14 @@ export function ManualDocumentScreen({
 										) : (
 											<div className="h-40 w-full rounded-md border border-neutral-200 bg-neutral-100" />
 										)}
-										<figcaption className="text-xs text-neutral-500">
-											録画{" "}
-											<span>
-												{formatRecordingTime(step.sceneRecordingOffsetSeconds)}
-											</span>
-										</figcaption>
+										{step.sceneRecordingOffsetSeconds !== null ? (
+											<figcaption className="text-xs text-neutral-500">
+												録画{" "}
+												<span>
+													{formatRecordingTime(step.sceneRecordingOffsetSeconds)}
+												</span>
+											</figcaption>
+										) : null}
 									</figure>
 								</div>
 							</li>
