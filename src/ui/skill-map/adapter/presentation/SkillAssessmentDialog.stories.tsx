@@ -4,17 +4,23 @@ import { SkillAssessmentDialog } from "./SkillAssessmentDialog";
 const skillAssessmentDialogMeta = {
 	title: "Skill Map/SkillAssessmentDialog",
 	component: SkillAssessmentDialog,
+	decorators: [
+		(Story) => {
+			document.documentElement.dataset.brand = "on";
+			return <Story />;
+		},
+	],
 	args: {
 		open: true,
 		title: "習熟度を確認",
 		personName: "佐藤 結衣",
-		organizationName: "総務部",
+		organizationName: "経理部",
 		summary: [
-			{ label: "候補", value: "2" },
-			{ label: "録画", value: "6 回" },
-			{ label: "中央値", value: "11 分" },
-			{ label: "最後", value: "2026/12/24" },
-			{ label: "読了", value: "2026/12/10" },
+			{ label: "行った回数", value: "6 回" },
+			{ label: "1回の時間", value: "11 分" },
+			{ label: "慣れた人の時間", value: "9 分" },
+			{ label: "最後に行った日", value: "2026/12/24" },
+			{ label: "マニュアルを読んだ日", value: "2026/12/10" },
 			{ label: "質問", value: "1 件" },
 		],
 		skillName: "請求書の登録",

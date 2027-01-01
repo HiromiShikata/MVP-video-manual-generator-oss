@@ -43,7 +43,11 @@ describe("SkillDetailPage", () => {
 	it("uses the specified employee table columns", () => {
 		render(<SkillDetailPage {...props()} />);
 		const table = screen.getByRole("table");
-		expect(within(table).getAllByRole("columnheader").map((header) => header.textContent?.trim())).toEqual([
+		expect(
+			within(table)
+				.getAllByRole("columnheader")
+				.map((header) => header.textContent?.trim()),
+		).toEqual([
 			"社員",
 			"習熟度",
 			"記録からの候補",

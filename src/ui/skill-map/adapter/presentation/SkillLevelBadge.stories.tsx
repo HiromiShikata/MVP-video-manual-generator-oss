@@ -4,6 +4,12 @@ import { SkillLevelBadge } from "./SkillLevelBadge";
 const skillLevelBadgeMeta = {
 	title: "Skill Map/SkillLevelBadge",
 	component: SkillLevelBadge,
+	decorators: [
+		(Story) => {
+			document.documentElement.dataset.brand = "on";
+			return <Story />;
+		},
+	],
 	args: { level: 3, kind: "confirmed" },
 } satisfies Meta<typeof SkillLevelBadge>;
 

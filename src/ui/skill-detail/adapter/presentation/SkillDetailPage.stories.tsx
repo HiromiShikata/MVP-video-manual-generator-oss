@@ -5,8 +5,17 @@ import { skillDetailSamplePeople } from "./skillDetailSamples";
 const skillDetailPageMeta = {
 	title: "Skill Detail/SkillDetailPage",
 	component: SkillDetailPage,
+	decorators: [
+		(Story) => {
+			document.documentElement.dataset.brand = "on";
+			return <Story />;
+		},
+	],
 	args: {
 		skillName: "請求書の登録",
+		organizations: [
+			{ organizationId: "org-accounting", organizationName: "経理部" },
+		],
 		independentPersonCount: 4,
 		referenceDurationSeconds: 720,
 		durationLimitSeconds: 1440,

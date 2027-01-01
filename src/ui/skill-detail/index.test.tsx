@@ -91,7 +91,11 @@ describe("skill detail screen", () => {
 			independentPersonCount: 0,
 			referenceDurationSeconds: 600,
 			durationLimitSeconds: 1200,
-			manual: { manualId: "manual-invoice", manualVersionNumber: 1, readPersonCount: 1 },
+			manual: {
+				manualId: "manual-invoice",
+				manualVersionNumber: 1,
+				readPersonCount: 1,
+			},
 			works: [],
 			people: [
 				{
@@ -111,7 +115,9 @@ describe("skill detail screen", () => {
 				},
 			],
 			assessmentHistory: [],
-			organizations: [{ organizationId: "org-general", organizationName: "総務部" }],
+			organizations: [
+				{ organizationId: "org-general", organizationName: "総務部" },
+			],
 			canManageProficiency: true,
 		};
 		vi.spyOn(globalThis, "fetch").mockResolvedValue(

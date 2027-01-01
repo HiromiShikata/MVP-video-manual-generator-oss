@@ -14,9 +14,11 @@ export type SkillLevelBadgeKind = "confirmed" | "candidate";
 export function SkillLevelBadge({
 	level,
 	kind = "confirmed",
+	className,
 }: {
 	level: SkillLevel;
 	kind?: SkillLevelBadgeKind;
+	className?: string;
 }) {
 	const kindLabel = kind === "confirmed" ? "確認済み" : "確認前";
 	return (
@@ -29,6 +31,7 @@ export function SkillLevelBadge({
 				kind === "confirmed"
 					? levelStyles[level]
 					: "border-2 border-neutral-400 bg-white text-neutral-900",
+				className,
 			)}
 		>
 			{skillLevelNames[level]}

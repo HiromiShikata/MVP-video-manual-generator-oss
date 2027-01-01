@@ -31,9 +31,21 @@ const levelEntryOf = (
 const badgeOf = (entry: LevelEntry | undefined): ReactNode => {
 	if (entry === undefined) return null;
 	if (entry.confirmedLevel !== null)
-		return <SkillLevelBadge level={entry.confirmedLevel} kind="confirmed" />;
+		return (
+			<SkillLevelBadge
+				level={entry.confirmedLevel}
+				kind="confirmed"
+				className="w-full"
+			/>
+		);
 	if (entry.candidateLevel !== null)
-		return <SkillLevelBadge level={entry.candidateLevel} kind="candidate" />;
+		return (
+			<SkillLevelBadge
+				level={entry.candidateLevel}
+				kind="candidate"
+				className="w-full"
+			/>
+		);
 	return null;
 };
 
@@ -41,7 +53,11 @@ function GridCell({ entry }: { entry: LevelEntry | undefined }) {
 	const badge = badgeOf(entry);
 	if (badge === null)
 		return (
-			<span role="img" className="text-neutral-600" aria-label="記録なし">
+			<span
+				role="img"
+				className="block text-center text-neutral-600"
+				aria-label="記録なし"
+			>
 				－
 			</span>
 		);
@@ -136,7 +152,7 @@ function SkillMapTable({
 }: Pick<SkillMapPageProps, "skills" | "people" | "onSelectSkill">) {
 	return (
 		<div className="hidden overflow-x-auto rounded-md border border-neutral-200 bg-white md:block">
-			<table className="w-full min-w-max border-collapse text-base">
+			<table className="w-full min-w-[40rem] table-fixed border-collapse text-base">
 				<thead>
 					<tr className="border-b border-neutral-200 bg-neutral-50 text-left">
 						<th scope="col" className="px-4 py-3 font-semibold">
@@ -195,13 +211,17 @@ function SkillMapTable({
 	);
 }
 
-function _SkillMapCards({
+function SkillMapCards({
 	skills,
 	people,
 	onSelectSkill,
 }: Pick<SkillMapPageProps, "skills" | "people" | "onSelectSkill">) {
 	return (
-		<div aria-hidden="true" className="flex flex-col gap-4 md:hidden">
+		<div
+			aria-hidden="true"
+			data-testid="skill-map-cards"
+			className="flex flex-col gap-4 md:hidden"
+		>
 			{skills.map((skill) => (
 				<Card key={skill.skillId} className="p-4">
 					<div className="flex items-baseline justify-between gap-3 border-b border-neutral-200 pb-2">
@@ -229,7 +249,9 @@ function _SkillMapCards({
 								<span className="min-w-0 break-words text-base font-semibold">
 									{person.userName}
 								</span>
-								<GridCell entry={levelEntryOf(person, skill.skillId)} />
+								<span className="w-36 shrink-0">
+									<GridCell entry={levelEntryOf(person, skill.skillId)} />
+								</span>
 							</li>
 						))}
 					</ul>
@@ -269,7 +291,11 @@ export function SkillMapPage({
 				/>
 				<Legend />
 			</div>
-			{skills.length === 0 ? (
+			{organizations.length === 0 ? (
+				<p className="rounded-md border border-neutral-200 bg-white p-6 text-center text-base text-neutral-600">
+					部署がありません
+				</p>
+			) : skills.length === 0 ? (
 				<p className="rounded-md border border-neutral-200 bg-white p-6 text-center text-base text-neutral-600">
 					スキルがありません
 				</p>
@@ -280,6 +306,11 @@ export function SkillMapPage({
 			) : (
 				<>
 					<SkillMapTable
+						skills={skills}
+						people={people}
+						onSelectSkill={onSelectSkill}
+					/>
+					<SkillMapCards
 						skills={skills}
 						people={people}
 						onSelectSkill={onSelectSkill}

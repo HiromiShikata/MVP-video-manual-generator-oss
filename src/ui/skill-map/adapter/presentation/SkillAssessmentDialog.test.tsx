@@ -65,8 +65,8 @@ describe("SkillAssessmentDialog", () => {
 	});
 
 	it("does not render a text-xs utility class", () => {
-		const { container } = renderDialog();
-		expect(container.querySelector(".text-xs")).toBeNull();
+		renderDialog();
+		expect(document.body.querySelector(".text-xs")).toBeNull();
 	});
 
 	it.each(["習熟度を確認", "申告する"])(

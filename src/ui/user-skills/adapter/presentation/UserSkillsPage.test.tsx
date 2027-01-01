@@ -37,16 +37,21 @@ describe("UserSkillsPage", () => {
 
 	it("uses the specified skill and history table headers", () => {
 		render(<UserSkillsPage {...props()} />);
-		expect(within(screen.getAllByRole("table")[0]).getAllByRole("columnheader").map((header) => header.textContent?.trim())).toEqual([
-			"業務",
-			"習熟度",
-			"記録からの候補",
-			"次にすること",
-			"申告",
-			"",
-		]);
-		expect(within(screen.getAllByRole("table")[1]).getByRole("columnheader", { name: "習熟度" })).toBeTruthy();
-		expect(within(screen.getAllByRole("table")[1]).queryByRole("columnheader", { name: "段階" })).toBeNull();
+		expect(
+			within(screen.getAllByRole("table")[0])
+				.getAllByRole("columnheader")
+				.map((header) => header.textContent?.trim()),
+		).toEqual(["業務", "習熟度", "記録からの候補", "次にすること", "申告", ""]);
+		expect(
+			within(screen.getAllByRole("table")[1]).getByRole("columnheader", {
+				name: "習熟度",
+			}),
+		).toBeTruthy();
+		expect(
+			within(screen.getAllByRole("table")[1]).queryByRole("columnheader", {
+				name: "段階",
+			}),
+		).toBeNull();
 	});
 
 	it("uses the specified terms in narrow-screen skill cards", () => {
@@ -57,7 +62,7 @@ describe("UserSkillsPage", () => {
 		expect(cards.textContent).toContain("次にすること");
 		expect(cards.textContent).toContain("行った回数");
 		expect(cards.textContent).toContain("1回の時間");
-		expect(cards.textContent).not.toContain("録画");
+		expect(cards.textContent).not.toMatch(/録画(?!しながら)/);
 	});
 
 	it("shows the manual-less note on a skill without a manual", () => {

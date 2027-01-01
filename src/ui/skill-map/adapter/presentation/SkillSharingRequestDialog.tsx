@@ -42,7 +42,12 @@ export function SkillSharingRequestDialog({
 						</h2>
 						<p className="break-words text-sm text-neutral-600">{skillName}</p>
 					</div>
-					<Button variant="ghost" size="sm" onClick={onClose}>
+					<Button
+						variant="ghost"
+						size="sm"
+						className="text-sm"
+						onClick={onClose}
+					>
 						閉じる
 					</Button>
 				</div>

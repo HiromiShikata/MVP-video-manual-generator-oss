@@ -27,25 +27,33 @@ const baseProps = (
 
 describe("SkillMapPage", () => {
 	it("provides organization-specific sample skills and people", () => {
-		expect(sampleOrganizations.map(({ organizationId }) => organizationId)).toEqual([
-			"org-general",
-			"org-accounting",
-			"org-facility",
-		]);
+		expect(
+			sampleOrganizations.map(({ organizationId }) => organizationId),
+		).toEqual(["org-general", "org-accounting", "org-facility"]);
 		expect(sampleSkills.map(({ skillId }) => skillId)).toEqual([
 			"skill-attendance",
 			"skill-supplies",
 			"skill-contract",
 		]);
-		expect(samplePeople.every((person) => person.organizationId === "org-general")).toBe(true);
+		expect(
+			samplePeople.every((person) => person.organizationId === "org-general"),
+		).toBe(true);
 		expect(accountingSkills.map(({ skillId }) => skillId)).toEqual([
 			"skill-invoice",
 			"skill-expense",
 			"skill-reconcile",
 		]);
-		expect(accountingPeople.every((person) => person.organizationId === "org-accounting")).toBe(true);
+		expect(
+			accountingPeople.every(
+				(person) => person.organizationId === "org-accounting",
+			),
+		).toBe(true);
 		expect(facilitySkills).toEqual([
-			expect.objectContaining({ skillId: "skill-venue", skillName: "会場の設営", manual: null }),
+			expect.objectContaining({
+				skillId: "skill-venue",
+				skillName: "会場の設営",
+				manual: null,
+			}),
 		]);
 		expect(facilityPeople).toEqual([
 			expect.objectContaining({ organizationId: "org-facility" }),
@@ -120,16 +128,23 @@ describe("SkillMapPage", () => {
 		render(<SkillMapPage {...baseProps()} />);
 		const table = screen.getByRole("table");
 		expect(table).toHaveClass("table-fixed");
-		expect(screen.getByLabelText("確認済み 一人でできる")).toHaveClass("w-full");
+		for (const badge of within(table).getAllByLabelText(/^確認済み /))
+			expect(badge).toHaveClass("w-full");
 	});
 
 	it("lists every person and each level word in the narrow-screen cards", () => {
 		render(<SkillMapPage {...baseProps()} />);
 		const cards = screen.getByTestId("skill-map-cards");
 		expect(cards).toHaveAttribute("aria-hidden", "true");
-		for (const skill of sampleSkills) expect(within(cards).getByText(skill.skillName)).toBeTruthy();
-		for (const person of samplePeople) expect(within(cards).getByText(person.userName)).toBeTruthy();
-		expect(within(cards).getAllByText(/教育済み|教えればできる|一人でできる|指導できる|－/).length).toBeGreaterThan(0);
+		for (const skill of sampleSkills)
+			expect(within(cards).getByText(skill.skillName)).toBeTruthy();
+		for (const person of samplePeople)
+			expect(within(cards).getByText(person.userName)).toBeTruthy();
+		expect(
+			within(cards).getAllByText(
+				/教育済み|教えればできる|一人でできる|指導できる|－/,
+			).length,
+		).toBeGreaterThan(0);
 	});
 
 	it("keeps every map cell to a level word or a dash", () => {
@@ -170,10 +185,14 @@ describe("SkillMapPage", () => {
 			/>,
 		);
 		for (const skillName of organizationSkills)
-			expect(screen.getByText(skillName)).toBeTruthy();
+			expect(
+				within(screen.getByRole("table")).getByText(skillName),
+			).toBeTruthy();
 		for (const skillName of accountingSkills)
 			expect(screen.queryByText(skillName)).toBeNull();
-		expect(screen.getByText("総務 太郎")).toBeTruthy();
+		expect(
+			within(screen.getByRole("table")).getByText("総務 太郎"),
+		).toBeTruthy();
 		expect(screen.queryByText("全体")).toBeNull();
 
 		fireEvent.click(screen.getByRole("button", { name: "経理部" }));
@@ -200,10 +219,14 @@ describe("SkillMapPage", () => {
 			/>,
 		);
 		for (const skillName of accountingSkills)
-			expect(screen.getByText(skillName)).toBeTruthy();
+			expect(
+				within(screen.getByRole("table")).getByText(skillName),
+			).toBeTruthy();
 		for (const skillName of organizationSkills)
 			expect(screen.queryByText(skillName)).toBeNull();
-		expect(screen.getByText("経理 太郎")).toBeTruthy();
+		expect(
+			within(screen.getByRole("table")).getByText("経理 太郎"),
+		).toBeTruthy();
 	});
 
 	it("renders a zero-recording work as a confirmable skill column", () => {
@@ -262,8 +285,16 @@ describe("SkillMapPage", () => {
 	});
 
 	it("shows the heading and a stateful empty message when there are no skills", () => {
-		render(<SkillMapPage {...baseProps({ skills: [], people: [] })} />);
+		const view = render(
+			<SkillMapPage {...baseProps({ skills: [], people: [] })} />,
+		);
 		expect(screen.getByRole("heading", { name: "スキルマップ" })).toBeTruthy();
+		expect(screen.getByText("スキルがありません")).toBeTruthy();
+		view.rerender(
+			<SkillMapPage
+				{...baseProps({ organizations: [], skills: [], people: [] })}
+			/>,
+		);
 		expect(screen.getByText("部署がありません")).toBeTruthy();
 	});
 
@@ -281,9 +312,9 @@ describe("SkillMapPage", () => {
 	it("reports the skill the viewer chose", () => {
 		const onSelectSkill = vi.fn();
 		render(<SkillMapPage {...baseProps({ onSelectSkill })} />);
-		const link = screen.getAllByRole("link", { name: "請求書の登録" })[0];
-		expect(link.getAttribute("href")).toBe("/skills/skill-invoice");
+		const link = screen.getAllByRole("link", { name: "勤怠の締め" })[0];
+		expect(link.getAttribute("href")).toBe("/skills/skill-attendance");
 		fireEvent.click(link);
-		expect(onSelectSkill).toHaveBeenCalledWith("skill-invoice");
+		expect(onSelectSkill).toHaveBeenCalledWith("skill-attendance");
 	});
 });

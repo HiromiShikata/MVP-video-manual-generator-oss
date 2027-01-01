@@ -5,7 +5,6 @@ import { apiFetch } from "../app/apiFetch";
 import { userFacingErrorMessage } from "../app/userFacingErrorMessage";
 import { LIST_LOAD_FAILED_MESSAGE } from "../listLoad";
 import { SkillAssessmentDialog } from "../skill-map/adapter/presentation/SkillAssessmentDialog";
-import { SkillLevelBadge } from "../skill-map/adapter/presentation/SkillLevelBadge";
 import { SkillSharingRequestDialog } from "../skill-map/adapter/presentation/SkillSharingRequestDialog";
 import {
 	deleteSkillWork,
@@ -30,26 +29,24 @@ type ConfirmTarget = {
 	questionCount: number;
 };
 
-const confirmSummaryOf = (target: ConfirmTarget) => [
+const minutesTextOf = (seconds: number | null): string =>
+	seconds === null ? "-" : `${Math.round(seconds / 60)} 分`;
+
+const confirmSummaryOf = (
+	target: ConfirmTarget,
+	referenceDurationSeconds: number | null,
+) => [
+	{ label: "行った回数", value: `${target.occurrenceCount} 回` },
 	{
-		label: "候補",
-		value:
-			target.candidateLevel === null ? (
-				"-"
-			) : (
-				<SkillLevelBadge level={target.candidateLevel} kind="candidate" />
-			),
+		label: "1回の時間",
+		value: minutesTextOf(target.medianDurationSeconds),
 	},
-	{ label: "録画", value: `${target.occurrenceCount} 回` },
 	{
-		label: "中央値",
-		value:
-			target.medianDurationSeconds === null
-				? "-"
-				: `${Math.round(target.medianDurationSeconds / 60)} 分`,
+		label: "慣れた人の時間",
+		value: minutesTextOf(referenceDurationSeconds),
 	},
-	{ label: "最後", value: formatDateOnly(target.lastPerformedAt) },
-	{ label: "読了", value: formatDateOnly(target.manualReadAt) },
+	{ label: "最後に行った日", value: formatDateOnly(target.lastPerformedAt) },
+	{ label: "マニュアルを読んだ日", value: formatDateOnly(target.manualReadAt) },
 	{ label: "質問", value: `${target.questionCount} 件` },
 ];
 
@@ -264,7 +261,10 @@ export function SkillDetailScreen({ skillId }: { skillId: string }) {
 					organizationName={confirmTarget.organizationName}
 					skillName={detail.skillName}
 					candidateLevel={confirmTarget.candidateLevel}
-					summary={confirmSummaryOf(confirmTarget)}
+					summary={confirmSummaryOf(
+						confirmTarget,
+						detail.referenceDurationSeconds,
+					)}
 					submitLabel="確認する"
 					submitting={submitting}
 					errorMessage={confirmErrorMessage}

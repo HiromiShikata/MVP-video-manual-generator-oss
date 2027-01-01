@@ -39,7 +39,7 @@ const skillMapScreenInShellMeta = {
 				skills={sampleSkills}
 				people={samplePeople}
 				organizations={sampleOrganizations}
-				selectedOrganizationId={null}
+				selectedOrganizationId="org-general"
 				canExportProficiency
 				exportCsvHref="/api/skill-assessments/export"
 				onSelectOrganization={() => {}}

@@ -5,9 +5,15 @@ import { userSkillsSample, userSkillsSampleHistory } from "./userSkillsSamples";
 const userSkillsPageMeta = {
 	title: "User Skills/UserSkillsPage",
 	component: UserSkillsPage,
+	decorators: [
+		(Story) => {
+			document.documentElement.dataset.brand = "on";
+			return <Story />;
+		},
+	],
 	args: {
 		userName: "林 翔太",
-		organizationName: "総務部",
+		organizationName: "経理部",
 		isViewer: true,
 		skills: userSkillsSample,
 		assessmentHistory: userSkillsSampleHistory,
