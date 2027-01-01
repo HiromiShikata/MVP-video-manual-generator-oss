@@ -275,6 +275,47 @@ describe("manual draft publishing through the worker", () => {
 		expect(after?.count).toBe(before?.count);
 	});
 
+	it("adds the next version to a manual that the work got from a recording", async () => {
+		await proxy.env.DB.batch?.([
+			proxy.env.DB.prepare(
+				"INSERT INTO works (work_id, work_analysis_id, work_name, daily_occurrence_count, daily_time_spent_seconds) VALUES (?, ?, ?, ?, ?)",
+			).bind("work-2", "analysis-1", "Recorded work", 1, 60),
+			proxy.env.DB.prepare(
+				"INSERT INTO manuals (manual_id, work_id, voice_reuse_allowed) VALUES (?, ?, 0)",
+			).bind("recorded-manual", "work-2"),
+			proxy.env.DB.prepare(
+				"INSERT INTO manual_versions (manual_id, manual_version_number, created_at, artifact_kinds) VALUES (?, 1, ?, ?)",
+			).bind("recorded-manual", "2026-12-31T00:00:00.000Z", '["document"]'),
+			proxy.env.DB.prepare(
+				"INSERT INTO manual_drafts (manual_draft_id, tenant_id, work_id, created_by_user_id, created_at, published_at, prerequisites, completion_criteria) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)",
+			).bind(
+				"draft-recorded",
+				"tenant-1",
+				"work-2",
+				"creator",
+				"2026-12-31T00:04:00.000Z",
+				"[]",
+				'["Saved"]',
+			),
+			proxy.env.DB.prepare(
+				"INSERT INTO manual_draft_steps (manual_draft_id, step_number, step_title, step_body) VALUES (?, 1, ?, ?)",
+			).bind("draft-recorded", "Review", "Review the sheet"),
+		]);
+		const response = await call("/api/manual-drafts/draft-recorded/publish", {
+			method: "POST",
+		});
+		expect(await response.json()).toEqual({
+			manualId: "recorded-manual",
+			manualVersionNumber: 2,
+		});
+		const manuals = await proxy.env.DB.prepare(
+			"SELECT COUNT(*) AS count FROM manuals WHERE work_id = ?",
+		)
+			.bind("work-2")
+			.first<{ count: number }>();
+		expect(manuals?.count).toBe(1);
+	});
+
 	it("creates version 1 first and version 2 for a later draft of the same work", async () => {
 		const first = await call("/api/manual-drafts/draft-1/publish", {
 			method: "POST",
@@ -319,7 +360,7 @@ describe("manual draft publishing through the worker", () => {
 		const before = await proxy.env.DB.prepare(
 			"SELECT COUNT(*) AS count FROM manual_versions",
 		).first<{ count: number }>();
-		const second = await call("/api/manual-drafts/draft-1/publish", {
+		const second = await call("/api/manual-drafts/draft-5/publish", {
 			method: "POST",
 		});
 		expect(second.status).toBe(201);
@@ -332,9 +373,9 @@ describe("manual draft publishing through the worker", () => {
 
 	it("creates exactly one version for two concurrent publishes", async () => {
 		const before = await proxy.env.DB.prepare(
-			"SELECT COUNT(*) AS count FROM manual_versions WHERE manual_id = ?",
+			"SELECT COUNT(*) AS count FROM manual_versions WHERE manual_id IN (SELECT manual_id FROM manuals WHERE work_id = ?)",
 		)
-			.bind("manual-work-1")
+			.bind("work-1")
 			.first<{ count: number }>();
 		const responses = await Promise.all([
 			call("/api/manual-drafts/draft-3/publish", { method: "POST" }),
@@ -343,9 +384,9 @@ describe("manual draft publishing through the worker", () => {
 		expect(responses.map((response) => response.status)).toEqual([201, 201]);
 		expect(await responses[0]?.json()).toEqual(await responses[1]?.json());
 		const after = await proxy.env.DB.prepare(
-			"SELECT COUNT(*) AS count FROM manual_versions WHERE manual_id = ?",
+			"SELECT COUNT(*) AS count FROM manual_versions WHERE manual_id IN (SELECT manual_id FROM manuals WHERE work_id = ?)",
 		)
-			.bind("manual-work-1")
+			.bind("work-1")
 			.first<{ count: number }>();
 		expect(after?.count).toBe((before?.count ?? 0) + 1);
 	});

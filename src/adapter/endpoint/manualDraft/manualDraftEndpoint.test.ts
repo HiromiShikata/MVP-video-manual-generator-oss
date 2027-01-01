@@ -88,6 +88,10 @@ const build = (
 			options.viewer === undefined ? author : options.viewer,
 		manualDraft: {
 			manualDraftRepository: repository,
+			manualRepository: {
+				findManualByWorkId: async () => null,
+				listManualVersionsByManualId: async () => [],
+			},
 			manualDraftWriter: options.writer ?? {
 				writeManualDraft: async () => writerOutput,
 			},

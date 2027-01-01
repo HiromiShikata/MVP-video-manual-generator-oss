@@ -3,6 +3,7 @@ import type { ManualDraft } from "../../domain/manual/ManualDraft";
 import type { ManualDraftRepository } from "../../domain/manual/ManualDraftRepository";
 import type {
 	ManualDraftId,
+	ManualId,
 	TenantId,
 	WorkNoteId,
 } from "../../domain/shared/ids";
@@ -22,6 +23,7 @@ import {
 	getManualDraftForViewer,
 	type ListVisibleWorkNotes,
 	type ManualDraftUseCaseDependencies,
+	publishManualDraftForViewer,
 	updateManualDraftForViewer,
 } from "./manualDraftUseCases";
 
@@ -75,6 +77,19 @@ class InMemoryDraftRepository implements ManualDraftRepository {
 	async saveManualDraft({ manualDraft }: { manualDraft: ManualDraft }) {
 		this.drafts.set(manualDraft.manualDraftId, manualDraft);
 	}
+	published: { manualId: ManualId; manualVersionNumber: number }[] = [];
+	async publishManualDraft({
+		document,
+	}: {
+		document: { manualId: ManualId; manualVersionNumber: number };
+	}) {
+		const result = {
+			manualId: document.manualId,
+			manualVersionNumber: document.manualVersionNumber,
+		};
+		this.published.push(result);
+		return result;
+	}
 }
 
 const aiOutput = (
@@ -102,6 +117,7 @@ const setup = (
 		visible?: Awaited<ReturnType<ListVisibleWorkNotes>>;
 		writerOutput?: ManualDraftWriterOutput;
 		limitReached?: boolean;
+		existingVersionNumbers?: number[];
 	} = {},
 ) => {
 	const repository = new InMemoryDraftRepository();
@@ -116,6 +132,23 @@ const setup = (
 	const deps: ManualDraftUseCaseDependencies = {
 		manualDraftRepository: repository,
 		manualDraftWriter: writer,
+		manualRepository: {
+			findManualByWorkId: async () =>
+				options.existingVersionNumbers === undefined
+					? null
+					: {
+							manualId: "recorded-manual",
+							workId: "work-1",
+							voiceReuseAllowed: false,
+						},
+			listManualVersionsByManualId: async () =>
+				(options.existingVersionNumbers ?? []).map((manualVersionNumber) => ({
+					manualId: "recorded-manual" as ManualId,
+					manualVersionNumber,
+					createdAt: now,
+					artifactKinds: ["document" as const],
+				})),
+		},
 		listVisibleWorkNotes: async () =>
 			options.visible ?? {
 				status: "ok",
@@ -307,5 +340,58 @@ describe("updateManualDraftForViewer", () => {
 		expect(
 			await updateManualDraftForViewer(deps)(author, "draft-1", edit),
 		).toEqual({ status: "alreadyPublished" });
+	});
+});
+
+describe("publishManualDraftForViewer", () => {
+	it.each([
+		{
+			name: "creates a new manual id for a work without a manual",
+			existingVersionNumbers: undefined,
+			expected: { manualId: "draft-1", manualVersionNumber: 1 },
+		},
+		{
+			name: "adds the next version to the manual the work already has",
+			existingVersionNumbers: [1, 2],
+			expected: { manualId: "recorded-manual", manualVersionNumber: 3 },
+		},
+	])("$name", async ({ existingVersionNumbers, expected }) => {
+		const { deps, repository } = setup({ existingVersionNumbers });
+		await createManualDraftForViewer(deps)(author, "work-1");
+		expect(await publishManualDraftForViewer(deps)(author, "draft-1")).toEqual({
+			status: "published",
+			...expected,
+		});
+		expect(repository.published).toEqual([expected]);
+	});
+
+	it("returns the stored manual identity of a published draft", async () => {
+		const { deps, repository } = setup();
+		await createManualDraftForViewer(deps)(author, "work-1");
+		const draft = repository.drafts.get("draft-1");
+		if (draft === undefined) throw new Error("draft was not saved");
+		repository.drafts.set("draft-1", {
+			...draft,
+			publishedAt: now,
+			publishedManualId: "stored-manual",
+			publishedManualVersionNumber: 4,
+		});
+		expect(await publishManualDraftForViewer(deps)(author, "draft-1")).toEqual({
+			status: "published",
+			manualId: "stored-manual",
+			manualVersionNumber: 4,
+		});
+		expect(repository.published).toEqual([]);
+	});
+
+	it("fails instead of inventing an identity for a published draft without one", async () => {
+		const { deps, repository } = setup();
+		await createManualDraftForViewer(deps)(author, "work-1");
+		const draft = repository.drafts.get("draft-1");
+		if (draft === undefined) throw new Error("draft was not saved");
+		repository.drafts.set("draft-1", { ...draft, publishedAt: now });
+		await expect(
+			publishManualDraftForViewer(deps)(author, "draft-1"),
+		).rejects.toThrow("has no stored manual identity");
 	});
 });

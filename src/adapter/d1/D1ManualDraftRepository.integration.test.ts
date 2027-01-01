@@ -13,6 +13,7 @@ import type {
 import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
 import type { D1Database } from "./D1Database";
 import { D1ManualDraftRepository } from "./D1ManualDraftRepository";
+import type { ManualDocumentStore } from "../../usecase/manual/manualPorts";
 
 const persistDirectory = mkdtempSync(join(tmpdir(), "d1-manual-draft-"));
 const migrationsDirectory = join(process.cwd(), "migrations");
@@ -26,6 +27,10 @@ const tenantId = "tenant-draft-1" as TenantId;
 const otherTenantId = "tenant-draft-2" as TenantId;
 const userId = "user-draft-1" as UserId;
 const at = (value: string) => value as UtcIso8601;
+const documentStore: ManualDocumentStore = {
+	saveManualDocument: async () => {},
+	findManualDocument: async () => null,
+};
 
 const runSql = async (sql: string) => {
 	const database = proxy.env.DB;
@@ -112,7 +117,7 @@ const draft = (
 
 describe("D1ManualDraftRepository", () => {
 	it("round-trips a draft with its steps and cited work notes", async () => {
-		const repository = new D1ManualDraftRepository(proxy.env.DB);
+		const repository = new D1ManualDraftRepository(proxy.env.DB, documentStore);
 		const saved = draft("draft-round-trip");
 		await repository.saveManualDraft({ manualDraft: saved });
 		const found = await repository.findManualDraftById({
@@ -129,7 +134,7 @@ describe("D1ManualDraftRepository", () => {
 	});
 
 	it("replaces steps and citations when an unpublished draft is saved again", async () => {
-		const repository = new D1ManualDraftRepository(proxy.env.DB);
+		const repository = new D1ManualDraftRepository(proxy.env.DB, documentStore);
 		const edited = draft("draft-resave", {
 			prerequisites: ["A sample sheet is open."],
 			steps: [
@@ -152,7 +157,7 @@ describe("D1ManualDraftRepository", () => {
 	});
 
 	it("lists drafts of one work and hides drafts of another tenant", async () => {
-		const repository = new D1ManualDraftRepository(proxy.env.DB);
+		const repository = new D1ManualDraftRepository(proxy.env.DB, documentStore);
 		await repository.saveManualDraft({
 			manualDraft: draft("draft-other-tenant", { tenantId: otherTenantId }),
 		});
@@ -172,7 +177,7 @@ describe("D1ManualDraftRepository", () => {
 	});
 
 	it("lists the steps of a draft published as a manual version", async () => {
-		const repository = new D1ManualDraftRepository(proxy.env.DB);
+		const repository = new D1ManualDraftRepository(proxy.env.DB, documentStore);
 		await repository.saveManualDraft({ manualDraft: draft("draft-published") });
 		await runSql(`
 			UPDATE manual_drafts SET published_at = '2026-12-21T00:00:00.000Z',
