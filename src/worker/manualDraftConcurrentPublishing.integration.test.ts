@@ -279,9 +279,13 @@ const seed = async () => {
 	await proxy.env.DB.batch(statements);
 };
 
+let existingSeedStatus = 0;
+
 beforeAll(async () => {
 	proxy = await createD1TestProxy<{ DB: D1Database }>();
 	await seed();
+	existingSeedStatus = (await publish(new FakeBucket(), "existing-seed"))
+		.status;
 }, 120000);
 
 afterAll(async () => {
@@ -352,9 +356,15 @@ const readDocument = async (
 };
 
 describe("concurrent manual draft publishing through the worker", () => {
+	const raceRecordings = new FakeBucket();
+	let raceResponses: Response[] = [];
+	beforeAll(async () => {
+		raceResponses = await publishTogether(raceRecordings, "race-a", "race-b");
+	});
+
 	it("publishes two drafts of a work without a manual as distinct versions with their own documents", async () => {
-		const recordings = new FakeBucket();
-		const responses = await publishTogether(recordings, "race-a", "race-b");
+		const recordings = raceRecordings;
+		const responses = raceResponses;
 		expect(responses.map((response) => response.status).sort()).toEqual([
 			201, 201,
 		]);
@@ -387,8 +397,7 @@ describe("concurrent manual draft publishing through the worker", () => {
 
 	it("publishes two drafts concurrently as distinct versions of an existing manual with their own documents", async () => {
 		const recordings = new FakeBucket();
-		const seedResponse = await publish(recordings, "existing-seed");
-		expect(seedResponse.status).toBe(201);
+		expect(existingSeedStatus).toBe(201);
 		const responses = await publishTogether(
 			recordings,
 			"existing-a",
@@ -436,8 +445,10 @@ describe("concurrent manual draft publishing through the worker", () => {
 		}
 	});
 
-	it("does not publish after document storage fails and later publishes each retry with its own version document", async () => {
-		const recordings = new FakeBucket();
+	const putRecordings = new FakeBucket();
+
+	it("does not publish after document storage fails", async () => {
+		const recordings = putRecordings;
 		recordings.failNextPut();
 		await expect(publish(recordings, "put-failed")).rejects.toThrow(
 			"forced document storage failure",
@@ -448,6 +459,10 @@ describe("concurrent manual draft publishing through the worker", () => {
 			.bind("put-failed")
 			.first<{ published_at: string | null }>();
 		expect(unpublished?.published_at).toBeNull();
+	});
+
+	it("publishes each retry after a document storage failure with its own version document", async () => {
+		const recordings = putRecordings;
 		const other = await publish(recordings, "put-other");
 		expect(other.status).toBe(201);
 		const retry = await publish(recordings, "put-failed");
@@ -459,8 +474,10 @@ describe("concurrent manual draft publishing through the worker", () => {
 		expect(earlier.completionCriteria).toBe("Put other criteria");
 	});
 
-	it("does not publish after a D1 batch failure and permits a retry without exposing the failed document", async () => {
-		const recordings = new FakeBucket();
+	const batchRecordings = new FakeBucket();
+
+	it("does not publish after a D1 batch failure", async () => {
+		const recordings = batchRecordings;
 		let failed = false;
 		const database: D1Database = {
 			prepare: proxy.env.DB.prepare.bind(proxy.env.DB),
@@ -475,6 +492,10 @@ describe("concurrent manual draft publishing through the worker", () => {
 		await expect(publish(recordings, "batch-failed", database)).rejects.toThrow(
 			"manual draft publishing failed",
 		);
+	});
+
+	it("permits a retry after a D1 batch failure without exposing the failed document", async () => {
+		const recordings = batchRecordings;
 		const other = await publish(recordings, "batch-other");
 		expect(other.status).toBe(201);
 		const retry = await publish(recordings, "batch-failed");

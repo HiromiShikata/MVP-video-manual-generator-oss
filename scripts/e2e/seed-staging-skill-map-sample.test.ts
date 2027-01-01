@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "smol-toml";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
 	buildSampleResetStatements,
 	parseSeedArguments,
@@ -46,12 +46,17 @@ const makeFixture = () => {
 	writeFileSync(
 		stubPath,
 		[
-			"#!/usr/bin/env bash",
-			"set -euo pipefail",
+			"#!/bin/sh",
+			"set -eu",
 			'printf \'%s\\n\' "$*" >> "$STUB_LOG"',
 			"previous=",
 			'for argument in "$@"; do',
-			'  if [ "$previous" = "--file" ]; then cp "$argument" "$(mktemp "$STUB_CAPTURE/capture.XXXXXX")"; fi',
+			'  if [ "$previous" = "--file" ]; then',
+			'    case "$argument" in',
+			'      */staging-sample-seed-*) cp "$argument" "$STUB_CAPTURE/capture.$$" ;;',
+			'      *) printf \'%s\\n\' "$argument" >> "$STUB_CAPTURE/referenced" ;;',
+			"    esac",
+			"  fi",
 			'  previous="$argument"',
 			"done",
 			"",
@@ -96,9 +101,17 @@ const runSeed = (
 
 const stubCaptures = (fixture: ReturnType<typeof makeFixture>): string[] =>
 	existsSync(fixture.captureDirectory)
-		? readdirSync(fixture.captureDirectory).map((name) =>
-				readFileSync(join(fixture.captureDirectory, name), "utf8"),
-			)
+		? readdirSync(fixture.captureDirectory).flatMap((name) => {
+				const content = readFileSync(
+					join(fixture.captureDirectory, name),
+					"utf8",
+				);
+				if (name !== "referenced") return [content];
+				return content
+					.split("\n")
+					.filter((path) => path.length > 0)
+					.map((path) => readFileSync(path, "utf8"));
+			})
 		: [];
 
 const refusedTargetCases: { name: string; arguments: string[] }[] = [
@@ -221,11 +234,17 @@ describe("missing password secret", () => {
 });
 
 describe("accepted runs against a stub wrangler", () => {
-	it("migrates, resets and inserts the sample, then uploads R2 objects, all with --remote and the staging binding", () => {
+	let result: ReturnType<typeof runSeed>;
+	let captures: string[];
+	beforeAll(() => {
 		const fixture = makeFixture();
-		const result = runSeed(fixture, ["staging", "remote"], {
+		result = runSeed(fixture, ["staging", "remote"], {
 			STAGING_SAMPLE_LOGIN_PASSWORD: password,
 		});
+		captures = stubCaptures(fixture);
+	});
+
+	it("migrates, resets and inserts the sample, then uploads R2 objects, all with --remote and the staging binding", () => {
 		expect(result.exitCode).toBe(0);
 		expect(result.stubCalls[0]).toBe(
 			"d1 migrations apply DB --env staging --remote",
@@ -258,28 +277,31 @@ describe("accepted runs against a stub wrangler", () => {
 	});
 
 	it("never writes the password in the output, the logged calls or any uploaded or executed file", () => {
-		const fixture = makeFixture();
-		const result = runSeed(fixture, ["staging", "remote"], {
-			STAGING_SAMPLE_LOGIN_PASSWORD: password,
-		});
 		expect(result.exitCode).toBe(0);
 		expect(result.output).not.toContain(password);
 		expect(result.stubCalls.join("\n")).not.toContain(password);
-		const captures = stubCaptures(fixture);
 		expect(captures.length).toBeGreaterThan(0);
 		for (const capture of captures) expect(capture).not.toContain(password);
 	});
+});
+
+describe("accepted local run against a stub wrangler", () => {
+	let result: ReturnType<typeof runSeed>;
+	let persistDirectory: string;
+	beforeAll(() => {
+		const fixture = makeFixture();
+		persistDirectory = fixture.persistDirectory;
+		result = runSeed(fixture, ["staging", "local"], {
+			STAGING_SAMPLE_LOGIN_PASSWORD: password,
+			SAMPLE_SEED_PERSIST_TO: persistDirectory,
+		});
+	});
 
 	it("runs against --local with the persistence directory when the mode is local", () => {
-		const fixture = makeFixture();
-		const result = runSeed(fixture, ["staging", "local"], {
-			STAGING_SAMPLE_LOGIN_PASSWORD: password,
-			SAMPLE_SEED_PERSIST_TO: fixture.persistDirectory,
-		});
 		expect(result.exitCode).toBe(0);
 		expect(result.stubCalls.join("\n")).not.toContain("--remote");
 		expect(result.stubCalls[0]).toBe(
-			`d1 migrations apply DB --env staging --local --persist-to ${fixture.persistDirectory}`,
+			`d1 migrations apply DB --env staging --local --persist-to ${persistDirectory}`,
 		);
 	});
 });

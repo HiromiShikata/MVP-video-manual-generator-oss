@@ -46,7 +46,7 @@ jobs:
     name: e2e (work-note)
     runs-on: ubuntu-latest
     # Runs the flag-on browser suite with the work-note flag, in its own job so the flag-off and flag-on suites above stay unchanged.
-    timeout-minutes: 20
+    timeout-minutes: 7
     concurrency:
       group: e2e-work-note-${{ github.workflow }}-${{ github.ref }}
       cancel-in-progress: true

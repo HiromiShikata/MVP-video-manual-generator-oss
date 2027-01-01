@@ -14,12 +14,10 @@ type Proxy = PlatformProxy<{ DB: D1SkillDatabase }>;
 let proxy: Proxy;
 const password = "integration-test-password-value-4c9d";
 const otherTenantId = "tenant-other-integration";
-let hashedPassword: Promise<string> | undefined;
-
-const hashPasswordOnce = (): Promise<string> => {
-	hashedPassword ??= hashPassword(password);
-	return hashedPassword;
-};
+let passwordHash = "";
+let otherBefore = "";
+let otherAfterFirstRun = "";
+let sampleAfterFirstRun: Record<string, string[]> = {};
 
 const toStatements = (sql: string) =>
 	sql
@@ -93,6 +91,11 @@ beforeAll(async () => {
 			"active",
 		),
 	]);
+	passwordHash = await hashPassword(password);
+	otherBefore = await snapshotOtherTenant();
+	await runSeedChunks(passwordHash);
+	sampleAfterFirstRun = await snapshotSample();
+	otherAfterFirstRun = await snapshotOtherTenant();
 });
 
 afterAll(async () => {
@@ -101,13 +104,6 @@ afterAll(async () => {
 
 describe("staging sample seed against a local D1", () => {
 	it("gives the same sample rows on a second run and leaves another tenant unchanged", async () => {
-		const passwordHash = await hashPasswordOnce();
-		const otherBefore = await snapshotOtherTenant();
-
-		await runSeedChunks(passwordHash);
-		const sampleAfterFirstRun = await snapshotSample();
-		const otherAfterFirstRun = await snapshotOtherTenant();
-
 		await runSeedChunks(passwordHash);
 		const sampleAfterSecondRun = await snapshotSample();
 		const otherAfterSecondRun = await snapshotOtherTenant();
@@ -123,8 +119,6 @@ describe("staging sample seed against a local D1", () => {
 	});
 
 	it("stores the hash of the given password and never the password itself", async () => {
-		const passwordHash = await hashPasswordOnce();
-		await runSeedChunks(passwordHash);
 		const users = await snapshotRows("users");
 		const sampleUsers = users.filter((row) =>
 			row.includes(`"${sampleTenantId}"`),
