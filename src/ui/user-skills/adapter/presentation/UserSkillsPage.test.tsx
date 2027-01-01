@@ -26,7 +26,7 @@ describe("UserSkillsPage", () => {
 		render(<UserSkillsPage {...props()} />);
 		const table = screen.getAllByRole("table")[0];
 		const cashRow = within(table)
-			.getByRole("rowheader", { name: /入金の消込/ })
+			.getByRole("rowheader", { name: "入金の消込", exact: true })
 			.closest("tr");
 		if (cashRow === null) throw new Error("row for 入金の消込 is missing");
 		expect(within(cashRow).getByText(/2027\/01\/07 渡辺 大輔/)).toBeTruthy();
@@ -55,9 +55,21 @@ describe("UserSkillsPage", () => {
 		render(<UserSkillsPage {...props()} />);
 		const history = screen.getAllByRole("table")[1];
 		for (const entry of userSkillsSampleHistory) {
-			expect(within(history).getByText(entry.skillName)).toBeTruthy();
+			const assessedDate = entry.assessedAt.slice(0, 10).replaceAll("-", "/");
+			const assessmentKind =
+				entry.assessmentKind === "supervisorConfirmation" ? "確認" : "申告";
+			const entryRow = within(history).getByRole("row", {
+				name: new RegExp(`${assessedDate}.*${assessmentKind}`),
+			});
+			expect(
+				within(entryRow).getByText(entry.skillName, { exact: true }),
+			).toBeTruthy();
 		}
-		expect(screen.getByText(/申告 一人でできる/)).toBeTruthy();
+		expect(
+			within(history).getByRole("row", {
+				name: /2026\/12\/28.*入金の消込.*申告.*一人でできる/,
+			}),
+		).toBeTruthy();
 		expect(screen.queryByText(/^1$/)).toBeNull();
 		expect(screen.queryByText(/^2$/)).toBeNull();
 		expect(screen.queryByText(/^3$/)).toBeNull();
