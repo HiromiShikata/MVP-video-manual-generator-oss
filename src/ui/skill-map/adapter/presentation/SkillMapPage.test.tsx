@@ -2,6 +2,10 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { SkillMapPage, type SkillMapPageProps } from "./SkillMapPage";
 import {
+	accountingPeople,
+	accountingSkills,
+	facilityPeople,
+	facilitySkills,
 	sampleOrganizations,
 	samplePeople,
 	sampleSkills,
@@ -22,6 +26,32 @@ const baseProps = (
 });
 
 describe("SkillMapPage", () => {
+	it("provides organization-specific sample skills and people", () => {
+		expect(sampleOrganizations.map(({ organizationId }) => organizationId)).toEqual([
+			"org-general",
+			"org-accounting",
+			"org-facility",
+		]);
+		expect(sampleSkills.map(({ skillId }) => skillId)).toEqual([
+			"skill-attendance",
+			"skill-supplies",
+			"skill-contract",
+		]);
+		expect(samplePeople.every((person) => person.organizationId === "org-general")).toBe(true);
+		expect(accountingSkills.map(({ skillId }) => skillId)).toEqual([
+			"skill-invoice",
+			"skill-expense",
+			"skill-reconcile",
+		]);
+		expect(accountingPeople.every((person) => person.organizationId === "org-accounting")).toBe(true);
+		expect(facilitySkills).toEqual([
+			expect.objectContaining({ skillId: "skill-venue", skillName: "会場の設営", manual: null }),
+		]);
+		expect(facilityPeople).toEqual([
+			expect.objectContaining({ organizationId: "org-facility" }),
+		]);
+	});
+
 	it("shows the CSV export button only when the viewer can export proficiency", () => {
 		const { unmount } = render(<SkillMapPage {...baseProps()} />);
 		expect(screen.getByRole("link", { name: "CSV 出力" })).toHaveAttribute(
@@ -84,6 +114,22 @@ describe("SkillMapPage", () => {
 		).toHaveTextContent(/^一人でできる$/);
 		expect(within(satoRow).getByLabelText("確認済み 指導できる")).toBeTruthy();
 		expect(within(satoRow).queryByText(/回|分/)).toBeNull();
+	});
+
+	it("uses equal-width table columns and fills every level badge cell", () => {
+		render(<SkillMapPage {...baseProps()} />);
+		const table = screen.getByRole("table");
+		expect(table).toHaveClass("table-fixed");
+		expect(screen.getByLabelText("確認済み 一人でできる")).toHaveClass("w-full");
+	});
+
+	it("lists every person and each level word in the narrow-screen cards", () => {
+		render(<SkillMapPage {...baseProps()} />);
+		const cards = screen.getByTestId("skill-map-cards");
+		expect(cards).toHaveAttribute("aria-hidden", "true");
+		for (const skill of sampleSkills) expect(within(cards).getByText(skill.skillName)).toBeTruthy();
+		for (const person of samplePeople) expect(within(cards).getByText(person.userName)).toBeTruthy();
+		expect(within(cards).getAllByText(/教育済み|教えればできる|一人でできる|指導できる|－/).length).toBeGreaterThan(0);
 	});
 
 	it("keeps every map cell to a level word or a dash", () => {
@@ -218,7 +264,12 @@ describe("SkillMapPage", () => {
 	it("shows the heading and a stateful empty message when there are no skills", () => {
 		render(<SkillMapPage {...baseProps({ skills: [], people: [] })} />);
 		expect(screen.getByRole("heading", { name: "スキルマップ" })).toBeTruthy();
-		expect(screen.getByText("スキルがありません")).toBeTruthy();
+		expect(screen.getByText("部署がありません")).toBeTruthy();
+	});
+
+	it("does not render a text-xs utility class", () => {
+		const { container } = render(<SkillMapPage {...baseProps()} />);
+		expect(container.querySelector(".text-xs")).toBeNull();
 	});
 
 	it("shows the heading and an empty message when there are no people", () => {

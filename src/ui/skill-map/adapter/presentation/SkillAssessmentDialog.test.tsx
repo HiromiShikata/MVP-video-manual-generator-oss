@@ -64,6 +64,11 @@ describe("SkillAssessmentDialog", () => {
 		expect(screen.getByRole("alert")).toHaveTextContent("保存できませんでした");
 	});
 
+	it("does not render a text-xs utility class", () => {
+		const { container } = renderDialog();
+		expect(container.querySelector(".text-xs")).toBeNull();
+	});
+
 	it.each(["習熟度を確認", "申告する"])(
 		"offers proficiency words without displaying level digits in the %s dialog",
 		(title) => {

@@ -35,6 +35,31 @@ describe("UserSkillsPage", () => {
 		).toBeTruthy();
 	});
 
+	it("uses the specified skill and history table headers", () => {
+		render(<UserSkillsPage {...props()} />);
+		expect(within(screen.getAllByRole("table")[0]).getAllByRole("columnheader").map((header) => header.textContent?.trim())).toEqual([
+			"業務",
+			"習熟度",
+			"記録からの候補",
+			"次にすること",
+			"申告",
+			"",
+		]);
+		expect(within(screen.getAllByRole("table")[1]).getByRole("columnheader", { name: "習熟度" })).toBeTruthy();
+		expect(within(screen.getAllByRole("table")[1]).queryByRole("columnheader", { name: "段階" })).toBeNull();
+	});
+
+	it("uses the specified terms in narrow-screen skill cards", () => {
+		const { container } = render(<UserSkillsPage {...props()} />);
+		const cards = container.querySelector('ul[aria-hidden="true"]');
+		if (cards === null) throw new Error("skill cards are missing");
+		expect(cards.textContent).toContain("記録からの候補");
+		expect(cards.textContent).toContain("次にすること");
+		expect(cards.textContent).toContain("行った回数");
+		expect(cards.textContent).toContain("1回の時間");
+		expect(cards.textContent).not.toContain("録画");
+	});
+
 	it("shows the manual-less note on a skill without a manual", () => {
 		render(<UserSkillsPage {...props()} />);
 		expect(screen.getAllByText("マニュアル なし").length).toBeGreaterThan(0);
@@ -99,5 +124,10 @@ describe("UserSkillsPage", () => {
 		expect(screen.getByRole("heading", { name: "自分のスキル" })).toBeTruthy();
 		expect(screen.getByText("スキルがありません")).toBeTruthy();
 		expect(screen.getByText("履歴がありません")).toBeTruthy();
+	});
+
+	it("does not render a text-xs utility class", () => {
+		const { container } = render(<UserSkillsPage {...props()} />);
+		expect(container.querySelector(".text-xs")).toBeNull();
 	});
 });
