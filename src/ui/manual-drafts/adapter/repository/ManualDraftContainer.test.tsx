@@ -6,6 +6,7 @@ import {
 	waitFor,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { formatUtcDateTime } from "../../../work-sharing-inbox/adapter/presentation/format";
 import { sampleManualDraft } from "../presentation/manualDraftSamples";
 import { ManualDraftContainer } from "./ManualDraftContainer";
 
@@ -110,7 +111,7 @@ describe("ManualDraftContainer", () => {
 			),
 		);
 		expect(screen.getByRole("alert").textContent).toContain(
-			new Date("2027-01-02T00:00:00.000Z").toLocaleString("ja-JP"),
+			formatUtcDateTime("2027-01-02T00:00:00.000Z", "device"),
 		);
 	});
 });
