@@ -384,6 +384,38 @@ describe("publishManualDraftForViewer", () => {
 		expect(repository.published).toEqual([]);
 	});
 
+	it.each([
+		{
+			name: "another user of the same tenant",
+			viewer: () => coworker,
+		},
+		{
+			name: "the creator with a stopped account",
+			viewer: () => makeUser("author", { accountStatus: "stopped" }),
+		},
+	])(
+		"returns notFound to $name for an already published draft",
+		async ({ viewer }) => {
+			const { deps, repository } = setup();
+			await createManualDraftForViewer(deps)(author, "work-1");
+			const draft = repository.drafts.get("draft-1");
+			if (draft === undefined) throw new Error("draft was not saved");
+			repository.drafts.set("draft-1", {
+				...draft,
+				publishedAt: now,
+				publishedManualId: "stored-manual",
+				publishedManualVersionNumber: 4,
+			});
+
+			expect(
+				await publishManualDraftForViewer(deps)(viewer(), "draft-1"),
+			).toEqual({
+				status: "notFound",
+			});
+			expect(repository.published).toEqual([]);
+		},
+	);
+
 	it("fails instead of inventing an identity for a published draft without one", async () => {
 		const { deps, repository } = setup();
 		await createManualDraftForViewer(deps)(author, "work-1");
