@@ -26,7 +26,7 @@ describe("UserSkillsPage", () => {
 		render(<UserSkillsPage {...props()} />);
 		const table = screen.getAllByRole("table")[0];
 		const cashRow = within(table)
-			.getByRole("rowheader", { name: "入金の消込", exact: true })
+			.getByRole("rowheader", { name: "入金の消込" })
 			.closest("tr");
 		if (cashRow === null) throw new Error("row for 入金の消込 is missing");
 		expect(within(cashRow).getByText(/2027\/01\/07 渡辺 大輔/)).toBeTruthy();
