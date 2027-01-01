@@ -114,6 +114,7 @@ const seed = async () => {
 	];
 	const workIds = [
 		"work-race",
+		"work-existing-manual",
 		"work-put-retry",
 		"work-batch-retry",
 		"work-idempotent",
@@ -138,6 +139,42 @@ const seed = async () => {
 		);
 	}
 	statements.push(
+		...draftStatements({
+			draftId: "existing-seed",
+			workId: "work-existing-manual",
+			criteria: "Existing seed criteria",
+			steps: [
+				{
+					title: "Seed step",
+					body: "Seed instruction",
+					noteId: "work-existing-manual-note",
+				},
+			],
+		}),
+		...draftStatements({
+			draftId: "existing-a",
+			workId: "work-existing-manual",
+			criteria: "Existing A criteria",
+			steps: [
+				{
+					title: "A existing step",
+					body: "A existing instruction",
+					noteId: "work-existing-manual-note",
+				},
+			],
+		}),
+		...draftStatements({
+			draftId: "existing-b",
+			workId: "work-existing-manual",
+			criteria: "Existing B criteria",
+			steps: [
+				{
+					title: "B existing step",
+					body: "B existing instruction",
+					noteId: "work-existing-manual-note",
+				},
+			],
+		}),
 		...draftStatements({
 			draftId: "race-a",
 			workId: "work-race",
@@ -325,6 +362,56 @@ describe("concurrent manual draft publishing through the worker", () => {
 		expect(earlier.document.completionCriteria).not.toBe(
 			latest.document.completionCriteria,
 		);
+	});
+
+	it("publishes two drafts concurrently as distinct versions of an existing manual with their own documents", async () => {
+		const seedResponse = await publish("existing-seed");
+		expect(seedResponse.status).toBe(201);
+		recordings.enableFirstTwoPutGate();
+		const responses = await Promise.all([
+			publish("existing-a"),
+			publish("existing-b"),
+		]);
+		expect(responses.map((response) => response.status).sort()).toEqual([
+			201, 201,
+		]);
+		const bodies = await Promise.all(
+			responses.map(
+				async (response) =>
+					(await response.json()) as {
+						manualId: string;
+						manualVersionNumber: number;
+					},
+			),
+		);
+		const expectedCriteriaByResponse = [
+			"Existing A criteria",
+			"Existing B criteria",
+		];
+		const bodiesWithExpectedCriteria = bodies.map((body, index) => ({
+			...body,
+			expectedCriteria: expectedCriteriaByResponse[index],
+		}));
+		const manualIds = new Set(
+			bodiesWithExpectedCriteria.map((body) => body.manualId),
+		);
+		expect(manualIds).toEqual(
+			new Set([bodiesWithExpectedCriteria[0]?.manualId]),
+		);
+		expect(
+			new Set(
+				bodiesWithExpectedCriteria.map((body) => body.manualVersionNumber),
+			),
+		).toEqual(new Set([2, 3]));
+
+		const versionsDescending = [...bodiesWithExpectedCriteria].sort(
+			(first, second) => second.manualVersionNumber - first.manualVersionNumber,
+		);
+		for (const body of versionsDescending) {
+			await removeHigherVersions(body.manualId, body.manualVersionNumber);
+			const document = await readDocument(body.manualId);
+			expect(document.document.completionCriteria).toBe(body.expectedCriteria);
+		}
 	});
 
 	it("does not publish after document storage fails and later publishes each retry with its own version document", async () => {
