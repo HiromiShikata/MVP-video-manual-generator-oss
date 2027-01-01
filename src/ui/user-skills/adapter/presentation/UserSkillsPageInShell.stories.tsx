@@ -27,6 +27,7 @@ const userSkillsPageInShellMeta = {
 	args: {
 		currentUser: viewer,
 		activeRoute: "userSkills",
+		activeDetailId: "user-hayashi",
 		recordingControlSlot: null,
 		skillMapEnabled: true,
 		productName: "業務手順書メーカー",
