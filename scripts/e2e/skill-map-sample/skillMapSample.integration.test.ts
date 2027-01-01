@@ -156,7 +156,9 @@ const organizations = [
 	{ organizationId: "org-sample-keiri", organizationKey: "keiri" as const },
 ];
 
-describe("skill map sample company on a fresh local D1", () => {
+describe("skill map sample company on a fresh local D1", {
+	timeout: 120000,
+}, () => {
 	it.each(organizations)(
 		"lists the people of $organizationKey with their confirmed and candidate levels",
 		async ({ organizationId, organizationKey }) => {

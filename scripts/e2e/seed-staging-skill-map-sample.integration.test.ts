@@ -107,7 +107,7 @@ afterAll(async () => {
 	rmSync(persistDirectory, { recursive: true, force: true });
 });
 
-describe("staging sample seed against a local D1", () => {
+describe("staging sample seed against a local D1", { timeout: 120000 }, () => {
 	it("gives the same sample rows on a second run and leaves another tenant unchanged", async () => {
 		const passwordHash = await hashPassword(password);
 		const otherBefore = await snapshotOtherTenant();

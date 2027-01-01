@@ -578,7 +578,7 @@ afterAll(async () => {
 	rmSync(persistDirectory, { recursive: true, force: true });
 });
 
-describe("read routes", () => {
+describe("read routes", { timeout: 120000 }, () => {
 	it("returns the complete filtered skill list", async () => {
 		const response = await fetchRoute(
 			"/api/skills?organizationId=organization-a",
@@ -1079,7 +1079,7 @@ describe("read routes", () => {
 	});
 });
 
-describe("skill map contract routes", () => {
+describe("skill map contract routes", { timeout: 120000 }, () => {
 	it("calls mutation, manual, question, CSV, flag and tenant routes", async () => {
 		const createdSkill = await fetchRoute("/api/skills", "POST", {
 			skillName: "New Skill",

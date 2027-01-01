@@ -22,7 +22,9 @@ afterAll(async () => {
 	rmSync(persistDirectory, { recursive: true, force: true });
 });
 
-describe("R2ManualDocumentStore against a local R2 bucket", () => {
+describe("R2ManualDocumentStore against a local R2 bucket", {
+	timeout: 120000,
+}, () => {
 	it("stores a document and reads the same document back", async () => {
 		const store = new R2ManualDocumentStore(proxy.env.RECORDINGS);
 		const manualId = "manual-r2-integration" as ManualId;

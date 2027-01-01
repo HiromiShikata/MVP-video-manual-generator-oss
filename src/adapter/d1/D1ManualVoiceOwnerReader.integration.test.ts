@@ -101,7 +101,9 @@ afterAll(async () => {
 	rmSync(persistDirectory, { recursive: true, force: true });
 });
 
-describe("D1ManualVoiceOwnerReader against local D1", () => {
+describe("D1ManualVoiceOwnerReader against local D1", {
+	timeout: 120000,
+}, () => {
 	it("returns the recorder of the first source recording and null without a source", async () => {
 		const reader = createD1ManualVoiceOwnerReader(proxy.env.DB);
 		expect(

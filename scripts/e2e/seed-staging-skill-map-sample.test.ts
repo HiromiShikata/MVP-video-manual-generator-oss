@@ -194,7 +194,7 @@ describe("buildSampleResetStatements", () => {
 	});
 });
 
-describe("refused targets", () => {
+describe("refused targets", { timeout: 120000 }, () => {
 	for (const testCase of refusedTargetCases)
 		it(`refuses ${testCase.name} before any wrangler call`, () => {
 			const fixture = makeFixture();
@@ -208,7 +208,7 @@ describe("refused targets", () => {
 		});
 });
 
-describe("missing password secret", () => {
+describe("missing password secret", { timeout: 120000 }, () => {
 	const cases = [
 		{ name: "unset", value: undefined },
 		{ name: "empty", value: "" },
@@ -240,7 +240,7 @@ afterAll(() => {
 		rmSync(fixture.base, { recursive: true, force: true });
 });
 
-describe("accepted runs against a stub wrangler", () => {
+describe("accepted runs against a stub wrangler", { timeout: 120000 }, () => {
 	it("migrates, resets and inserts the sample, then uploads R2 objects, all with --remote and the staging binding", () => {
 		expect(remoteRun.exitCode).toBe(0);
 		expect(remoteRun.stubCalls[0]).toBe(

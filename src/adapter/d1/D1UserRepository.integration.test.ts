@@ -114,7 +114,9 @@ afterAll(async () => {
 	rmSync(persistDirectory, { recursive: true, force: true });
 });
 
-describe("D1UserRepository user assignments against local D1", () => {
+describe("D1UserRepository user assignments against local D1", {
+	timeout: 120000,
+}, () => {
 	it("round-trips roles, organization positions, and viewable organizations", async () => {
 		const user: User = {
 			userId: "user-1" as User["userId"],

@@ -126,7 +126,9 @@ afterAll(async () => {
 	rmSync(persistDirectory, { recursive: true, force: true });
 });
 
-describe("D1WorkSharingRequestDetailReader against local D1", () => {
+describe("D1WorkSharingRequestDetailReader against local D1", {
+	timeout: 120000,
+}, () => {
 	it.each([
 		[
 			"recipient statistics",

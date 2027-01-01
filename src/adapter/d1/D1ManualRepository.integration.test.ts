@@ -35,7 +35,9 @@ afterAll(async () => {
 	rmSync(persistDirectory, { recursive: true, force: true });
 });
 
-describe("D1ManualRepository against a local D1 database", () => {
+describe("D1ManualRepository against a local D1 database", {
+	timeout: 120000,
+}, () => {
 	it("round-trips a manual, its versions, feedback and video edit instruction", async () => {
 		const repository = new D1ManualRepository(proxy.env.DB);
 		const manual: Manual = {

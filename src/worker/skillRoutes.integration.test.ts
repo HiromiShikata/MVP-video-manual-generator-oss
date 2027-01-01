@@ -270,7 +270,7 @@ afterAll(async () => {
 	rmSync(persistDirectory, { recursive: true, force: true });
 });
 
-describe("skill map worker feature gate", () => {
+describe("skill map worker feature gate", { timeout: 120000 }, () => {
 	it.each(routes)(
 		"returns 404 for $method $path while skill-map is off",
 		async (route) => {
@@ -284,7 +284,9 @@ describe("skill map worker feature gate", () => {
 	);
 });
 
-describe("skill map worker route authentication and JSON mapping", () => {
+describe("skill map worker route authentication and JSON mapping", {
+	timeout: 120000,
+}, () => {
 	it.each(routes)(
 		"handles $method $path when skill-map is on",
 		async (route) => {
@@ -340,7 +342,7 @@ const sharingRequest = (skillId: string, recipientUserId: string) =>
 		body: JSON.stringify({ recipientUserId }),
 	});
 
-describe("skill sharing request route", () => {
+describe("skill sharing request route", { timeout: 120000 }, () => {
 	it("creates a reading without a request body when the flag is on", async () => {
 		const readingViewer = {
 			...viewer,

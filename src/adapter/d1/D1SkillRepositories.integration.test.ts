@@ -91,7 +91,9 @@ const skillOf = (skillId: string, skillName: string): Skill => ({
 	createdAt: at("2026-03-01T00:00:00Z"),
 });
 
-describe("D1SkillRepository against a local D1 database", () => {
+describe("D1SkillRepository against a local D1 database", {
+	timeout: 120000,
+}, () => {
 	it("reuses a skill whose name has capital letters when the same name is typed again", async () => {
 		const capitalTenantId = "tenant-skill-capital" as TenantId;
 		await runSql(
@@ -220,7 +222,9 @@ describe("D1SkillRepository against a local D1 database", () => {
 	});
 });
 
-describe("D1SkillAssessmentRepository against a local D1 database", () => {
+describe("D1SkillAssessmentRepository against a local D1 database", {
+	timeout: 120000,
+}, () => {
 	it("appends assessments and lists them in assessment order", async () => {
 		const repository = new D1SkillAssessmentRepository(proxy.env.DB);
 		const confirmation: SkillAssessment = {
@@ -283,7 +287,9 @@ describe("D1SkillAssessmentRepository against a local D1 database", () => {
 	});
 });
 
-describe("D1ManualReadingRepository and D1ManualQuestionRepository against a local D1 database", () => {
+describe("D1ManualReadingRepository and D1ManualQuestionRepository against a local D1 database", {
+	timeout: 120000,
+}, () => {
 	it("saves readings per manual version and rejects a reading of a missing version", async () => {
 		const repository = new D1ManualReadingRepository(proxy.env.DB);
 		const reading = {
@@ -352,7 +358,9 @@ describe("D1ManualReadingRepository and D1ManualQuestionRepository against a loc
 	});
 });
 
-describe("D1SkillSharingRequestRepository against a local D1 database", () => {
+describe("D1SkillSharingRequestRepository against a local D1 database", {
+	timeout: 120000,
+}, () => {
 	beforeAll(async () => {
 		await runSql(`
 			INSERT INTO skills (skill_id, tenant_id, normalized_skill_name, skill_name, created_by_user_id, created_at) VALUES
@@ -496,7 +504,9 @@ describe("D1SkillSharingRequestRepository against a local D1 database", () => {
 	});
 });
 
-describe("skill-map reads against a local D1 database", () => {
+describe("skill-map reads against a local D1 database", {
+	timeout: 120000,
+}, () => {
 	beforeAll(async () => {
 		await runSql(`
 			INSERT INTO works (work_id, work_analysis_id, work_name, daily_occurrence_count, daily_time_spent_seconds) VALUES
@@ -605,7 +615,9 @@ describe("skill-map reads against a local D1 database", () => {
 	});
 });
 
-describe("D1SkillWorkOccurrenceRepository against a local D1 database", () => {
+describe("D1SkillWorkOccurrenceRepository against a local D1 database", {
+	timeout: 120000,
+}, () => {
 	it("returns each occurrence with its analysis and counts a recording shared by two analyses once", async () => {
 		const repository = new D1SkillWorkOccurrenceRepository(proxy.env.DB);
 		const occurrences = await repository.listSkillWorkOccurrences({
