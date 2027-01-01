@@ -319,4 +319,87 @@ describe("WorkListTable", () => {
 		expect(screen.getByText("100%").classList.contains("min-w-12")).toBe(true);
 		expect(screen.getByText("9%").classList.contains("min-w-12")).toBe(true);
 	});
+
+	it("keeps the share label on one line on narrow screens", () => {
+		const { container } = render(
+			<WorkListTable
+				rows={[
+					{
+						workId: "work-label",
+						workName: "日報の作成",
+						userStatistics: [
+							{
+								userId: "user-sato",
+								userDisplayName: "利用者 B",
+								dailyOccurrenceCount: 1,
+								dailyTimeSpentSeconds: 600,
+								workingTimeSharePercent: 19,
+							},
+						],
+						manualStatus: "creating",
+					},
+				]}
+			/>,
+		);
+
+		const shareCell = container.querySelector<HTMLElement>(
+			'td[data-label="作業時間に占める割合"]',
+		);
+		expect(shareCell?.classList.contains("before:shrink-0")).toBe(true);
+		expect(shareCell?.classList.contains("before:whitespace-nowrap")).toBe(
+			true,
+		);
+	});
+
+	it("lets the share bar take the remaining width below md and keep its width from md", () => {
+		const { container } = render(
+			<WorkListTable
+				rows={[
+					{
+						workId: "work-bar",
+						workName: "経費の精算",
+						userStatistics: [
+							{
+								userId: "user-sato",
+								userDisplayName: "利用者 B",
+								dailyOccurrenceCount: 1,
+								dailyTimeSpentSeconds: 600,
+								workingTimeSharePercent: 19,
+							},
+						],
+						manualStatus: "creating",
+					},
+				]}
+			/>,
+		);
+
+		const track = container.querySelector<HTMLElement>(
+			"span.h-2.rounded.bg-neutral-200",
+		);
+		expect(track?.classList.contains("flex-1")).toBe(true);
+		expect(track?.classList.contains("min-w-0")).toBe(true);
+		expect(track?.classList.contains("md:w-32")).toBe(true);
+		expect(track?.classList.contains("md:flex-none")).toBe(true);
+		expect(track?.classList.contains("w-32")).toBe(false);
+	});
+
+	it("right-aligns the work name below md and keeps it left-aligned from md", () => {
+		render(
+			<WorkListTable
+				rows={[
+					{
+						workId: "work-name",
+						workName: "請求書の入力",
+						userStatistics: [],
+						manualStatus: "none",
+					},
+				]}
+			/>,
+		);
+
+		const nameSpan = screen.getByText("請求書の入力");
+		expect(nameSpan.classList.contains("text-right")).toBe(true);
+		expect(nameSpan.classList.contains("md:text-left")).toBe(true);
+		expect(nameSpan.classList.contains("break-words")).toBe(true);
+	});
 });
