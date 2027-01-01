@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Button } from "../../components/ui/button";
 import type { SkillLevel } from "../../domain/skill/SkillLevel";
 import { apiFetch } from "../app/apiFetch";
 import { userFacingErrorMessage } from "../app/userFacingErrorMessage";
@@ -18,6 +17,7 @@ import { useSkillJsonResource } from "../skill-map/adapter/repository/useSkillJs
 import { formatDateOnly } from "../skill-map/domain/formatSkillValues";
 import type { SkillMapResponse } from "../skill-map/domain/skillMapPayload";
 import { SkillDetailPage } from "./adapter/presentation/SkillDetailPage";
+import { SkillOrganizationsDialog } from "./adapter/presentation/SkillOrganizationsDialog";
 import { useSkillDetail } from "./adapter/repository/useSkillDetail";
 
 type ConfirmTarget = {
@@ -211,52 +211,23 @@ export function SkillDetailScreen({ skillId }: { skillId: string }) {
 				}}
 			/>
 			{organizationDialogOpen ? (
-				<div
-					role="dialog"
-					className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/40 p-6"
-				>
-					<div className="flex w-full max-w-md flex-col gap-4 rounded-lg bg-white p-5">
-						<h2>部署を変更</h2>
-						{visibleOrganizations.map((organization) => (
-							<label key={organization.organizationId} className="flex gap-2">
-								<input
-									type="checkbox"
-									aria-label={organization.organizationName}
-									checked={organizationIds.includes(
-										organization.organizationId,
-									)}
-									onChange={(event) => {
-										setOrganizationSelectionTouched(true);
-										setOrganizationIds((current) =>
-											event.target.checked
-												? [...current, organization.organizationId]
-												: current.filter(
-														(id) => id !== organization.organizationId,
-													),
-										);
-									}}
-								/>
-								{organization.organizationName}
-							</label>
-						))}
-						<div className="flex justify-end gap-2">
-							<Button
-								variant="outline"
-								onClick={() => setOrganizationDialogOpen(false)}
-							>
-								キャンセル
-							</Button>
-							<Button
-								disabled={
-									organizationIds.length === 0 || !organizationSelectionTouched
-								}
-								onClick={() => void updateOrganizations()}
-							>
-								保存する
-							</Button>
-						</div>
-					</div>
-				</div>
+				<SkillOrganizationsDialog
+					organizations={visibleOrganizations}
+					selectedOrganizationIds={organizationIds}
+					saveDisabled={
+						organizationIds.length === 0 || !organizationSelectionTouched
+					}
+					onToggle={(organizationId, checked) => {
+						setOrganizationSelectionTouched(true);
+						setOrganizationIds((current) =>
+							checked
+								? [...current, organizationId]
+								: current.filter((id) => id !== organizationId),
+						);
+					}}
+					onClose={() => setOrganizationDialogOpen(false)}
+					onSave={() => void updateOrganizations()}
+				/>
 			) : null}
 			{sharingDialogOpen ? (
 				<SkillSharingRequestDialog

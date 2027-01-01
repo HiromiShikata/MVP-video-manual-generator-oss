@@ -287,11 +287,13 @@ export function SkillMapPage({
 				) : null}
 			</div>
 			<div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-3">
-				<OrganizationFilter
-					organizations={organizations}
-					selectedOrganizationId={selectedOrganizationId}
-					onSelectOrganization={onSelectOrganization}
-				/>
+				{organizations.length > 0 ? (
+					<OrganizationFilter
+						organizations={organizations}
+						selectedOrganizationId={selectedOrganizationId}
+						onSelectOrganization={onSelectOrganization}
+					/>
+				) : null}
 				<Legend />
 			</div>
 			{organizations.length === 0 ? (

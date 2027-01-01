@@ -51,7 +51,8 @@ describe("UserSkillsPage", () => {
 			"渡辺 大輔",
 			"録画しながらあと 1 回行う",
 		]) {
-			expect(within(table).getByText(value)).toHaveClass("whitespace-nowrap");
+			for (const match of within(table).getAllByText(value))
+				expect(match).toHaveClass("whitespace-nowrap");
 		}
 	});
 
@@ -170,7 +171,7 @@ describe("UserSkillsPage", () => {
 		expect(table).toHaveClass("w-full");
 		expect(table.className).not.toMatch(/min-w-/);
 		expect(
-			within(table).getByRole("button", { name: "申告する" }),
+			within(table).getAllByRole("button", { name: "申告する" })[0],
 		).toBeVisible();
 	});
 
@@ -180,6 +181,7 @@ describe("UserSkillsPage", () => {
 			skillId: "skill-duration",
 			nextRequirement: {
 				kind: "reduceDurationToLimit" as const,
+				currentMedianSeconds: 1500,
 				limitSeconds: 1200,
 			},
 		};

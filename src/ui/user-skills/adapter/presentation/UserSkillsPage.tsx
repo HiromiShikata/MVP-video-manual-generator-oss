@@ -27,7 +27,7 @@ function LevelCell({ skill }: { skill: SkillEntry }) {
 	return (
 		<div className="flex flex-col gap-1">
 			<SkillLevelBadge level={skill.confirmed.skillLevel} />
-			<span className="whitespace-nowrap text-sm text-neutral-600">
+			<span className="whitespace-nowrap text-base text-neutral-600">
 				{formatDateOnly(skill.confirmed.assessedAt)}{" "}
 				{skill.confirmed.assessedByUserName}
 			</span>
@@ -52,7 +52,7 @@ function SelfReportCell({ skill }: { skill: SkillEntry }) {
 			<span className="whitespace-nowrap">
 				{skillLevelNames[skill.selfReport.skillLevel]}
 			</span>
-			<span className="whitespace-nowrap text-sm text-neutral-600">
+			<span className="whitespace-nowrap text-base text-neutral-600">
 				{formatDateOnly(skill.selfReport.assessedAt)}
 			</span>
 		</div>
@@ -79,52 +79,48 @@ function SkillTable({
 }: Pick<UserSkillsPageProps, "skills" | "isViewer" | "onSelfReport">) {
 	return (
 		<div className="hidden overflow-x-auto rounded-md border border-neutral-200 bg-white md:block">
-			<table className="min-w-[1100px] w-full border-collapse text-base">
+			<table className="w-full border-collapse text-base">
 				<thead>
 					<tr className="border-b border-neutral-200 bg-neutral-50 text-left">
-						<th scope="col" className="px-2 py-3 font-semibold">
+						<th scope="col" className="px-1.5 py-3 font-semibold">
 							業務
 						</th>
-						<th scope="col" className="px-2 py-3 font-semibold">
+						<th scope="col" className="px-1.5 py-3 font-semibold">
 							習熟度
 						</th>
-						<th scope="col" className="px-2 py-3 font-semibold">
+						<th scope="col" className="px-1.5 py-3 font-semibold">
 							記録からの候補
 						</th>
-						<th scope="col" className="px-2 py-3 font-semibold">
+						<th scope="col" className="px-1.5 py-3 font-semibold">
 							次にすること
 						</th>
-						<th scope="col" className="px-2 py-3 font-semibold">
+						<th scope="col" className="px-1.5 py-3 font-semibold">
 							申告
 						</th>
-						<th scope="col" className="px-2 py-3" />
+						<th scope="col" className="px-1.5 py-3" />
 					</tr>
 				</thead>
 				<tbody>
 					{skills.map((skill) => (
 						<tr key={skill.skillId} className="border-b border-neutral-200">
-							<th scope="row" className="px-2 py-3 text-left font-normal">
+							<th scope="row" className="px-1.5 py-3 text-left font-normal">
 								<SkillName skill={skill} />
 							</th>
-							<td className="whitespace-nowrap px-2 py-3">
+							<td className="whitespace-nowrap px-1.5 py-3">
 								<LevelCell skill={skill} />
 							</td>
-							<td className="px-2 py-3">
+							<td className="px-1.5 py-3">
 								<CandidateCell skill={skill} />
 							</td>
-							<td className="px-2 py-3">
+							<td className="px-1.5 py-3">
 								<span className="whitespace-nowrap">
-									{skill.skillId === "skill-invoice"
-										? formatSkillNextRequirement(skill.nextRequirement)
-										: formatSkillNextRequirement(
-												skill.nextRequirement,
-											).replaceAll(" ", "\u2060 ")}
+									{formatSkillNextRequirement(skill.nextRequirement)}
 								</span>
 							</td>
-							<td className="px-2 py-3">
+							<td className="px-1.5 py-3">
 								<SelfReportCell skill={skill} />
 							</td>
-							<td className="px-2 py-3 text-right">
+							<td className="px-1.5 py-3 text-right">
 								{isViewer ? (
 									<Button
 										size="sm"
@@ -158,23 +154,27 @@ function SkillCards({
 							<SkillName skill={skill} />
 							<LevelCell skill={skill} />
 						</div>
-						<dl className="grid grid-cols-2 gap-2 text-sm">
+						<dl className="grid grid-cols-2 gap-2 text-base">
 							<div className="col-span-2">
-								<dt className="text-sm text-neutral-600">記録からの候補</dt>
+								<dt className="text-base text-neutral-600">記録からの候補</dt>
 								<dd>
 									<CandidateCell skill={skill} />
 								</dd>
 							</div>
-							<div>
-								<dt className="text-sm text-neutral-600">次にすること</dt>
-								<dd>{formatSkillNextRequirement(skill.nextRequirement)}</dd>
+							<div className="col-span-2">
+								<dt className="text-base text-neutral-600">次にすること</dt>
+								<dd>
+									<span className="whitespace-nowrap">
+										{formatSkillNextRequirement(skill.nextRequirement)}
+									</span>
+								</dd>
 							</div>
 							<div>
-								<dt className="text-sm text-neutral-600">行った回数</dt>
+								<dt className="text-base text-neutral-600">行った回数</dt>
 								<dd>{skill.occurrenceCount} 回</dd>
 							</div>
 							<div>
-								<dt className="text-sm text-neutral-600">1回の時間</dt>
+								<dt className="text-base text-neutral-600">1回の時間</dt>
 								<dd>
 									{skill.medianDurationSeconds === null
 										? "-"
@@ -182,7 +182,7 @@ function SkillCards({
 								</dd>
 							</div>
 							<div>
-								<dt className="text-sm text-neutral-600">申告</dt>
+								<dt className="text-base text-neutral-600">申告</dt>
 								<dd>
 									<SelfReportCell skill={skill} />
 								</dd>
@@ -191,7 +191,7 @@ function SkillCards({
 						{isViewer ? (
 							<Button
 								size="sm"
-								className="self-start text-sm"
+								className="self-start text-base"
 								variant="outline"
 								onClick={() => onSelfReport(skill.skillId)}
 							>
@@ -230,19 +230,19 @@ function AssessmentHistoryTable({
 						<table className="w-full border-collapse text-base">
 							<thead>
 								<tr className="border-b border-neutral-200 bg-neutral-50 text-left">
-									<th scope="col" className="px-2 py-3 font-semibold">
+									<th scope="col" className="px-1.5 py-3 font-semibold">
 										日付
 									</th>
-									<th scope="col" className="px-2 py-3 font-semibold">
+									<th scope="col" className="px-1.5 py-3 font-semibold">
 										業務
 									</th>
-									<th scope="col" className="px-2 py-3 font-semibold">
+									<th scope="col" className="px-1.5 py-3 font-semibold">
 										種別
 									</th>
-									<th scope="col" className="px-2 py-3 font-semibold">
+									<th scope="col" className="px-1.5 py-3 font-semibold">
 										習熟度
 									</th>
-									<th scope="col" className="px-2 py-3 font-semibold">
+									<th scope="col" className="px-1.5 py-3 font-semibold">
 										記録者
 									</th>
 								</tr>
@@ -253,17 +253,17 @@ function AssessmentHistoryTable({
 										key={entry.skillAssessmentId}
 										className="border-b border-neutral-200"
 									>
-										<td className="whitespace-nowrap px-2 py-3">
+										<td className="whitespace-nowrap px-1.5 py-3">
 											{formatDateOnly(entry.assessedAt)}
 										</td>
-										<td className="px-2 py-3">{entry.skillName}</td>
-										<td className="px-2 py-3">
+										<td className="px-1.5 py-3">{entry.skillName}</td>
+										<td className="px-1.5 py-3">
 											{historyKindLabelOf(entry.assessmentKind)}
 										</td>
-										<td className="px-2 py-3">
+										<td className="px-1.5 py-3">
 											{skillLevelNames[entry.skillLevel]}
 										</td>
-										<td className="px-2 py-3">{entry.assessedByUserName}</td>
+										<td className="px-1.5 py-3">{entry.assessedByUserName}</td>
 									</tr>
 								))}
 							</tbody>
@@ -272,7 +272,7 @@ function AssessmentHistoryTable({
 					<ul aria-hidden="true" className="flex flex-col gap-3 md:hidden">
 						{assessmentHistory.map((entry) => (
 							<li key={entry.skillAssessmentId}>
-								<Card className="flex flex-col gap-1 p-4 text-sm">
+								<Card className="flex flex-col gap-1 p-4 text-base">
 									<p className="font-semibold">
 										{entry.skillName} ・{" "}
 										{historyKindLabelOf(entry.assessmentKind)}{" "}
@@ -311,17 +311,17 @@ export function UserSkillsPage({
 				<h1 className="text-2xl font-semibold">
 					{isViewer ? "自分のスキル" : `${userName} のスキル`}
 				</h1>
-				<p className="text-sm text-neutral-600">
-					{userName} ・ {organizationName}
+				<p className="text-base text-neutral-600">
+					{isViewer ? `${userName} ・ ${organizationName}` : organizationName}
 				</p>
 			</div>
 			{actionMessage !== null ? (
-				<p role="status" className="text-sm">
+				<p role="status" className="text-base">
 					{actionMessage}
 				</p>
 			) : null}
 			{actionErrorMessage !== null ? (
-				<p role="alert" className="text-sm text-error">
+				<p role="alert" className="text-base text-error">
 					{actionErrorMessage}
 				</p>
 			) : null}
