@@ -42,7 +42,7 @@ export const routeLabels: Record<RouteCode, string> = {
 	recordings: "録画",
 	works: "業務",
 	workNotes: "業務メモ",
-	manualDrafts: "手順書の案",
+	manualDrafts: "マニュアルの案",
 	inquiries: "問い合わせ",
 	manuals: "マニュアル",
 	users: "ユーザー",

@@ -34,7 +34,7 @@ describe("WorkNotesPage", () => {
 		},
 	])("$name", ({ selectedWorkId, expectedDisabled }) => {
 		render(<WorkNotesPage {...baseProps} selectedWorkId={selectedWorkId} />);
-		const button = screen.getByRole("button", { name: "手順書を作る" });
+		const button = screen.getByRole("button", { name: "マニュアルを作る" });
 		expect(button.hasAttribute("disabled")).toBe(expectedDisabled);
 	});
 
@@ -74,7 +74,7 @@ describe("WorkNotesPage", () => {
 		const button = screen.getByRole("button", { name: "作成中" });
 		expect(button.hasAttribute("disabled")).toBe(true);
 		expect(screen.getByRole("status").textContent).toBe(
-			"AI が手順書の案を作っています。数十秒かかります",
+			"AI がマニュアルの案を作っています。数十秒かかります",
 		);
 	});
 
@@ -130,6 +130,6 @@ describe("WorkNotesPage", () => {
 				notes={[]}
 			/>,
 		);
-		expect(screen.getByText("メモを書くと手順書を作れます")).toBeTruthy();
+		expect(screen.getByText("メモを書くとマニュアルを作れます")).toBeTruthy();
 	});
 });

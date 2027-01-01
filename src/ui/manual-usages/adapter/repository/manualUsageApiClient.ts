@@ -15,8 +15,8 @@ export type ManualUsageFetcher = (
 export { ManualUsageApiError } from "../../domain/manualUsageApiError";
 
 const messageOfFailedStatus = (status: number): string => {
-	if (status === 403) return "この手順書の利用を記録する権限がありません";
-	if (status === 404) return "この手順書が見つかりません";
+	if (status === 403) return "このマニュアルの利用を記録する権限がありません";
+	if (status === 404) return "このマニュアルが見つかりません";
 	return "通信に失敗しました。時間をおいてもう一度お試しください";
 };
 

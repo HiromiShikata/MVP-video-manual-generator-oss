@@ -23,9 +23,9 @@ const baseProps: ManualUsagePanelProperties = {
 
 describe("ManualUsagePanel", () => {
 	it.each([
-		{ label: "読了", value: "12 人" },
-		{ label: "使った人", value: "5 人" },
-		{ label: "利用", value: "9 回" },
+		{ label: "読了", value: "12 名" },
+		{ label: "使った人", value: "5 名" },
+		{ label: "使った回数", value: "9 回" },
 		{ label: "最も多いつまずき", value: "手順 3（4回）" },
 	])("shows $label as $value", ({ label, value }) => {
 		render(<ManualUsagePanel {...baseProps} />);
@@ -98,11 +98,13 @@ describe("ManualUsagePanel", () => {
 		render(
 			<ManualUsagePanel
 				{...baseProps}
-				recordError={new Error("この手順書の利用を記録する権限がありません")}
+				recordError={
+					new Error("このマニュアルの利用を記録する権限がありません")
+				}
 			/>,
 		);
 		expect(screen.getByRole("alert").textContent).toBe(
-			"この手順書の利用を記録する権限がありません",
+			"このマニュアルの利用を記録する権限がありません",
 		);
 	});
 
@@ -138,7 +140,7 @@ describe("ManualUsagePanel", () => {
 				recordError={
 					new ManualUsageApiError(
 						403,
-						"この手順書の利用を記録する権限がありません",
+						"このマニュアルの利用を記録する権限がありません",
 					)
 				}
 			/>,

@@ -55,6 +55,6 @@ describe("InquiryDetailPageContainer", () => {
 		);
 		expect(alert.textContent).toContain("AI の利用上限");
 		expect(alert.textContent).toContain("2027-01-01 00:00 以降に使えます");
-		expect(screen.queryByText(/根拠の手順書がないため/)).toBeNull();
+		expect(screen.queryByText(/根拠のマニュアルがないため/)).toBeNull();
 	});
 });

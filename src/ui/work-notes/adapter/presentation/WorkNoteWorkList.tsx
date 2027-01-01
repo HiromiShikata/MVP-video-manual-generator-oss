@@ -32,7 +32,7 @@ export const WorkNoteWorkList = ({
 								{work.workNoteCount}
 							</span>
 							{work.manualId !== null ? (
-								<BookOpen size={16} aria-label="手順書あり" />
+								<BookOpen size={16} aria-label="マニュアルあり" />
 							) : null}
 						</span>
 					</button>

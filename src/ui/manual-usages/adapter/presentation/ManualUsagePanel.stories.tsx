@@ -41,7 +41,7 @@ export const RecordFailed: Story = {
 	args: {
 		recordError: new ManualUsageApiError(
 			403,
-			"この手順書の利用を記録する権限がありません",
+			"このマニュアルの利用を記録する権限がありません",
 		),
 	},
 };
@@ -49,6 +49,6 @@ export const LoadFailed: Story = {
 	args: {
 		summary: null,
 		source: null,
-		loadError: new ManualUsageApiError(404, "この手順書が見つかりません"),
+		loadError: new ManualUsageApiError(404, "このマニュアルが見つかりません"),
 	},
 };

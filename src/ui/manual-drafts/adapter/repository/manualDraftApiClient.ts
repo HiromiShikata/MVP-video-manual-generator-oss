@@ -14,7 +14,7 @@ const manualDraftPath = (manualDraftId: string): string =>
 	`/api/manual-drafts/${encodeURIComponent(manualDraftId)}`;
 
 const messageOfFailedStatus = (status: number): string => {
-	if (status === 403 || status === 404) return "手順書の案が見つかりません";
+	if (status === 403 || status === 404) return "マニュアルの案が見つかりません";
 	if (status === 429) return "AI の利用上限に達しました";
 	return "通信に失敗しました。時間をおいてもう一度お試しください";
 };

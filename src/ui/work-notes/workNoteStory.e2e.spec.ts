@@ -107,7 +107,7 @@ test.describe
 			await expect(
 				page.getByRole("heading", { name: e2eWorkName }),
 			).toBeVisible();
-			await page.getByRole("button", { name: "手順書を作る" }).click();
+			await page.getByRole("button", { name: "マニュアルを作る" }).click();
 			await expect(page).toHaveURL(/\/manual-drafts\//);
 			await expect(page.getByLabel("手順 1 の本文")).toHaveValue(noteText);
 			await capture(page, "04-draft");
@@ -127,15 +127,15 @@ test.describe
 			await capture(page, "06-manual");
 
 			await page.getByRole("button", { name: "できた" }).click();
-			await expect(metric(page, "利用")).toContainText("1 回");
+			await expect(metric(page, "使った回数")).toContainText("1 回");
 			await page
 				.getByLabel("つまずいた手順")
 				.selectOption({ label: `手順 1: ${editedStepBody}` });
 			await page
 				.getByRole("button", { name: "つまずいた", exact: true })
 				.click();
-			await expect(metric(page, "利用")).toContainText("2 回");
-			await expect(metric(page, "使った人")).toContainText("1 人");
+			await expect(metric(page, "使った回数")).toContainText("2 回");
+			await expect(metric(page, "使った人")).toContainText("1 名");
 			await expect(metric(page, "最も多いつまずき")).toContainText(
 				"手順 1（1回）",
 			);
@@ -149,7 +149,7 @@ test.describe
 			await page.getByRole("link", { name: e2eSkillName }).click();
 			await expect(metric(page, "使った人")).toContainText("1 名");
 			await expect(metric(page, "使った回数")).toContainText("2 回");
-			await expect(metric(page, "多いつまずき")).toContainText("手順 1");
+			await expect(metric(page, "最も多いつまずき")).toContainText("手順 1");
 			await capture(page, "08-skill-detail");
 		});
 

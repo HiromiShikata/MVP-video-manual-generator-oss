@@ -94,7 +94,7 @@ describe("App manual usage panel", () => {
 		);
 		if (expectedPanel) {
 			expect(
-				await screen.findByRole("heading", { name: "手順書の利用" }),
+				await screen.findByRole("heading", { name: "マニュアルの利用" }),
 			).toBeInTheDocument();
 		}
 		await waitFor(() =>
@@ -106,7 +106,7 @@ describe("App manual usage panel", () => {
 			).toBe(expectedPanel),
 		);
 		expect(
-			screen.queryByRole("heading", { name: "手順書の利用" }) !== null,
+			screen.queryByRole("heading", { name: "マニュアルの利用" }) !== null,
 		).toBe(expectedPanel);
 	});
 });

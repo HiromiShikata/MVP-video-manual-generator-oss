@@ -100,12 +100,12 @@ export const WorkNotesPage = ({
 										className="flex items-center gap-2 rounded-md border border-neutral-900 px-4 py-2 text-sm font-medium hover:bg-neutral-100 disabled:border-neutral-300 disabled:text-neutral-400"
 									>
 										<BookOpen size={16} aria-hidden="true" />
-										{manualDraftCreating ? "作成中" : "手順書を作る"}
+										{manualDraftCreating ? "作成中" : "マニュアルを作る"}
 									</button>
 								</div>
 								{manualDraftCreating ? (
 									<p role="status" className="text-sm text-neutral-700">
-										AI が手順書の案を作っています。数十秒かかります
+										AI がマニュアルの案を作っています。数十秒かかります
 									</p>
 								) : null}
 								{manualDraftError ? (
@@ -123,7 +123,7 @@ export const WorkNotesPage = ({
 									<div className="flex flex-col gap-1 rounded-md border border-dashed border-neutral-300 bg-white p-4 text-sm">
 										<p className="font-medium">メモはまだありません</p>
 										<p className="text-neutral-600">
-											メモを書くと手順書を作れます
+											メモを書くとマニュアルを作れます
 										</p>
 									</div>
 								) : null}

@@ -52,7 +52,7 @@ export const ManualUsagePanel = ({
 			className="flex min-w-0 flex-col gap-4 rounded-md border border-neutral-200 bg-white p-4"
 		>
 			<h2 id="manual-usage-heading" className="text-lg font-semibold">
-				手順書の利用
+				マニュアルの利用
 			</h2>
 			{loading ? <p className="text-sm">読み込み中</p> : null}
 			{loadError ? (
@@ -62,15 +62,15 @@ export const ManualUsagePanel = ({
 			) : null}
 			{summary !== null ? (
 				<dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-					<Metric label="読了" value={`${summary.readerCount} 人`} />
-					<Metric label="使った人" value={`${summary.usageUserCount} 人`} />
-					<Metric label="利用" value={`${summary.usageCount} 回`} />
+					<Metric label="読了" value={`${summary.readerCount} 名`} />
+					<Metric label="使った人" value={`${summary.usageUserCount} 名`} />
+					<Metric label="使った回数" value={`${summary.usageCount} 回`} />
 					<Metric label="最も多いつまずき" value={stuckValueOf(summary)} />
 				</dl>
 			) : null}
 			{loadError === null ? (
 				<div className="flex flex-col gap-3 border-t border-neutral-200 pt-4">
-					<p className="text-sm font-medium">手順書を使って記録する</p>
+					<p className="text-sm font-medium">マニュアルを使って記録する</p>
 					{unpublished ? (
 						<p className="text-sm text-neutral-600">
 							公開された版がないため記録できません

@@ -54,7 +54,7 @@ describe("ManualDraftPage", () => {
 			/>,
 		);
 		expect(
-			screen.getByRole("heading", { name: "手順書の案が見つかりません" }),
+			screen.getByRole("heading", { name: "マニュアルの案が見つかりません" }),
 		).toBeTruthy();
 		expect(
 			screen.getByRole("link", { name: "業務メモに戻る" }).getAttribute("href"),

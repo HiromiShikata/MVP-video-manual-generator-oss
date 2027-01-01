@@ -34,7 +34,7 @@ export const InquiryReplyDraftCard = ({
 									href={`/manuals/${encodeURIComponent(step.manualId)}`}
 									className="text-sm text-sky-800 underline underline-offset-2"
 								>
-									{`${step.manualName ?? "名前のない手順書"} 版${step.manualVersionNumber} 手順${step.stepNumber} ${step.stepTitle}`}
+									{`${step.manualName ?? "名前のないマニュアル"} 版${step.manualVersionNumber} 手順${step.stepNumber} ${step.stepTitle}`}
 								</a>
 							</li>
 						))}

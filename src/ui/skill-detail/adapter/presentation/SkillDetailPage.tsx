@@ -114,7 +114,7 @@ function Summary({
 						unit="回"
 					/>
 					<Metric
-						label="多いつまずき"
+						label="最も多いつまずき"
 						value={
 							usageMetrics.mostFrequentStuckStepNumber === null
 								? "なし"
@@ -192,7 +192,7 @@ function PersonTable({
 						</th>
 						{showsManualUsage ? (
 							<th scope="col" className="px-3 py-3 font-semibold">
-								手順書の利用
+								マニュアルの利用
 							</th>
 						) : null}
 						<th scope="col" className="px-3 py-3 font-semibold">
@@ -309,7 +309,7 @@ function PersonCards({
 							</div>
 							{person.manualUsageCount !== undefined ? (
 								<div>
-									<dt className="text-xs text-neutral-600">手順書の利用</dt>
+									<dt className="text-xs text-neutral-600">マニュアルの利用</dt>
 									<dd>{`${person.manualUsageCount} 回`}</dd>
 								</div>
 							) : null}

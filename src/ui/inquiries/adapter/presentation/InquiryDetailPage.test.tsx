@@ -87,7 +87,7 @@ describe("InquiryDetailPage", () => {
 		expect(alert.textContent).toContain(
 			"AI の利用上限に達しました。2027-01-01 00:00 以降に使えます",
 		);
-		expect(screen.queryByText(/根拠の手順書がないため/)).toBeNull();
+		expect(screen.queryByText(/根拠のマニュアルがないため/)).toBeNull();
 	});
 
 	it("calls onApprove with the draft id when an approver presses the approve button", () => {

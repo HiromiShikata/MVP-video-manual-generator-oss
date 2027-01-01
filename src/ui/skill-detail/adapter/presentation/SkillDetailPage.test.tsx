@@ -56,7 +56,7 @@ describe("SkillDetailPage", () => {
 			screen.getByText(label).parentElement?.textContent;
 		expect(metricText("使った人")).toContain("5 名");
 		expect(metricText("使った回数")).toContain("12 回");
-		expect(metricText("多いつまずき")).toContain("手順 3 2 回");
+		expect(metricText("最も多いつまずき")).toContain("手順 3 2 回");
 		expect(screen.getByText("2 回").className).toContain("whitespace-nowrap");
 	});
 
@@ -64,7 +64,7 @@ describe("SkillDetailPage", () => {
 		render(<SkillDetailPage {...props()} />);
 		expect(screen.queryByText("使った人")).toBeNull();
 		expect(screen.queryByText("使った回数")).toBeNull();
-		expect(screen.queryByText("多いつまずき")).toBeNull();
+		expect(screen.queryByText("最も多いつまずき")).toBeNull();
 	});
 
 	it("shows the person table with count, median, question count and the confirm button", () => {
@@ -140,8 +140,9 @@ describe("SkillDetailPage", () => {
 		render(<SkillDetailPage {...props({ people })} />);
 		const table = screen.getByRole("table");
 		expect(
-			within(table).queryByRole("columnheader", { name: "手順書の利用" }) !==
-				null,
+			within(table).queryByRole("columnheader", {
+				name: "マニュアルの利用",
+			}) !== null,
 		).toBe(expectedHeader);
 		if (!expectedHeader) return;
 		const satoRow = within(table).getByRole("rowheader", { name: /佐藤 結衣/ });

@@ -82,8 +82,8 @@ describe("manualUsageApiClient requests", () => {
 	);
 
 	it.each([
-		{ status: 403, message: "この手順書の利用を記録する権限がありません" },
-		{ status: 404, message: "この手順書が見つかりません" },
+		{ status: 403, message: "このマニュアルの利用を記録する権限がありません" },
+		{ status: 404, message: "このマニュアルが見つかりません" },
 		{
 			status: 500,
 			message: "通信に失敗しました。時間をおいてもう一度お試しください",

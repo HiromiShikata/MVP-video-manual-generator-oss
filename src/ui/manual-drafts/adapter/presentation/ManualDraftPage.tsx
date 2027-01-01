@@ -108,7 +108,7 @@ export const ManualDraftPage = ({
 	if (status === "notFound")
 		return (
 			<ManualDraftStatusPanel
-				title="手順書の案が見つかりません"
+				title="マニュアルの案が見つかりません"
 				message={null}
 				backHref={workListHref}
 			/>
@@ -116,7 +116,7 @@ export const ManualDraftPage = ({
 	if (status === "failed" || draft === null || form === null)
 		return (
 			<ManualDraftStatusPanel
-				title="手順書の案を開けません"
+				title="マニュアルの案を開けません"
 				message={failureMessage}
 				backHref={workListHref}
 			/>
@@ -299,7 +299,7 @@ export const ManualDraftPage = ({
 
 			<ModalDialog
 				open={publishDialogOpen}
-				title="手順書を公開しますか"
+				title="マニュアルを公開しますか"
 				onClose={onClosePublishDialog}
 				footer={
 					<>
@@ -322,7 +322,7 @@ export const ManualDraftPage = ({
 				}
 			>
 				<p className="text-sm text-neutral-700">
-					公開すると、この内容が手順書の今の版になり、ほかの人にも見えます。
+					公開すると、この内容がマニュアルの今の版になり、ほかの人にも見えます。
 				</p>
 			</ModalDialog>
 		</article>

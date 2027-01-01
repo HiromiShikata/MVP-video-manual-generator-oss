@@ -43,7 +43,7 @@ describe("ManualDraftContainer", () => {
 		render(<ManualDraftContainer manualDraftId="draft-sample-invoice" />);
 		expect(
 			await screen.findByRole("heading", {
-				name: "手順書の案が見つかりません",
+				name: "マニュアルの案が見つかりません",
 			}),
 		).toBeTruthy();
 	});

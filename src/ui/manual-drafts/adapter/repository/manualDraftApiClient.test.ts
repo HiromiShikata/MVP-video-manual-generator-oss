@@ -79,8 +79,8 @@ describe("manualDraftApiClient", () => {
 	});
 
 	it.each([
-		{ status: 404, message: "手順書の案が見つかりません" },
-		{ status: 403, message: "手順書の案が見つかりません" },
+		{ status: 404, message: "マニュアルの案が見つかりません" },
+		{ status: 403, message: "マニュアルの案が見つかりません" },
 		{ status: 429, message: "AI の利用上限に達しました" },
 		{
 			status: 500,

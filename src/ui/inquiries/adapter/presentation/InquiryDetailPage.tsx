@@ -94,7 +94,7 @@ export const InquiryDetailPage = ({
 						</div>
 					) : inquiry.status === "needsPersonReply" ? (
 						<p className="text-sm font-medium text-amber-900">
-							担当者の確認が必要です。根拠の手順書がないため、担当者が回答を書いてください。
+							担当者の確認が必要です。根拠のマニュアルがないため、担当者が回答を書いてください。
 						</p>
 					) : null}
 					{replyDrafts.map((draft) => (
