@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ManualPage } from "./index";
 
@@ -81,8 +87,11 @@ describe("manual page staging deviations", () => {
 	it("submits a five-second video edit when the recording is 150.05 seconds", async () => {
 		recordingDuration.seconds = 150.05;
 		const fetchMock = renderManual([detail(false)]);
-		fireEvent.click(await screen.findByRole("button", { name: "動画" }));
-		await screen.findByRole("heading", { name: "動画の編集" });
+		fireEvent.click(await screen.findByText("動画", { selector: "button" }));
+		const editHeading = await screen.findByText("動画の編集", {
+			selector: "h2",
+		});
+		const editor = within(editHeading.closest("section") as HTMLElement);
 		await waitFor(() => expect(readRecordingDurationMock).toHaveBeenCalled());
 		await waitFor(() =>
 			expect(
@@ -91,10 +100,10 @@ describe("manual page staging deviations", () => {
 		);
 
 		const video = screen.getByLabelText("手順の動画");
-		const startInput = screen.getByLabelText("開始");
-		const endInput = screen.getByLabelText("終了");
-		const deleteButton = screen.getByRole("button", { name: "削除" });
-		const instructButton = screen.getByRole("button", { name: "指示する" });
+		const startInput = editor.getByLabelText("開始");
+		const endInput = editor.getByLabelText("終了");
+		const deleteButton = editor.getByRole("button", { name: "削除" });
+		const instructButton = editor.getByRole("button", { name: "指示する" });
 		Object.defineProperty(video, "duration", {
 			configurable: true,
 			value: 150.05,

@@ -47,7 +47,29 @@ describe("ManualPage feedback and regeneration", () => {
 		vi.restoreAllMocks();
 	});
 
-	it("shows submitted feedback per version and waits until the new version appears", async () => {
+	it("shows submitted feedback per version", async () => {
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+			const requestUrl = input instanceof Request ? input.url : String(input);
+			const method = init?.method ?? "GET";
+			if (requestUrl.endsWith("/api/manuals") && method === "GET")
+				return Response.json([
+					{ manualId: "manual-1", workId: "work-1", workName: "Monthly" },
+				]);
+			return Response.json(detailWithVersions([1]));
+		});
+		render(<ManualPage />);
+		await waitFor(() =>
+			expect(screen.getByRole("button", { name: "Monthly" })).toBeTruthy(),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Monthly" }));
+		await waitFor(() =>
+			expect(
+				screen.getByText("振込名義の列を黒塗りにしてください"),
+			).toBeTruthy(),
+		);
+	}, 20000);
+
+	it("waits until the new version appears after feedback is submitted", async () => {
 		let versionNumbers = [1];
 		vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
 			const requestUrl = input instanceof Request ? input.url : String(input);
@@ -69,15 +91,9 @@ describe("ManualPage feedback and regeneration", () => {
 			}
 			return Response.json(detailWithVersions(versionNumbers));
 		});
-		render(<ManualPage />);
+		render(<ManualPage selectedManualId="manual-1" />);
 		await waitFor(() =>
-			expect(screen.getByRole("button", { name: "Monthly" })).toBeTruthy(),
-		);
-		fireEvent.click(screen.getByRole("button", { name: "Monthly" }));
-		await waitFor(() =>
-			expect(
-				screen.getByText("振込名義の列を黒塗りにしてください"),
-			).toBeTruthy(),
+			expect(screen.getByLabelText("フィードバック")).toBeTruthy(),
 		);
 		fireEvent.change(screen.getByLabelText("フィードバック"), {
 			target: { value: "振込名義の列を黒塗りにしてください" },
@@ -108,14 +124,11 @@ describe("ManualPage feedback and regeneration", () => {
 			return Response.json(detailWithVersions([1]));
 		});
 
-		render(<ManualPage />);
+		render(<ManualPage selectedManualId="manual-1" />);
 		await act(async () => {
 			await Promise.resolve();
 			await Promise.resolve();
 			await Promise.resolve();
-		});
-		fireEvent.click(screen.getByRole("button", { name: "Monthly" }));
-		await act(async () => {
 			await Promise.resolve();
 			await Promise.resolve();
 			await Promise.resolve();

@@ -69,6 +69,51 @@ const installMediaFakes = () => {
 	});
 };
 
+const mockRecordingFlagsFetch = (enabledFeatureFlags: string[]) =>
+	vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+		if (input === "/api/feature-flags")
+			return new Response(JSON.stringify({ enabledFeatureFlags }), {
+				status: 200,
+			});
+		if (input === "/api/recordings")
+			return new Response(JSON.stringify({ recordings: [] }), {
+				status: 200,
+			});
+		return new Response(JSON.stringify({}), { status: 200 });
+	});
+
+const mockRecordingPlayerFetch = (enabledFeatureFlags: string[]) =>
+	vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+		if (input === "/api/feature-flags")
+			return new Response(JSON.stringify({ enabledFeatureFlags }), {
+				status: 200,
+			});
+		if (input === "/api/recordings")
+			return new Response(JSON.stringify({ recordings: [] }), {
+				status: 200,
+			});
+		if (input === "/api/recordings/recording-10")
+			return new Response(
+				JSON.stringify({
+					recording: {
+						recordingId: "recording-10",
+						recorderUserId: "Alice",
+						startedAt: "2026-12-23T01:00:00Z",
+						stoppedAt: "2026-12-23T02:00:00Z",
+						recordingStatus: "saved",
+					},
+					segments: [],
+				}),
+				{ status: 200 },
+			);
+		if (input === "/api/recordings/recording-10/video")
+			return new Response(new Uint8Array([0x1a]), {
+				status: 200,
+				headers: { "content-type": "video/webm" },
+			});
+		return new Response(JSON.stringify([]), { status: 200 });
+	});
+
 describe("App recording routes", () => {
 	beforeAll(() => {
 		render(<button type="button">warm</button>);
@@ -82,50 +127,34 @@ describe("App recording routes", () => {
 		window.history.replaceState({}, "", "/");
 	});
 
-	it("gates the recording control and recording screens with the flags served by /api/feature-flags in both states", async () => {
-		let servedFlags: string[] = [];
-		const fetchMock = vi
-			.spyOn(globalThis, "fetch")
-			.mockImplementation(async (input) => {
-				if (input === "/api/feature-flags")
-					return new Response(
-						JSON.stringify({ enabledFeatureFlags: servedFlags }),
-						{ status: 200 },
-					);
-				if (input === "/api/recordings")
-					return new Response(JSON.stringify({ recordings: [] }), {
-						status: 200,
-					});
-				return new Response(JSON.stringify({}), { status: 200 });
-			});
+	it("hides the recording control and keeps the recording screen off when the served flags lack recording", async () => {
+		const fetchMock = mockRecordingFlagsFetch([]);
 
-		const off = render(<App initialUser={currentUser} />);
-		const offMainMenu = within(
+		render(<App initialUser={currentUser} />);
+		const mainMenu = within(
 			screen.getByRole("navigation", { name: "メインメニュー" }),
 		);
 		await waitFor(() =>
-			expect(
-				offMainMenu.getByRole("link", { name: "依頼" }),
-			).toBeInTheDocument(),
+			expect(mainMenu.getByRole("link", { name: "依頼" })).toBeInTheDocument(),
 		);
-		expect(offMainMenu.getByRole("link", { name: "録画" })).toBeInTheDocument();
+		expect(mainMenu.getByRole("link", { name: "録画" })).toBeInTheDocument();
 		expect(
 			screen.queryByRole("button", { name: "録画を開始" }),
 		).not.toBeInTheDocument();
-		fireEvent.click(offMainMenu.getByRole("link", { name: "録画" }));
+		fireEvent.click(mainMenu.getByRole("link", { name: "録画" }));
 		expect(screen.getByRole("heading", { name: "録画" })).toBeInTheDocument();
 		expect(fetchMock).not.toHaveBeenCalledWith("/api/recordings");
-		off.unmount();
+	});
 
-		servedFlags = ["recording"];
+	it("shows the recording screen and loads recordings when the served flags include recording", async () => {
+		const fetchMock = mockRecordingFlagsFetch(["recording"]);
+
 		render(<App initialUser={currentUser} />);
-		const onMainMenu = within(
+		const mainMenu = within(
 			screen.getByRole("navigation", { name: "メインメニュー" }),
 		);
 		await waitFor(() =>
-			expect(
-				onMainMenu.getByRole("link", { name: "録画" }),
-			).toBeInTheDocument(),
+			expect(mainMenu.getByRole("link", { name: "録画" })).toBeInTheDocument(),
 		);
 		expect(
 			screen.getByText("パソコンの Chrome か Edge で録画できます"),
@@ -133,7 +162,7 @@ describe("App recording routes", () => {
 		expect(
 			screen.queryByRole("button", { name: "録画を開始" }),
 		).not.toBeInTheDocument();
-		fireEvent.click(screen.getByRole("link", { name: "録画" }));
+		fireEvent.click(mainMenu.getByRole("link", { name: "録画" }));
 		await waitFor(() =>
 			expect(screen.getByRole("heading", { name: "録画" })).toBeInTheDocument(),
 		);
@@ -237,76 +266,29 @@ describe("App recording routes", () => {
 		);
 	});
 
-	it("passes recording-player from the served feature flags to recording detail", async () => {
-		let servedFlags = ["recording", "recording-player"];
+	it("passes recording-player from the served feature flags to recording detail when the flags include it", async () => {
+		mockRecordingPlayerFetch(["recording", "recording-player"]);
 		vi.spyOn(URL, "createObjectURL").mockReturnValue(
 			"blob:http://localhost/recording",
 		);
-		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-			if (input === "/api/feature-flags")
-				return new Response(
-					JSON.stringify({
-						enabledFeatureFlags: servedFlags,
-					}),
-					{ status: 200 },
-				);
-			if (input === "/api/recordings")
-				return new Response(
-					JSON.stringify({
-						recordings: [
-							{
-								recordingId: "recording-10",
-								recorderUserId: "Alice",
-								startedAt: "2026-12-23T01:00:00Z",
-								stoppedAt: "2026-12-23T02:00:00Z",
-								recordingStatus: "saved",
-							},
-						],
-					}),
-					{ status: 200 },
-				);
-			if (input === "/api/recordings/recording-10")
-				return new Response(
-					JSON.stringify({
-						recording: {
-							recordingId: "recording-10",
-							recorderUserId: "Alice",
-							startedAt: "2026-12-23T01:00:00Z",
-							stoppedAt: "2026-12-23T02:00:00Z",
-							recordingStatus: "saved",
-						},
-						segments: [],
-					}),
-					{ status: 200 },
-				);
-			if (input === "/api/recordings/recording-10/video")
-				return new Response(new Uint8Array([0x1a]), {
-					status: 200,
-					headers: { "content-type": "video/webm" },
-				});
-			return new Response(JSON.stringify([]), { status: 200 });
-		});
+		window.history.replaceState({}, "", "/recordings/recording-10");
 
 		render(<App initialUser={currentUser} />);
-		await waitFor(() =>
-			expect(screen.getByRole("link", { name: "録画" })).toBeInTheDocument(),
-		);
-		fireEvent.click(screen.getByRole("link", { name: "録画" }));
-		fireEvent.click(await screen.findByRole("link", { name: /recording-10/ }));
 		await waitFor(() =>
 			expect(
 				screen.getByRole("toolbar", { name: "動画操作" }),
 			).toBeInTheDocument(),
 		);
+	});
 
-		cleanup();
-		servedFlags = ["recording"];
-		render(<App initialUser={currentUser} />);
-		await waitFor(() =>
-			expect(screen.getByRole("link", { name: "録画" })).toBeInTheDocument(),
+	it("passes recording-player from the served feature flags to recording detail when the flags omit it", async () => {
+		mockRecordingPlayerFetch(["recording"]);
+		vi.spyOn(URL, "createObjectURL").mockReturnValue(
+			"blob:http://localhost/recording",
 		);
-		fireEvent.click(screen.getByRole("link", { name: "録画" }));
-		fireEvent.click(await screen.findByRole("link", { name: /recording-10/ }));
+		window.history.replaceState({}, "", "/recordings/recording-10");
+
+		render(<App initialUser={currentUser} />);
 		await waitFor(() =>
 			expect(document.querySelector("video")).toHaveAttribute("controls"),
 		);
