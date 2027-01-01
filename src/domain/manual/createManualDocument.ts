@@ -21,7 +21,7 @@ export type ManualDocument = {
 	completionCriteria: string;
 	steps: {
 		stepNumber: number;
-		heading?: string;
+		heading?: string | null;
 		instruction: string;
 		sceneRecordingId: RecordingId | null;
 		sceneRecordingOffsetSeconds: number | null;

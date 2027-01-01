@@ -2,7 +2,10 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { AppShell } from "../../../app-shell/AppShell";
 import type { CurrentUser } from "../../../currentUser";
 import { SkillDetailPage } from "./SkillDetailPage";
-import { skillDetailSamplePeople } from "./skillDetailSamples";
+import {
+	skillDetailSampleManual,
+	skillDetailSamplePeople,
+} from "./skillDetailSamples";
 
 const viewer: CurrentUser = {
 	userId: "user-takahashi",
@@ -36,11 +39,7 @@ const skillDetailPageInShellMeta = {
 				independentPersonCount={4}
 				referenceDurationSeconds={720}
 				durationLimitSeconds={1440}
-				manual={{
-					manualId: "manual-invoice",
-					manualVersionNumber: 3,
-					readPersonCount: 8,
-				}}
+				manual={skillDetailSampleManual}
 				works={[
 					{ workId: "work-register", workName: "請求書を登録する" },
 					{ workId: "work-receive", workName: "請求書の受領と登録" },

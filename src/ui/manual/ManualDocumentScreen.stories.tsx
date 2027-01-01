@@ -53,3 +53,29 @@ export const StepWithoutRecording = {
 		],
 	},
 };
+
+export const DocumentOnly = {
+	args: {
+		...Empty.args,
+		workName: "月次締め処理",
+		versionNumber: 1,
+		completionCriteria: "差し戻しがない",
+		documentOnly: true,
+		steps: [
+			{
+				stepNumber: 1,
+				heading: "注文番号を確かめる",
+				instruction: "注文番号の欄を最初に確かめる。",
+				sceneRecordingOffsetSeconds: null,
+				sceneImageUrl: null,
+			},
+			{
+				stepNumber: 2,
+				heading: "金額を照らし合わせる",
+				instruction: "請求書の金額と注文の金額が同じことを確かめる。",
+				sceneRecordingOffsetSeconds: null,
+				sceneImageUrl: null,
+			},
+		],
+	},
+};

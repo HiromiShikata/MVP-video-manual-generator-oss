@@ -121,6 +121,10 @@ export function ManualPage({
 		(summary) => summary.manualId === localSelectedManualId,
 	);
 	const sourceRecordingId = detail?.sourceRecordingIds[0] ?? null;
+	const documentSteps = detail?.document?.steps ?? [];
+	const documentOnly =
+		documentSteps.length > 0 &&
+		documentSteps.every((step) => step.sceneRecordingId === null);
 	const [recordingLength, setRecordingLength] = useState<{
 		recordingId: string;
 		durationSeconds: number;
@@ -288,8 +292,10 @@ export function ManualPage({
 							canChangeVoiceReuse={detail.canChangeVoiceReuse}
 							recordingDurationSeconds={recordingDurationSeconds}
 							prerequisites={detail.document?.prerequisites ?? []}
-							steps={(detail.document?.steps ?? []).map((step) => ({
+							documentOnly={documentOnly}
+							steps={documentSteps.map((step) => ({
 								stepNumber: step.stepNumber,
+								heading: documentOnly ? (step.heading ?? null) : null,
 								instruction: step.instruction,
 								sceneRecordingOffsetSeconds: step.sceneRecordingOffsetSeconds,
 								sceneImageUrl: step.sceneImageUrl ?? null,
@@ -298,22 +304,26 @@ export function ManualPage({
 							videoEditDraft={videoEditDraft}
 							workName={selectedSummary?.workName ?? ""}
 						/>
-						<ManualVideoPlayer
-							src={
-								latestVideoVersion === null
-									? null
-									: `/api/manuals/${encodeURIComponent(detail.manualId)}/versions/${latestVideoVersion.manualVersionNumber}/video`
-							}
-						/>
-						<EditedVideoRenderPanel
-							canRender={
-								sourceRecordingId !== null &&
-								detail.videoEditInstructions.length > 0
-							}
-							errorMessage={actionErrorMessage}
-							onRender={onRender}
-							status={renderStatus}
-						/>
+						{documentOnly ? null : (
+							<>
+								<ManualVideoPlayer
+									src={
+										latestVideoVersion === null
+											? null
+											: `/api/manuals/${encodeURIComponent(detail.manualId)}/versions/${latestVideoVersion.manualVersionNumber}/video`
+									}
+								/>
+								<EditedVideoRenderPanel
+									canRender={
+										sourceRecordingId !== null &&
+										detail.videoEditInstructions.length > 0
+									}
+									errorMessage={actionErrorMessage}
+									onRender={onRender}
+									status={renderStatus}
+								/>
+							</>
+						)}
 						<div
 							aria-hidden="true"
 							className="pointer-events-none absolute h-px w-px overflow-hidden opacity-0"

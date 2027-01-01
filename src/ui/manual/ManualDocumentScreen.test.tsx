@@ -181,4 +181,49 @@ describe("ManualDocumentScreen", () => {
 		voiceButton.click();
 		expect(onVoiceReuseChange).toHaveBeenCalledWith(true);
 	});
+
+	it("shows a document-only manual as headings and bodies without video parts", () => {
+		render(
+			<ManualDocumentScreen
+				{...properties()}
+				documentOnly
+				steps={[
+					{
+						stepNumber: 1,
+						heading: "取引一覧",
+						instruction: "取引一覧を開く",
+						sceneRecordingOffsetSeconds: null,
+						sceneImageUrl: null,
+					},
+				]}
+			/>,
+		);
+		expect(screen.getByRole("heading", { name: "取引一覧" })).toBeTruthy();
+		expect(screen.getByText("取引一覧を開く")).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "動画" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "本人の声" })).toBeNull();
+		expect(screen.queryByRole("heading", { name: "動画の編集" })).toBeNull();
+		expect(screen.queryByRole("figure")).toBeNull();
+		expect(
+			screen.getByRole("heading", { name: "フィードバック" }),
+		).toBeTruthy();
+	});
+
+	it("gives a step without a recording no scene box in a manual from a recording", () => {
+		render(
+			<ManualDocumentScreen
+				{...properties()}
+				steps={[
+					properties().steps[0],
+					{
+						stepNumber: 2,
+						instruction: "対象月を選ぶ",
+						sceneRecordingOffsetSeconds: null,
+						sceneImageUrl: null,
+					},
+				]}
+			/>,
+		);
+		expect(screen.getAllByRole("figure")).toHaveLength(1);
+	});
 });

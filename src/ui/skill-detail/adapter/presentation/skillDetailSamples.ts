@@ -1,4 +1,19 @@
-import type { SkillPersonPayload } from "../../../skill-map/domain/skillMapPayload";
+import type {
+	SkillDetailResponse,
+	SkillPersonPayload,
+} from "../../../skill-map/domain/skillMapPayload";
+
+export const skillDetailSampleManual: NonNullable<
+	SkillDetailResponse["manual"]
+> = {
+	manualId: "manual-invoice",
+	manualVersionNumber: 3,
+	readPersonCount: 8,
+	usageUserCount: 5,
+	usageCount: 12,
+	mostFrequentStuckStepNumber: 3,
+	mostFrequentStuckCount: 2,
+};
 
 const confirmedAssessment = (
 	skillLevel: 1 | 2 | 3 | 4,
@@ -64,3 +79,11 @@ export const skillDetailSamplePeople: SkillPersonPayload[] = [
 		nextRequirement: { kind: "recordOccurrences", remainingOccurrenceCount: 1 },
 	}),
 ];
+
+const manualUsageCounts = [3, 1, 0];
+
+export const skillDetailSamplePeopleWithManualUsage: SkillPersonPayload[] =
+	skillDetailSamplePeople.map((person, index) => ({
+		...person,
+		manualUsageCount: manualUsageCounts[index] ?? 0,
+	}));
