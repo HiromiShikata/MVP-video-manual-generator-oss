@@ -1,8 +1,5 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getPlatformProxy, type PlatformProxy } from "wrangler";
+import type { PlatformProxy } from "wrangler";
 import type {
 	ManualId,
 	ManualQuestionId,
@@ -28,12 +25,7 @@ import type { D1SkillDatabase } from "./D1SkillDatabase";
 import { D1SkillRepository } from "./D1SkillRepository";
 import { D1SkillSharingRequestRepository } from "./D1SkillSharingRequestRepository";
 import { D1SkillWorkOccurrenceRepository } from "./D1SkillWorkOccurrenceRepository";
-
-const persistDirectory = mkdtempSync(join(tmpdir(), "d1-skill-integration-"));
-const migrationsDirectory = join(process.cwd(), "migrations");
-const migrationFiles = readdirSync(migrationsDirectory)
-	.filter((fileName) => fileName.endsWith(".sql"))
-	.sort();
+import { createD1TestProxy } from "./testing/D1TestDatabase";
 
 type Proxy = PlatformProxy<{ DB: D1SkillDatabase }>;
 let proxy: Proxy;
@@ -61,17 +53,7 @@ const runSql = async (sql: string) => {
 };
 
 beforeAll(async () => {
-	proxy = await getPlatformProxy<{ DB: D1SkillDatabase }>({
-		environment: "staging",
-		persist: { path: persistDirectory },
-	});
-	await runSql(
-		migrationFiles
-			.map((migrationFile) =>
-				readFileSync(join(migrationsDirectory, migrationFile), "utf8"),
-			)
-			.join(";"),
-	);
+	proxy = await createD1TestProxy<{ DB: D1SkillDatabase }>();
 	await runSql(`
 		INSERT INTO tenants (tenant_id, tenant_name) VALUES ('${tenantId}', 'Tenant'), ('${otherTenantId}', 'Other');
 		INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES
@@ -97,7 +79,6 @@ beforeAll(async () => {
 
 afterAll(async () => {
 	await proxy.dispose();
-	rmSync(persistDirectory, { recursive: true, force: true });
 });
 
 const skillOf = (skillId: string, skillName: string): Skill => ({

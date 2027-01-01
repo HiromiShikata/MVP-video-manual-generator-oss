@@ -1,8 +1,5 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getPlatformProxy, type PlatformProxy } from "wrangler";
+import type { PlatformProxy } from "wrangler";
 import type { Inquiry } from "../../domain/inquiry/Inquiry";
 import type { InquiryReplyDraft } from "../../domain/inquiry/InquiryReplyDraft";
 import type {
@@ -15,15 +12,9 @@ import type {
 import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
 import type { D1Database } from "./D1Database";
 import { D1InquiryRepository } from "./D1InquiryRepository";
+import { createD1TestProxy } from "./testing/D1TestDatabase";
 
 const HOOK_TIMEOUT_MILLISECONDS = 120_000;
-
-const persistDirectory = mkdtempSync(join(tmpdir(), "d1-inquiry-integration-"));
-const migrationFiles = [
-	"0001_schema.sql",
-	"0003_manual.sql",
-	"0018_inquiry.sql",
-];
 
 type Proxy = PlatformProxy<{ DB: D1Database }>;
 let proxy: Proxy;
@@ -34,27 +25,7 @@ const user = "user-inquiry-1" as UserId;
 const askedAt = "2026-12-31T01:00:00.000Z" as UtcIso8601;
 
 beforeAll(async () => {
-	proxy = await getPlatformProxy<{ DB: D1Database }>({
-		environment: "staging",
-		persist: { path: persistDirectory },
-	});
-	const statements = migrationFiles.flatMap((file) =>
-		readFileSync(join(process.cwd(), "migrations", file), "utf8")
-			.split(";")
-			.map((statement) => statement.trim())
-			.filter((statement) => statement.length > 0),
-	);
-	const isPragma = (statement: string) => /^PRAGMA\b/i.test(statement);
-	for (const statement of statements.filter(isPragma))
-		await proxy.env.DB.prepare(statement).run();
-	const database = proxy.env.DB;
-	if (database.batch === undefined)
-		throw new Error("D1 batch is not available in the test database");
-	await database.batch(
-		statements
-			.filter((statement) => !isPragma(statement))
-			.map((statement) => database.prepare(statement)),
-	);
+	proxy = await createD1TestProxy<{ DB: D1Database }>();
 	for (const tenantId of [tenant, otherTenant])
 		await proxy.env.DB.prepare(
 			"INSERT INTO tenants (tenant_id, tenant_name) VALUES (?, ?)",
@@ -87,7 +58,6 @@ beforeAll(async () => {
 
 afterAll(async () => {
 	await proxy.dispose();
-	rmSync(persistDirectory, { recursive: true, force: true });
 }, HOOK_TIMEOUT_MILLISECONDS);
 
 const inquiry = (overrides: Partial<Inquiry>): Inquiry => ({

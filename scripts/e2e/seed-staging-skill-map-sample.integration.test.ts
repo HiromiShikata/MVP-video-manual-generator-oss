@@ -1,9 +1,7 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getPlatformProxy, type PlatformProxy } from "wrangler";
+import type { PlatformProxy } from "wrangler";
 import type { D1SkillDatabase } from "../../src/adapter/d1/D1SkillDatabase";
+import { createD1TestProxy } from "../../src/adapter/d1/testing/D1TestDatabase";
 import { hashPassword } from "../../src/domain/account/hashPassword";
 import { buildStagingSeedSqlChunks } from "./seed-staging-skill-map-sample";
 import {
@@ -14,10 +12,14 @@ import {
 type Proxy = PlatformProxy<{ DB: D1SkillDatabase }>;
 
 let proxy: Proxy;
-let persistDirectory: string;
-const migrationDirectory = join(process.cwd(), "migrations");
 const password = "integration-test-password-value-4c9d";
 const otherTenantId = "tenant-other-integration";
+let hashedPassword: Promise<string> | undefined;
+
+const hashPasswordOnce = (): Promise<string> => {
+	hashedPassword ??= hashPassword(password);
+	return hashedPassword;
+};
 
 const toStatements = (sql: string) =>
 	sql
@@ -72,20 +74,7 @@ const runSeedChunks = async (passwordHash: string) => {
 };
 
 beforeAll(async () => {
-	persistDirectory = mkdtempSync(join(tmpdir(), "staging-seed-integration-"));
-	proxy = await getPlatformProxy<{ DB: D1SkillDatabase }>({
-		environment: "staging",
-		persist: { path: persistDirectory },
-	});
-	const migrationStatements = readdirSync(migrationDirectory)
-		.filter((fileName) => fileName.endsWith(".sql"))
-		.sort()
-		.flatMap((migrationFile) =>
-			toStatements(
-				readFileSync(join(migrationDirectory, migrationFile), "utf8"),
-			),
-		);
-	await proxy.env.DB.batch(migrationStatements);
+	proxy = await createD1TestProxy<{ DB: D1SkillDatabase }>();
 	await proxy.env.DB.batch([
 		proxy.env.DB.prepare(
 			"INSERT INTO tenants (tenant_id, tenant_name) VALUES (?, ?)",
@@ -108,12 +97,11 @@ beforeAll(async () => {
 
 afterAll(async () => {
 	await proxy.dispose();
-	rmSync(persistDirectory, { recursive: true, force: true });
 });
 
 describe("staging sample seed against a local D1", () => {
 	it("gives the same sample rows on a second run and leaves another tenant unchanged", async () => {
-		const passwordHash = await hashPassword(password);
+		const passwordHash = await hashPasswordOnce();
 		const otherBefore = await snapshotOtherTenant();
 
 		await runSeedChunks(passwordHash);
@@ -135,7 +123,7 @@ describe("staging sample seed against a local D1", () => {
 	});
 
 	it("stores the hash of the given password and never the password itself", async () => {
-		const passwordHash = await hashPassword(password);
+		const passwordHash = await hashPasswordOnce();
 		await runSeedChunks(passwordHash);
 		const users = await snapshotRows("users");
 		const sampleUsers = users.filter((row) =>

@@ -17,6 +17,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'node-setup',
+          globalSetup: ['./src/adapter/d1/testing/D1TestDatabaseTemplate.ts'],
           environment: 'node',
           setupFiles: ['./src/testSetup.ts'],
           include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'scripts/**/*.test.ts'],
@@ -32,6 +33,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'node',
+          globalSetup: ['./src/adapter/d1/testing/D1TestDatabaseTemplate.ts'],
           include: ['src/**/*.integration.test.ts', 'src/adapter/**/*.test.ts'],
           environment: 'node',
         },

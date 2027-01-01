@@ -1,8 +1,5 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getPlatformProxy, type PlatformProxy } from "wrangler";
+import type { PlatformProxy } from "wrangler";
 import type { ManualUsage } from "../../domain/manual/ManualUsage";
 import type {
 	ManualId,
@@ -13,12 +10,7 @@ import type {
 import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
 import type { D1Database } from "./D1Database";
 import { D1ManualUsageRepository } from "./D1ManualUsageRepository";
-
-const persistDirectory = mkdtempSync(join(tmpdir(), "d1-manual-usage-"));
-const migrationsDirectory = join(process.cwd(), "migrations");
-const migrationFiles = readdirSync(migrationsDirectory)
-	.filter((fileName) => fileName.endsWith(".sql"))
-	.sort();
+import { createD1TestProxy } from "./testing/D1TestDatabase";
 
 type Proxy = PlatformProxy<{ DB: D1Database }>;
 let proxy: Proxy;
@@ -42,31 +34,8 @@ const runSql = async (sql: string) => {
 	);
 };
 
-const applyMigrations = async (database: D1Database, fileNames: string[]) => {
-	const statements = fileNames.flatMap((fileName) =>
-		readFileSync(join(migrationsDirectory, fileName), "utf8")
-			.split(";")
-			.map((part) => part.trim())
-			.filter((part) => part.length > 0),
-	);
-	const isPragma = (statement: string) => /^PRAGMA\b/i.test(statement);
-	for (const statement of statements.filter(isPragma))
-		await database.prepare(statement).run();
-	if (database.batch === undefined)
-		throw new Error("D1 batch is not available in the test database");
-	await database.batch(
-		statements
-			.filter((statement) => !isPragma(statement))
-			.map((statement) => database.prepare(statement)),
-	);
-};
-
 beforeAll(async () => {
-	proxy = await getPlatformProxy<{ DB: D1Database }>({
-		environment: "staging",
-		persist: { path: persistDirectory },
-	});
-	await applyMigrations(proxy.env.DB, migrationFiles);
+	proxy = await createD1TestProxy<{ DB: D1Database }>();
 	await runSql(`
 		INSERT INTO tenants (tenant_id, tenant_name) VALUES ('${tenantId}', 'Tenant'), ('${otherTenantId}', 'Other');
 		INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES
@@ -81,7 +50,6 @@ beforeAll(async () => {
 
 afterAll(async () => {
 	await proxy.dispose();
-	rmSync(persistDirectory, { recursive: true, force: true });
 });
 
 const usage = (

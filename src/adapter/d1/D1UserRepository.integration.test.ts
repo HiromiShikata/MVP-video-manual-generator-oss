@@ -1,37 +1,17 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getPlatformProxy, type PlatformProxy } from "wrangler";
+import type { PlatformProxy } from "wrangler";
 import type { User } from "../../domain/user/User";
 import type { D1Database } from "./D1Database";
 import type { D1Like } from "./D1Like";
 import type { D1SkillDatabase } from "./D1SkillDatabase";
 import { D1UserRepository } from "./D1UserRepository";
+import { createD1TestProxy } from "./testing/D1TestDatabase";
 
-const persistDirectory = mkdtempSync(join(tmpdir(), "d1-user-assignments-"));
 type Proxy = PlatformProxy<{ DB: D1Like }>;
 let proxy: Proxy;
 
-const applyMigration = async (fileName: string) => {
-	const sql = readFileSync(join(process.cwd(), "migrations", fileName), "utf8");
-	for (const statement of sql
-		.split(";")
-		.map((value) => value.trim())
-		.filter(Boolean))
-		await proxy.env.DB.prepare(statement).bind().run();
-};
-
 beforeAll(async () => {
-	proxy = await getPlatformProxy<{ DB: D1Like }>({
-		environment: "staging",
-		persist: { path: persistDirectory },
-	});
-	for (const fileName of readdirSync(
-		join(process.cwd(), "migrations"),
-	).sort()) {
-		if (fileName.endsWith(".sql")) await applyMigration(fileName);
-	}
+	proxy = await createD1TestProxy<{ DB: D1Like }>();
 	await proxy.env.DB.prepare(
 		"INSERT INTO tenants (tenant_id, tenant_name) VALUES (?, ?)",
 	)
@@ -61,7 +41,6 @@ beforeAll(async () => {
 
 afterAll(async () => {
 	await proxy.dispose();
-	rmSync(persistDirectory, { recursive: true, force: true });
 });
 
 describe("D1UserRepository user assignments against local D1", () => {

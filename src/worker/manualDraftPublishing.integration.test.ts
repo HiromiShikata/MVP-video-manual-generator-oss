@@ -1,9 +1,7 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getPlatformProxy, type PlatformProxy } from "wrangler";
+import type { PlatformProxy } from "wrangler";
 import type { D1Database, D1Statement } from "../adapter/d1/D1Database";
+import { createD1TestProxy } from "../adapter/d1/testing/D1TestDatabase";
 import type { User } from "../domain/user/User";
 import worker from "./index";
 
@@ -22,10 +20,6 @@ class FakeBucket {
 }
 
 type Proxy = PlatformProxy<{ DB: D1Database }>;
-const persistDirectory = mkdtempSync(
-	join(tmpdir(), "manual-publish-integration-"),
-);
-const migrationDirectory = join(process.cwd(), "migrations");
 let proxy: Proxy;
 const recordings = new FakeBucket();
 const viewer = (userId: string, tenantId = "tenant-1") =>
@@ -39,30 +33,6 @@ const viewer = (userId: string, tenantId = "tenant-1") =>
 		userOrganizations: [],
 		accountStatus: "active",
 	}) as unknown as User;
-
-const applyMigrations = async () => {
-	const statements = readdirSync(migrationDirectory)
-		.filter((fileName) => fileName.endsWith(".sql"))
-		.sort()
-		.flatMap((fileName) =>
-			readFileSync(join(migrationDirectory, fileName), "utf8")
-				.split(";")
-				.map((statement) => statement.trim())
-				.filter(Boolean),
-		);
-	const pragmaStatements = statements.filter((statement) =>
-		/^PRAGMA/i.test(statement),
-	);
-	for (const statement of pragmaStatements)
-		await proxy.env.DB.prepare(statement).run();
-	if (proxy.env.DB.batch === undefined)
-		throw new Error("D1 batch is unavailable");
-	await proxy.env.DB.batch(
-		statements
-			.filter((statement) => !/^PRAGMA/i.test(statement))
-			.map((statement) => proxy.env.DB.prepare(statement)),
-	);
-};
 
 const seed = async () => {
 	if (proxy.env.DB.batch === undefined)
@@ -215,17 +185,12 @@ const seed = async () => {
 };
 
 beforeAll(async () => {
-	proxy = await getPlatformProxy<{ DB: D1Database }>({
-		environment: "staging",
-		persist: { path: persistDirectory },
-	});
-	await applyMigrations();
+	proxy = await createD1TestProxy<{ DB: D1Database }>();
 	await seed();
 }, 120000);
 
 afterAll(async () => {
 	await proxy.dispose();
-	rmSync(persistDirectory, { recursive: true, force: true });
 });
 
 const call = (

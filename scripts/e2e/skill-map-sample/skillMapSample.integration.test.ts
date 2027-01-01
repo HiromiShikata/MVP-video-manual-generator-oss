@@ -1,9 +1,7 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getPlatformProxy, type PlatformProxy } from "wrangler";
+import type { PlatformProxy } from "wrangler";
 import type { D1SkillDatabase } from "../../../src/adapter/d1/D1SkillDatabase";
+import { createD1TestProxy } from "../../../src/adapter/d1/testing/D1TestDatabase";
 import { hashPassword } from "../../../src/domain/account/hashPassword";
 import type { User } from "../../../src/domain/user/User";
 import worker from "../../../src/worker/index";
@@ -30,31 +28,17 @@ const toStatements = (sql: string) =>
 		.map((part) => part.trim())
 		.filter((part) => part.length > 0)
 		.map((statement) => proxy.env.DB.prepare(statement));
-const persistDirectory = mkdtempSync(join(tmpdir(), "skill-map-sample-"));
-const migrationDirectory = join(process.cwd(), "migrations");
 
 beforeAll(async () => {
-	proxy = await getPlatformProxy<{ DB: D1SkillDatabase }>({
-		environment: "staging",
-		persist: { path: persistDirectory },
-	});
-	const migrationStatements = readdirSync(migrationDirectory)
-		.filter((fileName) => fileName.endsWith(".sql"))
-		.sort()
-		.flatMap((migrationFile) =>
-			toStatements(
-				readFileSync(join(migrationDirectory, migrationFile), "utf8"),
-			),
-		);
+	proxy = await createD1TestProxy<{ DB: D1SkillDatabase }>();
 	const passwordHash = await hashPassword(sampleLoginPassword);
 	const seedStatements =
 		buildSkillMapSampleSqlChunks(passwordHash).flatMap(toStatements);
-	await proxy.env.DB.batch([...migrationStatements, ...seedStatements]);
+	await proxy.env.DB.batch(seedStatements);
 });
 
 afterAll(async () => {
 	await proxy.dispose();
-	rmSync(persistDirectory, { recursive: true, force: true });
 });
 
 const supervisorViewer = {
