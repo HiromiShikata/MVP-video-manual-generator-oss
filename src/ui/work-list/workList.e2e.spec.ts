@@ -14,7 +14,7 @@ const logIn = async (page: Page) => {
 const openWorkSection = async (page: Page) => {
 	await page
 		.getByRole("navigation", { name: "メインメニュー" })
-		.getByRole("link", { name: "業務" })
+		.getByRole("link", { name: "業務", exact: true })
 		.click();
 };
 
