@@ -272,7 +272,10 @@ export function SkillMapPage({
 	onSelectSkill,
 }: SkillMapPageProps) {
 	return (
-		<section className="flex min-w-0 flex-col gap-4">
+		<section
+			lang="ja"
+			className="flex min-w-0 flex-col gap-4 [word-break:auto-phrase]"
+		>
 			<div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
 				<h1 className="text-2xl font-semibold">スキルマップ</h1>
 				{canExportProficiency ? (

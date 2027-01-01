@@ -57,7 +57,7 @@ function SkillName({ skill }: { skill: SkillEntry }) {
 		<div className="min-w-0">
 			<p className="break-words font-semibold">{skill.skillName}</p>
 			{skill.manual === null ? (
-				<p className="text-sm text-neutral-600">マニュアル なし</p>
+				<p className="text-base text-neutral-600">マニュアル なし</p>
 			) : null}
 		</div>
 	);
@@ -288,7 +288,10 @@ export function UserSkillsPage({
 	onSelfReport,
 }: UserSkillsPageProps) {
 	return (
-		<section className="flex min-w-0 flex-col gap-5">
+		<section
+			lang="ja"
+			className="flex min-w-0 flex-col gap-5 [word-break:auto-phrase]"
+		>
 			<div className="min-w-0">
 				<h1 className="text-2xl font-semibold">
 					{isViewer ? "自分のスキル" : `${userName} のスキル`}

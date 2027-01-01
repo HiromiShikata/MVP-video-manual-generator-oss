@@ -167,7 +167,7 @@ function PersonTable({
 								{canManageProficiency ? (
 									<Button
 										size="sm"
-										className="self-start text-sm"
+										className="self-start text-base"
 										variant="outline"
 										onClick={() => onConfirmLevel(person.userId)}
 									>
@@ -263,7 +263,10 @@ export function SkillDetailPage({
 }: SkillDetailPageProps) {
 	const readPersonCount = manual === null ? null : manual.readPersonCount;
 	return (
-		<section className="flex min-w-0 flex-col gap-5">
+		<section
+			lang="ja"
+			className="flex min-w-0 flex-col gap-5 [word-break:auto-phrase]"
+		>
 			<div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
 				<h1 className="min-w-0 break-words text-2xl font-semibold">
 					{skillName}
