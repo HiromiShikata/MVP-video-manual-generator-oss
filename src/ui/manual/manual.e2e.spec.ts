@@ -126,7 +126,9 @@ test("manual route follows the manual feature flag", async ({ page }) => {
 	).toHaveCount(0);
 });
 
-test("manual step image fills the width of the page", async ({ page }) => {
+test("manual step image fills the width of the page @flag-on", async ({
+	page,
+}) => {
 	await openE2EManual(page);
 	const stepImage = page.getByRole("img", { name: "操作手順" });
 	await expect(stepImage).toBeVisible();
@@ -141,7 +143,7 @@ test("manual step image fills the width of the page", async ({ page }) => {
 		.toBeGreaterThan(0);
 });
 
-test("本人の声の許可は保存され、再読み込みしても残り、戻すと外れる", async ({
+test("本人の声の許可は保存され、再読み込みしても残り、戻すと外れる @flag-on", async ({
 	page,
 }) => {
 	await openE2EManual(page);
@@ -174,7 +176,7 @@ test("本人の声の許可は保存され、再読み込みしても残り、�
 	);
 });
 
-test("編集した動画は本人の声を含み、マニュアル一覧に戻れる", async ({
+test("編集した動画は本人の声を含み、マニュアル一覧に戻れる @flag-on", async ({
 	page,
 }) => {
 	const recordingMetadataResponse = page.waitForResponse(
