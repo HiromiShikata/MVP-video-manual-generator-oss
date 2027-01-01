@@ -2,6 +2,11 @@ import { expect, type Page, test } from "@playwright/test";
 import { expectNoVisibleOverflow } from "../../../scripts/e2e/assert-no-visible-overflow";
 import { e2eDisplayName } from "../../e2e/loginFixture";
 
+const workNoteFlagOn = (process.env.E2E_FEATURE_FLAGS ?? "")
+	.split(",")
+	.map((name) => name.trim())
+	.includes("work-note");
+
 const logIn = async (page: Page) => {
 	await page.goto("/");
 	await expect(page.getByRole("banner")).toContainText(e2eDisplayName);
@@ -22,6 +27,13 @@ const assertNoOverflowAtBothWidths = async (page: Page) => {
 };
 
 test.describe("work notes with the work-note flag on @flag-on", () => {
+	test.beforeEach(() => {
+		test.skip(
+			!workNoteFlagOn,
+			"runs only when E2E_FEATURE_FLAGS lists work-note",
+		);
+	});
+
 	test("a user writes a note for a new work and sees it in the work list", async ({
 		page,
 	}) => {

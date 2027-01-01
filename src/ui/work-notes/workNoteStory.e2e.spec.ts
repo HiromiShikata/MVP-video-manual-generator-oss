@@ -9,6 +9,11 @@ import {
 	e2eWorkName,
 } from "../../e2e/loginFixture";
 
+const workNoteFlagOn = (process.env.E2E_FEATURE_FLAGS ?? "")
+	.split(",")
+	.map((name) => name.trim())
+	.includes("work-note");
+
 const noteText = "注文番号の欄を先に見ると、差し戻しが減る。";
 const editedStepBody = "注文番号の欄を最初に確かめる。";
 
@@ -71,6 +76,13 @@ test.use({
 
 test.describe
 	.serial("work note story with the work-note flag on @flag-on", () => {
+		test.beforeEach(() => {
+			test.skip(
+				!workNoteFlagOn,
+				"runs only when E2E_FEATURE_FLAGS lists work-note",
+			);
+		});
+
 		test("a person without any recording writes a voice note for a new work", async ({
 			browser,
 		}) => {

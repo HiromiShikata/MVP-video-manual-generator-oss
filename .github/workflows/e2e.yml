@@ -41,3 +41,45 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+  e2e-work-note:
+    name: e2e (work-note)
+    runs-on: ubuntu-latest
+    # Runs the flag-on browser suite with the work-note flag, in its own job so the flag-off and flag-on suites above stay unchanged.
+    timeout-minutes: 20
+    concurrency:
+      group: e2e-work-note-${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.31.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.1
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Build
+        run: pnpm run build
+      - name: Run end-to-end tests with the work-note feature flag on
+        env:
+          E2E_FEATURE_FLAGS: e2e-base,recording,manual,work-sharing,work-list,user-edit,settings,skill-map,bulk-upload,work-note
+        run: pnpm exec playwright test --grep-invert "@flag-off|@brand"
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-work-note
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
