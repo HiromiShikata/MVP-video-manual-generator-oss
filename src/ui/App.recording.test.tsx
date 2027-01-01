@@ -4,6 +4,7 @@ import {
 	render,
 	screen,
 	waitFor,
+	within,
 } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
@@ -99,22 +100,32 @@ describe("App recording routes", () => {
 			});
 
 		const off = render(<App initialUser={currentUser} />);
-		await waitFor(() =>
-			expect(screen.getByRole("link", { name: "依頼" })).toBeInTheDocument(),
+		const offMainMenu = within(
+			screen.getByRole("navigation", { name: "メインメニュー" }),
 		);
-		expect(screen.getByRole("link", { name: "録画" })).toBeInTheDocument();
+		await waitFor(() =>
+			expect(
+				offMainMenu.getByRole("link", { name: "依頼" }),
+			).toBeInTheDocument(),
+		);
+		expect(offMainMenu.getByRole("link", { name: "録画" })).toBeInTheDocument();
 		expect(
 			screen.queryByRole("button", { name: "録画を開始" }),
 		).not.toBeInTheDocument();
-		fireEvent.click(screen.getByRole("link", { name: "録画" }));
+		fireEvent.click(offMainMenu.getByRole("link", { name: "録画" }));
 		expect(screen.getByRole("heading", { name: "録画" })).toBeInTheDocument();
 		expect(fetchMock).not.toHaveBeenCalledWith("/api/recordings");
 		off.unmount();
 
 		servedFlags = ["recording"];
 		render(<App initialUser={currentUser} />);
+		const onMainMenu = within(
+			screen.getByRole("navigation", { name: "メインメニュー" }),
+		);
 		await waitFor(() =>
-			expect(screen.getByRole("link", { name: "録画" })).toBeInTheDocument(),
+			expect(
+				onMainMenu.getByRole("link", { name: "録画" }),
+			).toBeInTheDocument(),
 		);
 		expect(
 			screen.getByText("パソコンの Chrome か Edge で録画できます"),

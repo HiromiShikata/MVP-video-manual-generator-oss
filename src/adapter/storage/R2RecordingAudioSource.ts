@@ -19,6 +19,7 @@ type R2BucketLike = {
 const readRecordingAudio = async (
 	bucket: R2BucketLike,
 	recordingId: string,
+	segmentSequenceNumbers?: number[],
 ): Promise<RecordingSegmentAudio[]> => {
 	const prefix = recordingAudioObjectPrefix(recordingId as RecordingId);
 	const keys: string[] = [];
@@ -43,23 +44,33 @@ const readRecordingAudio = async (
 	});
 	sequences.sort((left, right) => left.sequence - right.sequence);
 	return Promise.all(
-		sequences.map(async ({ key, sequence }) => {
-			const object = await bucket.get(key);
-			if (object === null)
-				throw new Error(`Missing recording audio object: ${key}`);
-			return {
-				recordingId,
-				segmentSequenceNumber: sequence,
-				audioBytes: new Uint8Array(await object.arrayBuffer()),
-				audioMimeType: "audio/webm",
-			};
-		}),
+		sequences
+			.filter(
+				({ sequence }) =>
+					segmentSequenceNumbers === undefined ||
+					segmentSequenceNumbers.includes(sequence),
+			)
+			.map(async ({ key, sequence }) => {
+				const object = await bucket.get(key);
+				if (object === null)
+					throw new Error(`Missing recording audio object: ${key}`);
+				return {
+					recordingId,
+					segmentSequenceNumber: sequence,
+					audioBytes: new Uint8Array(await object.arrayBuffer()),
+					audioMimeType: "audio/webm",
+				};
+			}),
 	);
 };
 
 export const createR2RecordingAudioSource = (
 	bucket: unknown,
 ): RecordingAudioSource => ({
-	readRecordingSegments: (recordingId) =>
-		readRecordingAudio(bucket as R2BucketLike, recordingId),
+	readRecordingSegments: (recordingId, segmentSequenceNumbers) =>
+		readRecordingAudio(
+			bucket as R2BucketLike,
+			recordingId,
+			segmentSequenceNumbers,
+		),
 });

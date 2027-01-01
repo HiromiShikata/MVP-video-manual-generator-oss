@@ -4,6 +4,7 @@ import {
 	BULK_UPLOAD_FEATURE_FLAG,
 	EMPTY_STATE_FEATURE_FLAG,
 	MANUAL_FEATURE_FLAG,
+	MANUAL_STEP_SCENES_FEATURE_FLAG,
 	RECORDING_FEATURE_FLAG,
 	SETTINGS_FEATURE_FLAG,
 	SKILL_MAP_FEATURE_FLAG,
@@ -183,7 +184,12 @@ export function App({
 				}}
 				recordingControlSlot={
 					recordingFeatureEnabled ? (
-						<RecordingControlContainer currentUserId={user.userId} />
+						<RecordingControlContainer
+							currentUserId={user.userId}
+							stepScenesEnabled={enabledFeatureFlags.includes(
+								MANUAL_STEP_SCENES_FEATURE_FLAG,
+							)}
+						/>
 					) : null
 				}
 				settingsEnabled={settingsEnabled}
@@ -244,6 +250,9 @@ export function App({
 					<ManualPage
 						selectedManualId={activeDetailId}
 						onSelectManual={(manualId) => navigateTo("manuals", manualId)}
+						stepScenesEnabled={enabledFeatureFlags.includes(
+							MANUAL_STEP_SCENES_FEATURE_FLAG,
+						)}
 					/>
 				) : null}
 				{skillMapListShown ? (

@@ -29,6 +29,7 @@ import { consumeDailyOperation } from "../domain/usage/consumeDailyOperation";
 import {
 	BULK_UPLOAD_FEATURE_FLAG,
 	MANUAL_FEATURE_FLAG,
+	MANUAL_STEP_SCENES_FEATURE_FLAG,
 	RECORDING_FEATURE_FLAG,
 	SETTINGS_FEATURE_FLAG,
 	SKILL_MAP_FEATURE_FLAG,
@@ -55,6 +56,10 @@ const worker = {
 	): Promise<Response> {
 		const requestUrl = new URL(request.url);
 		const featureFlags = parseFeatureFlags(environment.FEATURE_FLAGS);
+		const stepScenesEnabled = isFeatureFlagEnabled(
+			featureFlags,
+			MANUAL_STEP_SCENES_FEATURE_FLAG,
+		);
 		if (
 			[
 				"/api/users/import",
@@ -184,7 +189,7 @@ const worker = {
 						featureFlags,
 						MANUAL_FEATURE_FLAG,
 					)
-						? createSharingEndManualGeneration(environment)
+						? createSharingEndManualGeneration(environment, stepScenesEnabled)
 						: undefined,
 				},
 				viewerResolver,
@@ -212,6 +217,7 @@ const worker = {
 						else void task;
 					},
 					featureFlags,
+					stepScenesEnabled,
 				}),
 			);
 			if (manualResponse !== null) return manualResponse;

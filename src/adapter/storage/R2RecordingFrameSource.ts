@@ -1,3 +1,5 @@
+import { firstOffsetPerBucket } from "../../domain/recording/frameSampling";
+import { recordingEncoding } from "../../domain/recording/recordingEncoding";
 import type { RecordingId } from "../../domain/shared/ids";
 import type {
 	RecordingFrame,
@@ -41,18 +43,26 @@ const readRecordingFrames = async (
 		return { key, offsetSeconds };
 	});
 	offsets.sort((left, right) => left.offsetSeconds - right.offsetSeconds);
+	const keptOffsets = new Set(
+		firstOffsetPerBucket(
+			offsets.map((offset) => offset.offsetSeconds),
+			recordingEncoding.analysisFrameBucketSeconds,
+		),
+	);
 	return Promise.all(
-		offsets.map(async ({ key, offsetSeconds }) => {
-			const object = await bucket.get(key);
-			if (object === null)
-				throw new Error(`Missing recording frame object: ${key}`);
-			return {
-				recordingId,
-				offsetSeconds,
-				imageBytes: new Uint8Array(await object.arrayBuffer()),
-				imageMimeType: "image/jpeg",
-			};
-		}),
+		offsets
+			.filter((offset) => keptOffsets.has(offset.offsetSeconds))
+			.map(async ({ key, offsetSeconds }) => {
+				const object = await bucket.get(key);
+				if (object === null)
+					throw new Error(`Missing recording frame object: ${key}`);
+				return {
+					recordingId,
+					offsetSeconds,
+					imageBytes: new Uint8Array(await object.arrayBuffer()),
+					imageMimeType: "image/jpeg",
+				};
+			}),
 	);
 };
 

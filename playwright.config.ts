@@ -1,5 +1,10 @@
 import { defineConfig, devices } from "@playwright/test";
+import { extendFeatureFlags } from "./scripts/e2e/extend-feature-flags";
 import { ownerStorageStatePath } from "./src/e2e/loginFixture";
+
+process.env.E2E_FEATURE_FLAGS = extendFeatureFlags(
+	process.env.E2E_FEATURE_FLAGS,
+);
 
 const port = Number(process.env.E2E_WORKER_PORT ?? 8787);
 const baseURL = `http://localhost:${port}`;
