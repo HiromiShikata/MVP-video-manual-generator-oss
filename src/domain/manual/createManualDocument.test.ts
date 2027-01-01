@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { ManualId, RecordingId } from "../shared/ids";
-import { createManualDocument } from "./createManualDocument";
+import {
+	createManualDocument,
+	type ManualDocument,
+} from "./createManualDocument";
 
 const manualId = "manual-1" as ManualId;
 const firstRecordingId = "recording-1" as RecordingId;
@@ -172,6 +175,41 @@ describe("createManualDocument", () => {
 					},
 				],
 			},
+		});
+	});
+
+	it("keeps a no-recording step nullable in the created document", () => {
+		const input = {
+			manualId,
+			manualVersionNumber: 1,
+			prerequisites: [],
+			completionCriteria: "Saved.",
+			steps: [
+				{
+					instruction: "Review the saved settings",
+					sceneRecordingId: null,
+					sceneRecordingOffsetSeconds: null,
+				},
+			],
+		};
+		const expectedDocument: ManualDocument = {
+			manualId,
+			manualVersionNumber: 1,
+			prerequisites: [],
+			completionCriteria: "Saved.",
+			steps: [
+				{
+					stepNumber: 1,
+					instruction: "Review the saved settings",
+					sceneRecordingId: null,
+					sceneRecordingOffsetSeconds: null,
+				},
+			],
+		};
+
+		expect(createManualDocument(input)).toEqual({
+			status: "ok",
+			document: expectedDocument,
 		});
 	});
 });
