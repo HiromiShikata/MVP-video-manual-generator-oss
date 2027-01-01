@@ -1,5 +1,6 @@
 import type { ManualDraftId, ManualId, TenantId } from "../shared/ids";
 import type { ManualDraft } from "./ManualDraft";
+import type { ManualDocument } from "./createManualDocument";
 
 export interface PublishedNoteBasedManualStep {
 	tenantId: TenantId;
@@ -11,6 +12,11 @@ export interface PublishedNoteBasedManualStep {
 }
 
 export interface ManualDraftRepository {
+	publishManualDraft?(input: {
+		draft: ManualDraft;
+		document: ManualDocument;
+		publishedAt: string;
+	}): Promise<{ manualId: ManualId; manualVersionNumber: number }>;
 	listPublishedNoteBasedManualSteps(input: {
 		tenantId: TenantId;
 	}): Promise<PublishedNoteBasedManualStep[]>;

@@ -1,5 +1,6 @@
 import type { D1Database } from "../adapter/d1/D1Database";
 import { D1ManualDraftRepository } from "../adapter/d1/D1ManualDraftRepository";
+import { createR2ManualDocumentStore } from "../adapter/r2/R2ManualDocumentStore";
 import { D1UsageCountRepository } from "../adapter/d1/D1UsageCountRepository";
 import type { ManualDraftEndpointDependencies } from "../adapter/endpoint/manualDraft/manualDraftEndpoint";
 import { OpenAiManualDraftWriter } from "../adapter/openai/OpenAiManualDraftWriter";
@@ -18,6 +19,7 @@ export const createManualDraftEndpointDependencies = (input: {
 	viewerResolver: (request: Request) => Promise<User | null>;
 	openAiApiKey: string;
 	openAiBaseUrl?: string;
+	recordingsBucket: unknown;
 	featureFlags?: ReadonlySet<string>;
 }): ManualDraftEndpointDependencies => {
 	const workNote = createWorkNoteEndpointDependencies({
@@ -43,7 +45,10 @@ export const createManualDraftEndpointDependencies = (input: {
 	return {
 		viewerResolver: input.viewerResolver,
 		manualDraft: {
-			manualDraftRepository: new D1ManualDraftRepository(input.database),
+			manualDraftRepository: new D1ManualDraftRepository(
+				input.database,
+				createR2ManualDocumentStore(input.recordingsBucket),
+			),
 			manualDraftWriter: new OpenAiManualDraftWriter({
 				apiKey: input.openAiApiKey,
 				fetch: (url, init) => fetch(url, init),

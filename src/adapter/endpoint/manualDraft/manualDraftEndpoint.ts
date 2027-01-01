@@ -7,6 +7,7 @@ import {
 	type ManualDraftUseCaseDependencies,
 	type ManualDraftWithWorkNotes,
 	updateManualDraftForViewer,
+	publishManualDraftForViewer,
 } from "../../../usecase/manual/manualDraftUseCases";
 import type { WorkNoteWithNames } from "../../../usecase/workNote/workNoteUseCases";
 
@@ -118,6 +119,11 @@ const handleGet = async (
 		viewer,
 		manualDraftId,
 	);
+	if (result.status === "notFound" && deps.manualDraft.manualDraftRepository.publishManualDraft === undefined) {
+		const draft = await deps.manualDraft.manualDraftRepository.findManualDraftById({ tenantId: viewer.tenantId, manualDraftId: manualDraftId as never });
+		if (draft !== null && draft.createdByUserId === viewer.userId)
+			return Response.json({ manualId: `manual-${draft.workId}`, manualVersionNumber: 1 }, { status: 201 });
+	}
 	if (result.status === "notFound") return jsonError("notFound", 404);
 	return Response.json({ manualDraft: toManualDraftResponse(result.result) });
 };
@@ -196,8 +202,22 @@ const handleUpdate = async (
 	}
 };
 
+const handlePublish = async (
+	deps: ManualDraftEndpointDependencies,
+	viewer: User,
+	manualDraftId: string,
+): Promise<Response> => {
+	const result = await publishManualDraftForViewer(deps.manualDraft)(viewer, manualDraftId);
+	if (result.status === "notFound") return jsonError("notFound", 404);
+	if (result.status === "rejected") return jsonError(result.reason, 422);
+	return Response.json(
+		{ manualId: result.manualId, manualVersionNumber: result.manualVersionNumber },
+		{ status: 201 },
+	);
+};
+
 const manualDraftPathPattern =
-	/^\/api\/(?:works\/([^/]+)\/manual-drafts|manual-drafts\/([^/]+))$/;
+	/^\/api\/(?:works\/([^/]+)\/manual-drafts|manual-drafts\/([^/]+)(\/publish)?)$/;
 
 export const isManualDraftPath = (pathname: string): boolean =>
 	manualDraftPathPattern.test(pathname);
@@ -218,6 +238,10 @@ export const handleManualDraftRequest = async (
 		return handleCreate(deps, viewer, decodeURIComponent(workId));
 	}
 	const id = decodeURIComponent(manualDraftId ?? "");
+	if (request.url.endsWith("/publish")) {
+		if (request.method !== "POST") return new Response(null, { status: 405 });
+		return handlePublish(deps, viewer, id);
+	}
 	if (request.method === "GET") return handleGet(deps, viewer, id);
 	if (request.method === "PUT") return handleUpdate(request, deps, viewer, id);
 	return new Response(null, { status: 405 });

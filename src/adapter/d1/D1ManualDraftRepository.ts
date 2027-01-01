@@ -15,11 +15,14 @@ import type {
 } from "../../domain/shared/ids";
 import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
 import type { D1Database } from "./D1Database";
+import { runBatch } from "./D1Database";
+import type { ManualDocumentStore } from "../../usecase/manual/manualPorts";
+import type { ManualDocument } from "../../domain/manual/createManualDocument";
 
 type Row = Record<string, unknown>;
 
 const DRAFT_COLUMNS =
-	"manual_draft_id, tenant_id, work_id, created_by_user_id, created_at, published_at, prerequisites, completion_criteria";
+	"manual_draft_id, tenant_id, work_id, created_by_user_id, created_at, published_at, published_manual_id, published_manual_version_number, prerequisites, completion_criteria";
 
 const parseStringArray = (value: unknown): string[] => {
 	if (typeof value !== "string") throw new Error("expected a JSON text column");
@@ -33,7 +36,7 @@ const parseStringArray = (value: unknown): string[] => {
 };
 
 export class D1ManualDraftRepository implements ManualDraftRepository {
-	constructor(private readonly database: D1Database) {}
+	constructor(private readonly database: D1Database, private readonly documentStore?: ManualDocumentStore) {}
 
 	async listPublishedNoteBasedManualSteps(input: {
 		tenantId: TenantId;
@@ -85,12 +88,45 @@ export class D1ManualDraftRepository implements ManualDraftRepository {
 		return row === null ? null : this.hydrate(row);
 	}
 
+	async publishManualDraft(input: {
+		draft: ManualDraft;
+		document: ManualDocument;
+		publishedAt: string;
+	}): Promise<{ manualId: ManualId; manualVersionNumber: number }> {
+		const existing = await this.database.prepare(
+			"SELECT published_manual_id, published_manual_version_number FROM manual_drafts WHERE manual_draft_id = ? AND published_at IS NOT NULL",
+		).bind(input.draft.manualDraftId).first<Row>();
+		if (existing !== null)
+			return { manualId: existing.published_manual_id as ManualId, manualVersionNumber: existing.published_manual_version_number as number };
+		const manualId = `manual-${input.draft.workId}` as ManualId;
+		const versionRows = await this.database.prepare(
+			"SELECT manual_version_number, created_at, artifact_kinds FROM manual_versions WHERE manual_id = ? ORDER BY manual_version_number",
+		).bind(manualId).all<{ manual_version_number: number; created_at: string; artifact_kinds: string }>();
+		const manualVersionNumber = versionRows.results.length === 0 ? 1 : Math.max(...versionRows.results.map((row) => row.manual_version_number)) + 1;
+		if (this.documentStore === undefined) throw new Error("manual document store is required");
+		await this.documentStore.saveManualDocument({ manualId, manualVersionNumber, document: input.document });
+		const statements = [
+			this.database.prepare("INSERT OR IGNORE INTO manuals (manual_id, work_id, voice_reuse_allowed) VALUES (?, ?, 0)").bind(manualId, input.draft.workId),
+			this.database.prepare("INSERT INTO manual_versions (manual_id, manual_version_number, created_at, artifact_kinds) VALUES (?, ?, ?, ?)").bind(manualId, manualVersionNumber, input.publishedAt, JSON.stringify(["document"])),
+			...input.draft.steps.flatMap((step) => step.citedWorkNoteIds.map((workNoteId) => this.database.prepare("INSERT INTO manual_version_work_notes (manual_id, manual_version_number, work_note_id) VALUES (?, ?, ?)").bind(manualId, manualVersionNumber, workNoteId))),
+			this.database.prepare("UPDATE manual_drafts SET published_at = ?, published_manual_id = ?, published_manual_version_number = ? WHERE manual_draft_id = ? AND published_at IS NULL").bind(input.publishedAt, manualId, manualVersionNumber, input.draft.manualDraftId),
+		];
+		try {
+			await runBatch(this.database, statements);
+		} catch {
+			const published = await this.database.prepare("SELECT published_manual_id, published_manual_version_number FROM manual_drafts WHERE manual_draft_id = ? AND published_at IS NOT NULL").bind(input.draft.manualDraftId).first<Row>();
+			if (published !== null) return { manualId: published.published_manual_id as ManualId, manualVersionNumber: published.published_manual_version_number as number };
+			throw new Error("manual draft publishing failed");
+		}
+		return { manualId, manualVersionNumber };
+	}
+
 	async saveManualDraft(input: { manualDraft: ManualDraft }): Promise<void> {
 		const draft = input.manualDraft;
 		await this.database
 			.prepare(
 				`INSERT INTO manual_drafts (${DRAFT_COLUMNS})
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				ON CONFLICT (manual_draft_id) DO UPDATE SET
 					prerequisites = excluded.prerequisites,
 					completion_criteria = excluded.completion_criteria`,
@@ -102,6 +138,8 @@ export class D1ManualDraftRepository implements ManualDraftRepository {
 				draft.createdByUserId,
 				draft.createdAt,
 				draft.publishedAt,
+				draft.publishedManualId ?? null,
+				draft.publishedManualVersionNumber ?? null,
 				JSON.stringify(draft.prerequisites),
 				JSON.stringify(draft.completionCriteria),
 			)
@@ -174,6 +212,8 @@ export class D1ManualDraftRepository implements ManualDraftRepository {
 			createdByUserId: row.created_by_user_id as UserId,
 			createdAt: row.created_at as UtcIso8601,
 			publishedAt: (row.published_at as UtcIso8601 | null) ?? null,
+			publishedManualId: row.published_manual_id as ManualId | undefined,
+			publishedManualVersionNumber: row.published_manual_version_number as number | undefined,
 			prerequisites: parseStringArray(row.prerequisites),
 			steps,
 			completionCriteria: parseStringArray(row.completion_criteria),

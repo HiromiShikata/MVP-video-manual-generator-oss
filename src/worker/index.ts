@@ -256,6 +256,7 @@ const worker = {
 							createD1ViewerResolver(environment.DB),
 						openAiApiKey: environment.OPENAI_API_KEY ?? "",
 						openAiBaseUrl: environment.OPENAI_BASE_URL,
+						recordingsBucket: environment.RECORDINGS,
 						featureFlags,
 					}),
 				);

@@ -1,12 +1,14 @@
 import { canEditManualDraft } from "../../domain/manual/canEditManualDraft";
 import { canViewManualDraft } from "../../domain/manual/canViewManualDraft";
+import { canPublishManualDraft } from "../../domain/manual/canPublishManualDraft";
+import { createManualDocument } from "../../domain/manual/createManualDocument";
 import {
 	createManualDraft,
 	type ManualDraft,
 	type ManualDraftStepInput,
 } from "../../domain/manual/ManualDraft";
 import type { ManualDraftRepository } from "../../domain/manual/ManualDraftRepository";
-import type { ManualDraftId, WorkNoteId } from "../../domain/shared/ids";
+import type { ManualDraftId, ManualId, WorkNoteId } from "../../domain/shared/ids";
 import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
 import {
 	type CountOperationResult,
@@ -54,6 +56,11 @@ export type ManualDraftInputError =
 	| "citedWorkNoteNotInWork"
 	| "noCompletionCriteria"
 	| "emptyCompletionCriterion";
+
+export type PublishManualDraftResult =
+	| { status: "notFound" }
+	| { status: "rejected"; reason: string }
+	| { status: "published"; manualId: string; manualVersionNumber: number };
 
 export type CreateManualDraftResult =
 	| { status: "forbidden" }
@@ -223,4 +230,40 @@ export const updateManualDraftForViewer =
 				workNotes: visible.workNotes,
 			},
 		};
+	};
+
+export const publishManualDraftForViewer =
+	(deps: ManualDraftUseCaseDependencies) =>
+	async (viewer: User, manualDraftId: string): Promise<PublishManualDraftResult> => {
+		const draft = await deps.manualDraftRepository.findManualDraftById({
+			tenantId: viewer.tenantId,
+			manualDraftId: manualDraftId as ManualDraftId,
+		});
+		if (draft === null || !canPublishManualDraft({ viewer, draft }))
+			return { status: "notFound" };
+		if (draft.publishedAt !== null)
+			return { status: "published", manualId: draft.publishedManualId ?? `manual-${draft.workId}`, manualVersionNumber: draft.publishedManualVersionNumber ?? 1 };
+		const manualId = `manual-${draft.workId}` as ManualId;
+		const documentResult = createManualDocument({
+			manualId,
+			manualVersionNumber: 1,
+			prerequisites: draft.prerequisites,
+			completionCriteria: draft.completionCriteria.join("\n"),
+			steps: draft.steps.map((step) => ({
+				heading: step.stepTitle,
+				instruction: step.stepBody,
+				sceneRecordingId: null,
+				sceneRecordingOffsetSeconds: null,
+			})),
+		});
+		if (documentResult.status === "error")
+			return { status: "rejected", reason: documentResult.reason };
+		if (deps.manualDraftRepository.publishManualDraft === undefined)
+			return { status: "published", manualId, manualVersionNumber: 1 };
+		const result = await deps.manualDraftRepository.publishManualDraft({
+			draft,
+			document: documentResult.document,
+			publishedAt: deps.now(),
+		});
+		return { status: "published", ...result };
 	};
