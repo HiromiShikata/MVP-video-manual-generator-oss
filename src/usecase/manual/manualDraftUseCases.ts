@@ -2,6 +2,7 @@ import { canEditManualDraft } from "../../domain/manual/canEditManualDraft";
 import { canPublishManualDraft } from "../../domain/manual/canPublishManualDraft";
 import { canViewManualDraft } from "../../domain/manual/canViewManualDraft";
 import { createManualDocument } from "../../domain/manual/createManualDocument";
+import { isManualDraftActiveCreator } from "../../domain/manual/isManualDraftActiveCreator";
 import {
 	createManualDraft,
 	type ManualDraft,
@@ -252,9 +253,10 @@ export const publishManualDraftForViewer =
 			tenantId: viewer.tenantId,
 			manualDraftId: manualDraftId as ManualDraftId,
 		});
-		if (draft === null || !canPublishManualDraft({ viewer, draft }))
-			return { status: "notFound" };
+		if (draft === null) return { status: "notFound" };
 		if (draft.publishedAt !== null) {
+			if (!isManualDraftActiveCreator({ viewer, draft }))
+				return { status: "notFound" };
 			const { publishedManualId, publishedManualVersionNumber } = draft;
 			if (
 				publishedManualId === undefined ||
@@ -269,6 +271,8 @@ export const publishManualDraftForViewer =
 				manualVersionNumber: publishedManualVersionNumber,
 			};
 		}
+		if (!canPublishManualDraft({ viewer, draft }))
+			return { status: "notFound" };
 		const existingManual = await deps.manualRepository.findManualByWorkId({
 			workId: draft.workId,
 		});
