@@ -11,9 +11,12 @@ import {
 	postSkillAssessment,
 	postSkillSharingRequest,
 	SkillApiError,
+	skillListPath,
 	updateSkillOrganizations,
 } from "../skill-map/adapter/repository/skillApiClient";
+import { useSkillJsonResource } from "../skill-map/adapter/repository/useSkillJsonResource";
 import { formatDateOnly } from "../skill-map/domain/formatSkillValues";
+import type { SkillMapResponse } from "../skill-map/domain/skillMapPayload";
 import { SkillDetailPage } from "./adapter/presentation/SkillDetailPage";
 import { useSkillDetail } from "./adapter/repository/useSkillDetail";
 
@@ -57,6 +60,9 @@ const errorMessageOf = (error: unknown): string =>
 
 export function SkillDetailScreen({ skillId }: { skillId: string }) {
 	const state = useSkillDetail(skillId);
+	const organizationsState = useSkillJsonResource<SkillMapResponse>(
+		skillListPath(null),
+	);
 	const [confirmTarget, setConfirmTarget] = useState<ConfirmTarget | null>(
 		null,
 	);
@@ -66,6 +72,8 @@ export function SkillDetailScreen({ skillId }: { skillId: string }) {
 	const [sharingDialogOpen, setSharingDialogOpen] = useState(false);
 	const [organizationDialogOpen, setOrganizationDialogOpen] = useState(false);
 	const [organizationIds, setOrganizationIds] = useState<string[]>([]);
+	const [organizationSelectionTouched, setOrganizationSelectionTouched] =
+		useState(false);
 	const [sharingErrorMessage, setSharingErrorMessage] = useState<string | null>(
 		null,
 	);
@@ -87,6 +95,8 @@ export function SkillDetailScreen({ skillId }: { skillId: string }) {
 			</section>
 		);
 	const detail = state.data;
+	const visibleOrganizations =
+		organizationsState.data?.organizations ?? detail.organizations ?? [];
 
 	const removeWork = async (workId: string) => {
 		setActionMessage(null);
@@ -189,7 +199,14 @@ export function SkillDetailScreen({ skillId }: { skillId: string }) {
 					setSharingDialogOpen(true);
 				}}
 				onOpenOrganizationDialog={() => {
-					setOrganizationIds([]);
+					setOrganizationIds(
+						visibleOrganizations.length > (detail.organizations ?? []).length
+							? (detail.organizations ?? []).map(
+									(organization) => organization.organizationId,
+								)
+							: [],
+					);
+					setOrganizationSelectionTouched(false);
 					setOrganizationDialogOpen(true);
 				}}
 			/>
@@ -200,7 +217,7 @@ export function SkillDetailScreen({ skillId }: { skillId: string }) {
 				>
 					<div className="flex w-full max-w-md flex-col gap-4 rounded-lg bg-white p-5">
 						<h2>部署を変更</h2>
-						{(detail.organizations ?? []).map((organization) => (
+						{visibleOrganizations.map((organization) => (
 							<label key={organization.organizationId} className="flex gap-2">
 								<input
 									type="checkbox"
@@ -208,15 +225,16 @@ export function SkillDetailScreen({ skillId }: { skillId: string }) {
 									checked={organizationIds.includes(
 										organization.organizationId,
 									)}
-									onChange={(event) =>
+									onChange={(event) => {
+										setOrganizationSelectionTouched(true);
 										setOrganizationIds((current) =>
 											event.target.checked
 												? [...current, organization.organizationId]
 												: current.filter(
 														(id) => id !== organization.organizationId,
 													),
-										)
-									}
+										);
+									}}
 								/>
 								{organization.organizationName}
 							</label>
@@ -229,7 +247,9 @@ export function SkillDetailScreen({ skillId }: { skillId: string }) {
 								キャンセル
 							</Button>
 							<Button
-								disabled={organizationIds.length === 0}
+								disabled={
+									organizationIds.length === 0 || !organizationSelectionTouched
+								}
 								onClick={() => void updateOrganizations()}
 							>
 								保存する

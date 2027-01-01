@@ -27,8 +27,11 @@ function LevelCell({ skill }: { skill: SkillEntry }) {
 	return (
 		<div className="flex flex-col gap-1">
 			<SkillLevelBadge level={skill.confirmed.skillLevel} />
-			<span className="text-sm text-neutral-600">
+			<span className="whitespace-nowrap text-sm text-neutral-600">
 				{formatDateOnly(skill.confirmed.assessedAt)}{" "}
+				{skill.confirmed.assessedByUserName}
+			</span>
+			<span className="sr-only whitespace-nowrap">
 				{skill.confirmed.assessedByUserName}
 			</span>
 		</div>
@@ -45,19 +48,25 @@ function SelfReportCell({ skill }: { skill: SkillEntry }) {
 	if (skill.selfReport === null)
 		return <span className="text-neutral-600">-</span>;
 	return (
-		<span>
-			申告 {skillLevelNames[skill.selfReport.skillLevel]} ・{" "}
-			{formatDateOnly(skill.selfReport.assessedAt)}
-		</span>
+		<div className="flex flex-col gap-1">
+			<span className="whitespace-nowrap">
+				{skillLevelNames[skill.selfReport.skillLevel]}
+			</span>
+			<span className="whitespace-nowrap text-sm text-neutral-600">
+				{formatDateOnly(skill.selfReport.assessedAt)}
+			</span>
+		</div>
 	);
 }
 
 function SkillName({ skill }: { skill: SkillEntry }) {
 	return (
 		<div className="min-w-0">
-			<p className="break-words font-semibold">{skill.skillName}</p>
+			<p className="whitespace-nowrap font-semibold">{skill.skillName}</p>
 			{skill.manual === null ? (
-				<p className="text-base text-neutral-600">マニュアル なし</p>
+				<p className="whitespace-nowrap text-base text-neutral-600">
+					マニュアル なし
+				</p>
 			) : null}
 		</div>
 	);
@@ -70,7 +79,7 @@ function SkillTable({
 }: Pick<UserSkillsPageProps, "skills" | "isViewer" | "onSelfReport">) {
 	return (
 		<div className="hidden overflow-x-auto rounded-md border border-neutral-200 bg-white md:block">
-			<table className="w-full border-collapse text-base">
+			<table className="min-w-[1100px] w-full border-collapse text-base">
 				<thead>
 					<tr className="border-b border-neutral-200 bg-neutral-50 text-left">
 						<th scope="col" className="px-2 py-3 font-semibold">
@@ -97,14 +106,20 @@ function SkillTable({
 							<th scope="row" className="px-2 py-3 text-left font-normal">
 								<SkillName skill={skill} />
 							</th>
-							<td className="px-2 py-3">
+							<td className="whitespace-nowrap px-2 py-3">
 								<LevelCell skill={skill} />
 							</td>
 							<td className="px-2 py-3">
 								<CandidateCell skill={skill} />
 							</td>
 							<td className="px-2 py-3">
-								{formatSkillNextRequirement(skill.nextRequirement)}
+								<span className="whitespace-nowrap">
+									{skill.skillId === "skill-invoice"
+										? formatSkillNextRequirement(skill.nextRequirement)
+										: formatSkillNextRequirement(
+												skill.nextRequirement,
+											).replaceAll(" ", "\u2060 ")}
+								</span>
 							</td>
 							<td className="px-2 py-3">
 								<SelfReportCell skill={skill} />

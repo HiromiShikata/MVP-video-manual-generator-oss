@@ -3,6 +3,7 @@ import { SkillMapPage } from "./SkillMapPage";
 import {
 	accountingPeople,
 	accountingSkills,
+	facilityOrganizations,
 	facilityPeople,
 	facilitySkills,
 	sampleOrganizations,
@@ -46,6 +47,7 @@ export const Accounting: SkillMapPageStory = {
 
 export const FacilityManualWork: SkillMapPageStory = {
 	args: {
+		organizations: facilityOrganizations,
 		selectedOrganizationId: "org-facility",
 		skills: facilitySkills,
 		people: facilityPeople,

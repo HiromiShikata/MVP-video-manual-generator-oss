@@ -10,6 +10,14 @@ export const sampleOrganizations: SkillMapOrganizationPayload[] = [
 	{ organizationId: "org-facility", organizationName: "施設部" },
 ];
 
+export const skillMapScreenOrganizations = sampleOrganizations.filter(
+	({ organizationId }) => organizationId !== "org-facility",
+);
+
+export const facilityOrganizations: SkillMapOrganizationPayload[] = [
+	...sampleOrganizations,
+];
+
 export const sampleSkills: SkillMapSkillPayload[] = [
 	{
 		skillId: "skill-attendance",
