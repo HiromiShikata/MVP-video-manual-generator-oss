@@ -237,7 +237,7 @@ function SkillMapCards({
 							<span className="ml-1">名</span>
 						</span>
 					</div>
-					<p className="text-sm text-neutral-600">
+					<p className="py-2 text-sm text-neutral-600">
 						マニュアル {skill.manual === null ? "なし" : "あり"}
 					</p>
 					<ul className="mt-2 flex flex-col">

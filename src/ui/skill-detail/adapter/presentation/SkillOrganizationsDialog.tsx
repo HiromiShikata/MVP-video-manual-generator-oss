@@ -37,6 +37,7 @@ export function SkillOrganizationsDialog({
 								checked={selectedOrganizationIds.includes(
 									organization.organizationId,
 								)}
+								className="size-4 accent-action"
 								onChange={(event) =>
 									onToggle(organization.organizationId, event.target.checked)
 								}

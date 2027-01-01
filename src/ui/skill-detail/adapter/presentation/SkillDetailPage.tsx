@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Button } from "../../../../components/ui/button";
 import { Card } from "../../../../components/ui/card";
 import { SkillLevelBadge } from "../../../skill-map/adapter/presentation/SkillLevelBadge";
@@ -33,18 +34,23 @@ function Metric({
 	label,
 	value,
 	unit,
+	action,
 }: {
 	label: string;
 	value: string;
 	unit: string;
+	action?: ReactNode;
 }) {
 	return (
-		<div className="flex flex-row items-baseline justify-between gap-3 rounded-md border border-neutral-200 bg-white px-4 py-3 md:flex-col md:justify-start md:gap-1 md:p-4">
-			<span className="text-sm text-neutral-600">{label}</span>
-			<span className="text-sm font-semibold">
-				<span className="text-2xl">{value}</span>
-				{unit === "" ? null : <span className="ml-1">{unit}</span>}
-			</span>
+		<div className="flex min-w-0 flex-row items-baseline justify-between gap-3 rounded-md border border-neutral-200 bg-white px-4 py-3 md:flex-col md:items-stretch md:justify-start md:gap-1 md:p-4">
+			<span className="shrink-0 text-sm text-neutral-600">{label}</span>
+			<div className="flex min-w-0 flex-wrap items-baseline justify-end gap-2 md:justify-start">
+				<span className="min-w-0 break-words text-sm font-semibold">
+					<span className="text-2xl">{value}</span>
+					{unit === "" ? null : <span className="ml-1">{unit}</span>}
+				</span>
+				{action}
+			</div>
 		</div>
 	);
 }
@@ -54,15 +60,28 @@ function Summary({
 	manual,
 	readPersonCount,
 	organizationNames,
+	onOpenOrganizationDialog,
 }: {
 	organizationNames: string;
 	independentPersonCount: number;
 	manual: SkillDetailPageProps["manual"];
 	readPersonCount: number | null;
+	onOpenOrganizationDialog?: () => void;
 }) {
 	return (
 		<dl className="flex flex-col gap-2 md:grid md:grid-cols-4 md:gap-3">
-			<Metric label="部署" value={organizationNames} unit="" />
+			<Metric
+				label="部署"
+				value={organizationNames}
+				unit=""
+				action={
+					onOpenOrganizationDialog ? (
+						<Button variant="outline" onClick={onOpenOrganizationDialog}>
+							部署を変更
+						</Button>
+					) : null
+				}
+			/>
 			<Metric
 				label="一人でできる人"
 				value={String(independentPersonCount)}
@@ -284,12 +303,10 @@ export function SkillDetailPage({
 				independentPersonCount={independentPersonCount}
 				manual={manual}
 				readPersonCount={readPersonCount}
+				onOpenOrganizationDialog={
+					canManageProficiency ? onOpenOrganizationDialog : undefined
+				}
 			/>
-			{canManageProficiency && onOpenOrganizationDialog ? (
-				<Button variant="outline" onClick={onOpenOrganizationDialog}>
-					部署を変更
-				</Button>
-			) : null}
 			<div className="flex min-w-0 flex-wrap items-center gap-3 rounded-md border border-neutral-200 bg-white p-4">
 				<span className="text-sm text-neutral-600">まとめた業務</span>
 				{works.length === 0 ? (

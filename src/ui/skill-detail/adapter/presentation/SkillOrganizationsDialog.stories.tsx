@@ -4,6 +4,12 @@ import { SkillOrganizationsDialog } from "./SkillOrganizationsDialog";
 const meta = {
 	title: "skill-detail/SkillOrganizationsDialog",
 	component: SkillOrganizationsDialog,
+	decorators: [
+		(Story) => {
+			document.documentElement.dataset.brand = "on";
+			return <Story />;
+		},
+	],
 	args: {
 		organizations: [
 			{ organizationId: "general", organizationName: "総務部" },

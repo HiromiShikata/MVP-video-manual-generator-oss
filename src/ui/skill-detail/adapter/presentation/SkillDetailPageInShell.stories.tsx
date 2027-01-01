@@ -53,6 +53,7 @@ const skillDetailPageInShellMeta = {
 				onRemoveWork={() => {}}
 				onConfirmLevel={() => {}}
 				onOpenSharingRequest={() => {}}
+				onOpenOrganizationDialog={() => {}}
 			/>
 		),
 	},

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useEffect, useRef } from "react";
 import { CURRENT_PRODUCT_NAME } from "../brand/brand";
 import type { CurrentUser } from "../currentUser";
 import {
@@ -33,6 +34,15 @@ export function AppShell({
 		currentUser.roleKind === "superUser" ||
 		currentUser.roleKind === "tenantAdministrator" ||
 		currentUser.permissionCodes.includes("registerUser");
+	const mainMenuRef = useRef<HTMLElement | null>(null);
+	useEffect(() => {
+		if (!skillMapEnabled) return;
+		void activeRoute;
+		void activeDetailId;
+		mainMenuRef.current
+			?.querySelector<HTMLElement>('[aria-current="page"]')
+			?.scrollIntoView?.({ block: "nearest", inline: "center" });
+	}, [activeRoute, activeDetailId, skillMapEnabled]);
 	const link = (code: RouteCode, detailId: string | null = null) => (
 		<a
 			key={code}
@@ -119,9 +129,10 @@ export function AppShell({
 				<aside className="w-full border-b border-sidebar-line bg-sidebar p-4 text-sidebar-ink md:w-64 md:shrink-0 md:border-b-0 md:border-r md:border-sidebar-line">
 					<nav
 						aria-label="メインメニュー"
+						ref={mainMenuRef}
 						className={
 							skillMapEnabled
-								? "flex flex-nowrap gap-1 overflow-x-auto md:block md:space-y-1"
+								? "flex flex-nowrap gap-1 overflow-x-auto pr-8 [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] md:block md:space-y-1 md:[mask-image:none] md:pr-0"
 								: "flex flex-wrap gap-1 md:block md:space-y-1"
 						}
 					>
