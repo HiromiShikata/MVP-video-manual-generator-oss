@@ -86,6 +86,117 @@ describe("SkillMapPage", () => {
 		expect(within(satoRow).queryByText(/回|分/)).toBeNull();
 	});
 
+	it("keeps every map cell to a level word or a dash", () => {
+		render(<SkillMapPage {...baseProps()} />);
+		const allowed = /^(教育済み|教えればできる|一人でできる|指導できる|－)$/;
+		for (const cell of screen.getAllByRole("cell")) {
+			expect(cell).toHaveTextContent(allowed);
+		}
+	});
+
+	it("shows only the selected organization skills and people", () => {
+		const organizationSkills = ["勤怠の締め", "備品の発注", "契約書の保管"];
+		const accountingSkills = ["請求書の登録", "経費精算の確認", "入金の消込"];
+		const view = render(
+			<SkillMapPage
+				{...baseProps({
+					selectedOrganizationId: "org-general",
+					organizations: [
+						{ organizationId: "org-general", organizationName: "総務部" },
+						{ organizationId: "org-accounting", organizationName: "経理部" },
+					],
+					skills: organizationSkills.map((skillName, index) => ({
+						skillId: `general-${index}`,
+						skillName,
+						independentPersonCount: 1,
+						manual: null,
+					})),
+					people: [
+						{
+							userId: "general-person",
+							userName: "総務 太郎",
+							organizationId: "org-general",
+							organizationName: "総務部",
+							levels: [],
+						},
+					],
+				})}
+			/>,
+		);
+		for (const skillName of organizationSkills)
+			expect(screen.getByText(skillName)).toBeTruthy();
+		for (const skillName of accountingSkills)
+			expect(screen.queryByText(skillName)).toBeNull();
+		expect(screen.getByText("総務 太郎")).toBeTruthy();
+		expect(screen.queryByText("全体")).toBeNull();
+
+		fireEvent.click(screen.getByRole("button", { name: "経理部" }));
+		view.rerender(
+			<SkillMapPage
+				{...baseProps({
+					selectedOrganizationId: "org-accounting",
+					skills: accountingSkills.map((skillName, index) => ({
+						skillId: `accounting-${index}`,
+						skillName,
+						independentPersonCount: 1,
+						manual: null,
+					})),
+					people: [
+						{
+							userId: "accounting-person",
+							userName: "経理 太郎",
+							organizationId: "org-accounting",
+							organizationName: "経理部",
+							levels: [],
+						},
+					],
+				})}
+			/>,
+		);
+		for (const skillName of accountingSkills)
+			expect(screen.getByText(skillName)).toBeTruthy();
+		for (const skillName of organizationSkills)
+			expect(screen.queryByText(skillName)).toBeNull();
+		expect(screen.getByText("経理 太郎")).toBeTruthy();
+	});
+
+	it("renders a zero-recording work as a confirmable skill column", () => {
+		const onSelectSkill = vi.fn();
+		render(
+			<SkillMapPage
+				{...baseProps({
+					onSelectSkill,
+					skills: [
+						{
+							skillId: "facility-setup",
+							skillName: "会場の設営",
+							independentPersonCount: 0,
+							manual: null,
+						},
+					],
+					people: [
+						{
+							userId: "facility-person",
+							userName: "施設 太郎",
+							organizationId: "org-general",
+							organizationName: "総務部",
+							levels: [],
+						},
+					],
+				})}
+			/>,
+		);
+		const skill = screen.getByRole("link", { name: "会場の設営" });
+		expect(skill).toBeTruthy();
+		fireEvent.click(skill);
+		expect(onSelectSkill).toHaveBeenCalledWith("facility-setup");
+	});
+
+	it("declares at least sixteen pixels for table text", () => {
+		render(<SkillMapPage {...baseProps()} />);
+		expect(screen.getByRole("table")).toHaveClass("text-base");
+	});
+
 	it("shows a dash with the name 記録なし for an empty cell", () => {
 		render(<SkillMapPage {...baseProps()} />);
 		expect(screen.getAllByText("－").length).toBeGreaterThan(0);

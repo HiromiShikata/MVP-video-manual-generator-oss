@@ -51,6 +51,24 @@ describe("UserSkillsPage", () => {
 		expect(within(history).getByText("申告")).toBeTruthy();
 	});
 
+	it("renders every assessment history entry and uses words for levels", () => {
+		render(<UserSkillsPage {...props()} />);
+		const history = screen.getAllByRole("table")[1];
+		for (const entry of userSkillsSampleHistory) {
+			expect(within(history).getByText(entry.skillName)).toBeTruthy();
+		}
+		expect(screen.getByText(/申告 一人でできる/)).toBeTruthy();
+		expect(screen.queryByText(/^1$/)).toBeNull();
+		expect(screen.queryByText(/^2$/)).toBeNull();
+		expect(screen.queryByText(/^3$/)).toBeNull();
+		expect(screen.queryByText(/^4$/)).toBeNull();
+	});
+
+	it("declares at least sixteen pixels for skill tables", () => {
+		render(<UserSkillsPage {...props()} />);
+		expect(screen.getAllByRole("table")[0]).toHaveClass("text-base");
+	});
+
 	it("shows the self-report button only to the viewer and reports the skill", () => {
 		const onSelfReport = vi.fn();
 		const { unmount } = render(<UserSkillsPage {...props({ onSelfReport })} />);

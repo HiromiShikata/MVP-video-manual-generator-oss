@@ -25,12 +25,65 @@ const props = (
 });
 
 describe("SkillDetailPage", () => {
-	it("shows the five summary values with the level-3 limit and the manual version", () => {
+	it("shows the required top-row values without duration thresholds", () => {
 		render(<SkillDetailPage {...props()} />);
-		expect(screen.getByText("段階 3 の上限")).toBeTruthy();
-		expect(screen.getByText("24")).toBeTruthy();
-		expect(screen.getByText("版 3")).toBeTruthy();
-		expect(screen.getByText("8")).toBeTruthy();
+		expect(screen.getByText("部署")).toBeTruthy();
+		expect(screen.getByText("一人でできる人")).toBeTruthy();
+		expect(screen.getByText("マニュアル")).toBeTruthy();
+		expect(screen.getByText("読んだ人")).toBeTruthy();
+		expect(screen.queryByText("基準の時間")).toBeNull();
+		expect(screen.queryByText("段階 3 の上限")).toBeNull();
+	});
+
+	it("uses the specified employee table columns", () => {
+		render(<SkillDetailPage {...props()} />);
+		const table = screen.getByRole("table");
+		for (const name of [
+			"社員",
+			"習熟度",
+			"記録からの候補",
+			"行った回数",
+			"1回の時間",
+			"最後に行った日",
+		]) {
+			expect(within(table).getByRole("columnheader", { name })).toBeTruthy();
+		}
+		for (const name of [
+			"段階",
+			"候補",
+			"録画",
+			"中央値",
+			"最後",
+			"読了",
+			"質問",
+		]) {
+			expect(within(table).queryByRole("columnheader", { name })).toBeNull();
+		}
+	});
+
+	it("keeps a zero-recording employee confirmable", () => {
+		const onConfirmLevel = vi.fn();
+		render(
+			<SkillDetailPage
+				{...props({
+					people: [
+						{
+							...skillDetailSamplePeople[2],
+							occurrenceCount: 0,
+							candidateLevel: null,
+						},
+					],
+					onConfirmLevel,
+				})}
+			/>,
+		);
+		fireEvent.click(screen.getByRole("button", { name: "習熟度を確認" }));
+		expect(onConfirmLevel).toHaveBeenCalledWith("user-hayashi");
+	});
+
+	it("declares at least sixteen pixels for the table text", () => {
+		render(<SkillDetailPage {...props()} />);
+		expect(screen.getByRole("table")).toHaveClass("text-base");
 	});
 
 	it("shows the person table with count, median, question count and the confirm button", () => {
