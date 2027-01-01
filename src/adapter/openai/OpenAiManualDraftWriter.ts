@@ -35,7 +35,8 @@ const manualDraftSchema = {
 
 const instructions = [
 	"You write an operation manual draft from work notes written by people who did the work.",
-	"Write one numbered step per single operation, in the order the notes describe.",
+	"Write one step per single operation, in the order the notes describe.",
+	"stepTitle MUST NOT contain a step number, because the screen numbers the steps.",
 	"Every step MUST cite at least one work note by its workNoteId, and cite only workNoteIds given in the input.",
 	"Use only the facts the notes state. Do not add numbers, tools, or judgments that the notes do not state.",
 	"prerequisites MUST be an empty array when the notes state no prerequisite.",

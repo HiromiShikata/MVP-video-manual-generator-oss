@@ -39,6 +39,16 @@ describe("buildOpenAiManualDraftRequestBody", () => {
 		expect(body.model).toBe("model-x");
 		expect(body.text.format.strict).toBe(true);
 	});
+
+	it("keeps step numbers out of step titles", () => {
+		const body = JSON.parse(
+			buildOpenAiManualDraftRequestBody(input, "model-x"),
+		);
+		expect(body.instructions).toContain(
+			"stepTitle MUST NOT contain a step number, because the screen numbers the steps.",
+		);
+		expect(body.instructions).not.toContain("numbered step");
+	});
 });
 
 describe("parseManualDraftOutput", () => {
