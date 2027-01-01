@@ -5,4 +5,4 @@ pre-push:
     lint:
       run: pnpm run lint
     test:
-      run: pnpm exec vitest run --changed origin/main
+      run: node scripts/pre-push-test.mjs
