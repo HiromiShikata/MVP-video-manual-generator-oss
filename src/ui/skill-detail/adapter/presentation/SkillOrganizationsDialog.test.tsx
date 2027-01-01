@@ -1,6 +1,10 @@
+import { composeStories } from "@storybook/react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { SkillOrganizationsDialog } from "./SkillOrganizationsDialog";
+import * as stories from "./SkillOrganizationsDialog.stories";
+
+const { Default } = composeStories(stories);
 
 const organizations = [
 	{ organizationId: "org-general", organizationName: "総務部" },
@@ -64,5 +68,27 @@ describe("SkillOrganizationsDialog", () => {
 		expect(
 			within(dialog).getByRole("heading", { name: "部署を変更" }),
 		).toHaveClass("text-lg");
+	});
+
+	it("uses the action accent for organization checkboxes", () => {
+		render(
+			<SkillOrganizationsDialog
+				organizations={organizations}
+				selectedOrganizationIds={[]}
+				saveDisabled={false}
+				onToggle={() => {}}
+				onClose={() => {}}
+				onSave={() => {}}
+			/>,
+		);
+
+		for (const checkbox of screen.getAllByRole("checkbox"))
+			expect(checkbox).toHaveClass("accent-action");
+	});
+
+	it("applies the brand marker when the story is composed", () => {
+		delete document.documentElement.dataset.brand;
+		render(<Default />);
+		expect(document.documentElement.dataset.brand).toBe("on");
 	});
 });

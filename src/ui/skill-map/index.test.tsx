@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sampleOrganizations } from "./adapter/presentation/skillMapSamples";
 import {
@@ -64,5 +64,40 @@ describe("skill map URL and organization helpers", () => {
 				"true",
 			),
 		);
+	});
+
+	it("keeps the selected organization after the screen is remounted", async () => {
+		const initialUrl = window.location.href;
+		vi.spyOn(globalThis, "fetch").mockImplementation(
+			async () =>
+				new Response(
+					JSON.stringify({
+						selectedOrganizationId: "org-general",
+						skills: [],
+						people: [],
+						organizations: sampleOrganizations,
+						canManageProficiency: false,
+						canExportProficiency: false,
+					}),
+					{ status: 200, headers: { "content-type": "application/json" } },
+				),
+		);
+
+		const firstScreen = render(<SkillMapScreen onSelectSkill={vi.fn()} />);
+		await waitFor(() =>
+			expect(screen.getByRole("button", { name: "総務部" })).toBeVisible(),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "経理部" }));
+		expect(window.location.search).toBe("?organizationId=org-accounting");
+
+		firstScreen.unmount();
+		render(<SkillMapScreen onSelectSkill={vi.fn()} />);
+		await waitFor(() =>
+			expect(screen.getByRole("button", { name: "経理部" })).toHaveAttribute(
+				"aria-pressed",
+				"true",
+			),
+		);
+		window.history.replaceState({}, "", initialUrl);
 	});
 });

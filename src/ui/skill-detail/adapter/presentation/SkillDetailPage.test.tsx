@@ -40,6 +40,22 @@ describe("SkillDetailPage", () => {
 		expect(screen.queryByText("段階 3 の上限")).toBeNull();
 	});
 
+	it("keeps the organization change button in the organization summary box", () => {
+		render(
+			<SkillDetailPage {...props({ onOpenOrganizationDialog: () => {} })} />,
+		);
+
+		const organizationBox = screen
+			.getByText("部署", { exact: true })
+			.closest("div");
+		if (organizationBox === null)
+			throw new Error("organization summary is missing");
+		expect(organizationBox).toContainElement(
+			screen.getByRole("button", { name: "部署を変更" }),
+		);
+		expect(organizationBox).toHaveTextContent("総務部、経理部");
+	});
+
 	it("uses the specified employee table columns", () => {
 		render(<SkillDetailPage {...props()} />);
 		const table = screen.getByRole("table");
