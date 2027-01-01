@@ -149,9 +149,51 @@ export const fetchSkillSummaries = async (
 	return ((await response.json()) as { skills: SkillSummaryValue[] }).skills;
 };
 
+export type SkillMapOrganizationOptionValue = {
+	organizationId: string;
+	organizationName: string;
+};
+
+export type SkillMapPersonOptionValue = {
+	userId: string;
+	organizationId: string;
+};
+
+export type SkillMapSummaryValue = {
+	skills: SkillSummaryValue[];
+	organizations: SkillMapOrganizationOptionValue[];
+	people: SkillMapPersonOptionValue[];
+};
+
+export const fetchSkillMapSummary = async (
+	fetchFunction: SkillFetch,
+): Promise<SkillMapSummaryValue> => {
+	const response = await fetchFunction("/api/skills");
+	requireOk(response);
+	const body = (await response.json()) as {
+		skills: SkillSummaryValue[];
+		organizations?: SkillMapOrganizationOptionValue[];
+		people?: SkillMapPersonOptionValue[];
+	};
+	return {
+		skills: body.skills,
+		organizations: body.organizations ?? [],
+		people: body.people ?? [],
+	};
+};
+
+export const fetchViewerUserId = async (
+	fetchFunction: SkillFetch,
+): Promise<string | null> => {
+	const response = await fetchFunction("/api/me");
+	requireOk(response);
+	const body = (await response.json()) as { user?: { userId?: string } };
+	return body.user?.userId ?? null;
+};
+
 export const createSkillWithWorks = async (
 	fetchFunction: SkillFetch,
-	input: { skillName: string; workIds: string[] },
+	input: { skillName: string; workIds: string[]; organizationIds: string[] },
 ): Promise<{ skillId: string; created: boolean }> => {
 	const response = await fetchFunction("/api/skills", jsonPost(input));
 	requireOk(response);

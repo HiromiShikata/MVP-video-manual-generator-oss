@@ -7,6 +7,7 @@ import { WorkAnalysisPending } from "../work-analysis-pending/WorkAnalysisPendin
 import { WorkListSummary } from "./WorkListSummary";
 import { WorkListTable } from "./WorkListTable";
 import {
+	type WorkSkillMapOrganizationOption,
 	WorkSkillMapPanel,
 	type WorkSkillMapTarget,
 } from "./WorkSkillMapPanel";
@@ -19,8 +20,10 @@ export interface WorkListPageProperties {
 		selectedWorkIds: readonly string[];
 		onToggleWork: (workId: string) => void;
 		skills: SkillSummaryValue[];
+		organizations: WorkSkillMapOrganizationOption[];
+		defaultOrganizationIds: string[];
 		errorMessage: string | null;
-		onSubmit: (target: WorkSkillMapTarget) => void;
+		onSubmit: (target: WorkSkillMapTarget, organizationIds: string[]) => void;
 	};
 }
 
@@ -62,6 +65,8 @@ export const WorkListPage = ({
 							errorMessage={skillMap.errorMessage}
 							selectedWorkCount={skillMap.selectedWorkIds.length}
 							skills={skillMap.skills}
+							organizations={skillMap.organizations}
+							defaultOrganizationIds={skillMap.defaultOrganizationIds}
 						/>
 					) : null}
 					<div className="overflow-x-auto">

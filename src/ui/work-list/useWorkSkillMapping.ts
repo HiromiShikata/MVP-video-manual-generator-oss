@@ -1,26 +1,45 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-	addWorksToSkill,
 	createSkillWithWorks,
-	fetchSkillSummaries,
+	fetchSkillMapSummary,
+	type SkillMapOrganizationOptionValue,
+	type SkillMapPersonOptionValue,
 	type SkillSummaryValue,
 } from "../skill/skillRequests";
+import { defaultWorkSkillOrganizationIds } from "./defaultWorkSkillOrganizationIds";
 import type { WorkSkillMapTarget } from "./WorkSkillMapPanel";
 
 const messageOf = (error: unknown): string =>
 	error instanceof Error ? error.message : "追加できませんでした";
 
-export const useWorkSkillMapping = (enabled: boolean) => {
+export type WorkSkillMappingRow = {
+	workId: string;
+	userStatistics: { userId: string }[];
+};
+
+export const useWorkSkillMapping = (
+	enabled: boolean,
+	rows: WorkSkillMappingRow[] = [],
+) => {
 	const [selectedWorkIds, setSelectedWorkIds] = useState<string[]>([]);
 	const [skills, setSkills] = useState<SkillSummaryValue[]>([]);
+	const [organizations, setOrganizations] = useState<
+		SkillMapOrganizationOptionValue[]
+	>([]);
+	const [people, setPeople] = useState<SkillMapPersonOptionValue[]>([]);
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 	const loadSkills = useCallback(() => {
 		if (!enabled) {
 			setSkills([]);
 			return;
 		}
-		fetchSkillSummaries(fetch).then(setSkills, (error: unknown) =>
-			setErrorMessage(messageOf(error)),
+		fetchSkillMapSummary(fetch).then(
+			(summary) => {
+				setSkills(summary.skills);
+				setOrganizations(summary.organizations);
+				setPeople(summary.people);
+			},
+			(error: unknown) => setErrorMessage(messageOf(error)),
 		);
 	}, [enabled]);
 	useEffect(() => {
@@ -35,19 +54,24 @@ export const useWorkSkillMapping = (enabled: boolean) => {
 			),
 		[],
 	);
+	const defaultOrganizationIds = useMemo(
+		() =>
+			defaultWorkSkillOrganizationIds({
+				recorderUserIds: rows
+					.filter((row) => selectedWorkIds.includes(row.workId))
+					.flatMap((row) => row.userStatistics.map((stat) => stat.userId)),
+				people,
+			}),
+		[people, rows, selectedWorkIds],
+	);
 	const submit = useCallback(
-		async (target: WorkSkillMapTarget) => {
+		async (target: WorkSkillMapTarget, organizationIds: string[]) => {
 			try {
-				if (target.kind === "existing")
-					await addWorksToSkill(fetch, {
-						skillId: target.skillId,
-						workIds: selectedWorkIds,
-					});
-				else
-					await createSkillWithWorks(fetch, {
-						skillName: target.skillName,
-						workIds: selectedWorkIds,
-					});
+				await createSkillWithWorks(fetch, {
+					skillName: target.skillName,
+					workIds: selectedWorkIds,
+					organizationIds,
+				});
 				setSelectedWorkIds([]);
 				setErrorMessage(null);
 				loadSkills();
@@ -57,5 +81,13 @@ export const useWorkSkillMapping = (enabled: boolean) => {
 		},
 		[loadSkills, selectedWorkIds],
 	);
-	return { selectedWorkIds, toggleWork, skills, submit, errorMessage };
+	return {
+		selectedWorkIds,
+		toggleWork,
+		skills,
+		organizations,
+		defaultOrganizationIds,
+		submit,
+		errorMessage,
+	};
 };

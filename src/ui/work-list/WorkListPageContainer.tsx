@@ -8,7 +8,10 @@ export const WorkListPageContainer = ({
 	skillMapEnabled?: boolean;
 }) => {
 	const workListState = useWorks();
-	const skillMapping = useWorkSkillMapping(skillMapEnabled);
+	const skillMapping = useWorkSkillMapping(
+		skillMapEnabled,
+		workListState.data?.status === "analyzed" ? workListState.data.rows : [],
+	);
 	return (
 		<WorkListPage
 			{...workListState}
@@ -18,9 +21,11 @@ export const WorkListPageContainer = ({
 							selectedWorkIds: skillMapping.selectedWorkIds,
 							onToggleWork: skillMapping.toggleWork,
 							skills: skillMapping.skills,
+							organizations: skillMapping.organizations,
+							defaultOrganizationIds: skillMapping.defaultOrganizationIds,
 							errorMessage: skillMapping.errorMessage,
-							onSubmit: (target) => {
-								void skillMapping.submit(target);
+							onSubmit: (target, organizationIds) => {
+								void skillMapping.submit(target, organizationIds);
 							},
 						}
 					: undefined

@@ -167,12 +167,16 @@ describe("skill requests", () => {
 			name: "returns every list the summary carries",
 			body: {
 				skills: [{ skillId: "skill-1", skillName: "請求書の登録" }],
-				organizations: [{ organizationId: "org-1", organizationName: "経理部" }],
+				organizations: [
+					{ organizationId: "org-1", organizationName: "経理部" },
+				],
 				people: [{ userId: "user-1", organizationId: "org-1", userName: "A" }],
 			},
 			expected: {
 				skills: [{ skillId: "skill-1", skillName: "請求書の登録" }],
-				organizations: [{ organizationId: "org-1", organizationName: "経理部" }],
+				organizations: [
+					{ organizationId: "org-1", organizationName: "経理部" },
+				],
 				people: [{ userId: "user-1", organizationId: "org-1", userName: "A" }],
 			},
 		},
@@ -189,21 +193,22 @@ describe("skill requests", () => {
 			name: "defaults people to an empty list when only organizations are present",
 			body: {
 				skills: [],
-				organizations: [{ organizationId: "org-1", organizationName: "経理部" }],
+				organizations: [
+					{ organizationId: "org-1", organizationName: "経理部" },
+				],
 			},
 			expected: {
 				skills: [],
-				organizations: [{ organizationId: "org-1", organizationName: "経理部" }],
+				organizations: [
+					{ organizationId: "org-1", organizationName: "経理部" },
+				],
 				people: [],
 			},
 		},
-	])(
-		"$name",
-		async ({ body, expected }) => {
-			const { fetchFunction } = recordingFetch(Response.json(body));
-			expect(await fetchSkillMapSummary(fetchFunction)).toEqual(expected);
-		},
-	);
+	])("$name", async ({ body, expected }) => {
+		const { fetchFunction } = recordingFetch(Response.json(body));
+		expect(await fetchSkillMapSummary(fetchFunction)).toEqual(expected);
+	});
 
 	it.each([
 		{
@@ -211,7 +216,11 @@ describe("skill requests", () => {
 			body: { user: { userId: "viewer-1" } },
 			expected: "viewer-1",
 		},
-		{ name: "returns null when the body has no user", body: {}, expected: null },
+		{
+			name: "returns null when the body has no user",
+			body: {},
+			expected: null,
+		},
 		{
 			name: "returns null when the user is null",
 			body: { user: null },
@@ -223,7 +232,9 @@ describe("skill requests", () => {
 	});
 
 	it("throws a SkillRequestError when the signed-in user request fails", async () => {
-		const { fetchFunction } = recordingFetch(new Response("{}", { status: 401 }));
+		const { fetchFunction } = recordingFetch(
+			new Response("{}", { status: 401 }),
+		);
 		const error = await fetchViewerUserId(fetchFunction).catch(
 			(caught: unknown) => caught,
 		);

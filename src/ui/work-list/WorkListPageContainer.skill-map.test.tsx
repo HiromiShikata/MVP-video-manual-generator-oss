@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WorkListPageContainer } from "./WorkListPageContainer";
 
@@ -39,32 +45,23 @@ const skillMapBody = {
 	],
 };
 
-const mockApi = (
-	rows: ReturnType<typeof workRow>[],
-	posts: unknown[],
-) =>
-	vi
-		.spyOn(globalThis, "fetch")
-		.mockImplementation(async (input, init) => {
-			const requestUrl = input instanceof Request ? input.url : String(input);
-			if (requestUrl.endsWith("/api/works"))
-				return Response.json(workListBody(rows));
-			if (requestUrl.endsWith("/api/me"))
-				return Response.json({ user: { userId: "viewer-1" } });
-			if (requestUrl.endsWith("/api/skills") && init?.method === "POST") {
-				posts.push(JSON.parse(String(init.body)));
-				return Response.json(
-					{ skillId: "skill-new", created: true },
-					{ status: 201 },
-				);
-			}
-			if (requestUrl.endsWith("/api/skills")) return Response.json(skillMapBody);
-			throw new Error(`unexpected request ${requestUrl}`);
-		});
+const mockApi = (rows: ReturnType<typeof workRow>[], posts: unknown[]) =>
+	vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+		const requestUrl = input instanceof Request ? input.url : String(input);
+		if (requestUrl.endsWith("/api/works"))
+			return Response.json(workListBody(rows));
+		if (requestUrl.endsWith("/api/skills") && init?.method === "POST") {
+			posts.push(JSON.parse(String(init.body)));
+			return Response.json(
+				{ skillId: "skill-new", created: true },
+				{ status: 201 },
+			);
+		}
+		if (requestUrl.endsWith("/api/skills")) return Response.json(skillMapBody);
+		throw new Error(`unexpected request ${requestUrl}`);
+	});
 
-const renderWithWorkSelected = async (
-	rows: ReturnType<typeof workRow>[],
-) => {
+const renderWithWorkSelected = async () => {
 	render(<WorkListPageContainer skillMapEnabled />);
 	await waitFor(() =>
 		expect(
@@ -91,7 +88,7 @@ describe("WorkListPageContainer with the skill-map flag on", () => {
 	it("selects a work and adds it as a new skill with the department the user checked", async () => {
 		const posts: unknown[] = [];
 		mockApi([workRow([])], posts);
-		await renderWithWorkSelected([workRow([])]);
+		await renderWithWorkSelected();
 		fireEvent.click(
 			within(departmentGroup()).getByRole("checkbox", { name: "経理部" }),
 		);
@@ -121,7 +118,7 @@ describe("WorkListPageContainer with the skill-map flag on", () => {
 			]),
 		];
 		mockApi(rows, posts);
-		await renderWithWorkSelected(rows);
+		await renderWithWorkSelected();
 		await waitFor(() =>
 			expect(
 				within(departmentGroup()).getByRole("checkbox", { name: "経理部" }),
@@ -144,10 +141,10 @@ describe("WorkListPageContainer with the skill-map flag on", () => {
 		);
 	});
 
-	it("keeps the add action disabled until a department is checked when no recorder or viewer resolves", async () => {
+	it("keeps the add action disabled until a department is checked when no recorder resolves", async () => {
 		const posts: unknown[] = [];
 		mockApi([workRow([])], posts);
-		await renderWithWorkSelected([workRow([])]);
+		await renderWithWorkSelected();
 		expect(screen.getByRole("button", { name: "追加" })).toBeDisabled();
 		fireEvent.click(
 			within(departmentGroup()).getByRole("checkbox", { name: "営業部" }),
