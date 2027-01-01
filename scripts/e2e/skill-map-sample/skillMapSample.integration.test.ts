@@ -1,7 +1,7 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { getPlatformProxy, type PlatformProxy } from "wrangler";
 import type { D1SkillDatabase } from "../../../src/adapter/d1/D1SkillDatabase";
 import { hashPassword } from "../../../src/domain/account/hashPassword";
@@ -23,7 +23,6 @@ import {
 } from "./sampleCompany";
 
 type Proxy = PlatformProxy<{ DB: D1SkillDatabase }>;
-let proxy: Proxy;
 const toStatements = (sql: string) =>
 	sql
 		.split(";")
@@ -33,24 +32,20 @@ const toStatements = (sql: string) =>
 const persistDirectory = mkdtempSync(join(tmpdir(), "skill-map-sample-"));
 const migrationDirectory = join(process.cwd(), "migrations");
 
-beforeAll(async () => {
-	proxy = await getPlatformProxy<{ DB: D1SkillDatabase }>({
-		environment: "staging",
-		persist: { path: persistDirectory },
-	});
-	const migrationStatements = readdirSync(migrationDirectory)
-		.filter((fileName) => fileName.endsWith(".sql"))
-		.sort()
-		.flatMap((migrationFile) =>
-			toStatements(
-				readFileSync(join(migrationDirectory, migrationFile), "utf8"),
-			),
-		);
-	const passwordHash = await hashPassword(sampleLoginPassword);
-	const seedStatements =
-		buildSkillMapSampleSqlChunks(passwordHash).flatMap(toStatements);
-	await proxy.env.DB.batch([...migrationStatements, ...seedStatements]);
+const proxy: Proxy = await getPlatformProxy<{ DB: D1SkillDatabase }>({
+	environment: "staging",
+	persist: { path: persistDirectory },
 });
+const migrationStatements = readdirSync(migrationDirectory)
+	.filter((fileName) => fileName.endsWith(".sql"))
+	.sort()
+	.flatMap((migrationFile) =>
+		toStatements(readFileSync(join(migrationDirectory, migrationFile), "utf8")),
+	);
+const passwordHash = await hashPassword(sampleLoginPassword);
+const seedStatements =
+	buildSkillMapSampleSqlChunks(passwordHash).flatMap(toStatements);
+await proxy.env.DB.batch([...migrationStatements, ...seedStatements]);
 
 afterAll(async () => {
 	await proxy.dispose();

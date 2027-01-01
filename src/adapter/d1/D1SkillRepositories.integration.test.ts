@@ -36,7 +36,6 @@ const migrationFiles = readdirSync(migrationsDirectory)
 	.sort();
 
 type Proxy = PlatformProxy<{ DB: D1SkillDatabase }>;
-let proxy: Proxy;
 const tenantId = "tenant-skill-1" as TenantId;
 const otherTenantId = "tenant-skill-2" as TenantId;
 const userId = "user-skill-1" as UserId;
@@ -51,37 +50,33 @@ const runSql = async (sql: string) => {
 		await proxy.env.DB.prepare(statement).bind().run();
 };
 
-beforeAll(async () => {
-	proxy = await getPlatformProxy<{ DB: D1SkillDatabase }>({
-		environment: "staging",
-		persist: { path: persistDirectory },
-	});
-	for (const migrationFile of migrationFiles)
-		await runSql(
-			readFileSync(join(migrationsDirectory, migrationFile), "utf8"),
-		);
-	await runSql(`
-		INSERT INTO tenants (tenant_id, tenant_name) VALUES ('${tenantId}', 'Tenant'), ('${otherTenantId}', 'Other');
-		INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES
-			('${userId}', '${tenantId}', 'User One', 'one@example.com', 'hash', 'active'),
-			('${otherUserId}', '${tenantId}', 'User Two', 'two@example.com', 'hash', 'active');
-		INSERT INTO manuals (manual_id, work_id, voice_reuse_allowed) VALUES ('manual-skill-1', 'work-manual-1', 0);
-		INSERT INTO manual_versions (manual_id, manual_version_number, created_at, artifact_kinds) VALUES ('manual-skill-1', 1, '2026-01-01T00:00:00Z', '[]');
-		INSERT INTO work_analyses (work_analysis_id, tenant_id, analyzed_at, analyzed_recording_day_count) VALUES
-			('analysis-old', '${tenantId}', '2026-01-10T00:00:00Z', 3),
-			('analysis-new', '${tenantId}', '2026-02-10T00:00:00Z', 3),
-			('analysis-other-tenant', '${otherTenantId}', '2026-02-10T00:00:00Z', 3);
-		INSERT INTO works (work_id, work_analysis_id, work_name, daily_occurrence_count, daily_time_spent_seconds) VALUES
-			('work-old', 'analysis-old', 'Invoice entry', 1, 60),
-			('work-new', 'analysis-new', 'Invoice entry', 1, 60),
-			('work-other', 'analysis-other-tenant', 'Invoice entry', 1, 60);
-		INSERT INTO work_occurrences (work_id, recording_id, worker_user_id, start_offset_seconds, end_offset_seconds) VALUES
-			('work-old', 'recording-shared', '${userId}', 10, 40),
-			('work-new', 'recording-shared', '${userId}', 10, 40),
-			('work-new', 'recording-solo', '${otherUserId}', 0, 30),
-			('work-other', 'recording-other-tenant', '${userId}', 0, 30);
-	`);
+const proxy: Proxy = await getPlatformProxy<{ DB: D1SkillDatabase }>({
+	environment: "staging",
+	persist: { path: persistDirectory },
 });
+for (const migrationFile of migrationFiles)
+	await runSql(readFileSync(join(migrationsDirectory, migrationFile), "utf8"));
+await runSql(`
+	INSERT INTO tenants (tenant_id, tenant_name) VALUES ('${tenantId}', 'Tenant'), ('${otherTenantId}', 'Other');
+	INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES
+		('${userId}', '${tenantId}', 'User One', 'one@example.com', 'hash', 'active'),
+		('${otherUserId}', '${tenantId}', 'User Two', 'two@example.com', 'hash', 'active');
+	INSERT INTO manuals (manual_id, work_id, voice_reuse_allowed) VALUES ('manual-skill-1', 'work-manual-1', 0);
+	INSERT INTO manual_versions (manual_id, manual_version_number, created_at, artifact_kinds) VALUES ('manual-skill-1', 1, '2026-01-01T00:00:00Z', '[]');
+	INSERT INTO work_analyses (work_analysis_id, tenant_id, analyzed_at, analyzed_recording_day_count) VALUES
+		('analysis-old', '${tenantId}', '2026-01-10T00:00:00Z', 3),
+		('analysis-new', '${tenantId}', '2026-02-10T00:00:00Z', 3),
+		('analysis-other-tenant', '${otherTenantId}', '2026-02-10T00:00:00Z', 3);
+	INSERT INTO works (work_id, work_analysis_id, work_name, daily_occurrence_count, daily_time_spent_seconds) VALUES
+		('work-old', 'analysis-old', 'Invoice entry', 1, 60),
+		('work-new', 'analysis-new', 'Invoice entry', 1, 60),
+		('work-other', 'analysis-other-tenant', 'Invoice entry', 1, 60);
+	INSERT INTO work_occurrences (work_id, recording_id, worker_user_id, start_offset_seconds, end_offset_seconds) VALUES
+		('work-old', 'recording-shared', '${userId}', 10, 40),
+		('work-new', 'recording-shared', '${userId}', 10, 40),
+		('work-new', 'recording-solo', '${otherUserId}', 0, 30),
+		('work-other', 'recording-other-tenant', '${userId}', 0, 30);
+`);
 
 afterAll(async () => {
 	await proxy.dispose();

@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { getPlatformProxy, type PlatformProxy } from "wrangler";
 import type { ManualDocument } from "../../domain/manual/createManualDocument";
 import type { ManualId, RecordingId } from "../../domain/shared/ids";
@@ -11,13 +11,10 @@ import { R2ManualDocumentStore } from "./R2ManualDocumentStore";
 const persistDirectory = mkdtempSync(join(tmpdir(), "r2-manual-integration-"));
 
 type Proxy = PlatformProxy<{ RECORDINGS: R2Like }>;
-let proxy: Proxy;
 
-beforeAll(async () => {
-	proxy = await getPlatformProxy<{ RECORDINGS: R2Like }>({
-		environment: "staging",
-		persist: { path: persistDirectory },
-	});
+const proxy: Proxy = await getPlatformProxy<{ RECORDINGS: R2Like }>({
+	environment: "staging",
+	persist: { path: persistDirectory },
 });
 
 afterAll(async () => {

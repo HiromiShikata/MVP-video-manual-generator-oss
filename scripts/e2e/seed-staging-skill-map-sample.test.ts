@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "smol-toml";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
 import {
 	buildSampleResetStatements,
 	parseSeedArguments,
@@ -36,9 +36,8 @@ afterEach(() => {
 		rmSync(directory, { recursive: true, force: true });
 });
 
-const makeFixture = () => {
+const createFixture = () => {
 	const base = mkdtempSync(join(tmpdir(), "staging-seed-test-"));
-	temporaryDirectories.push(base);
 	const captureDirectory = join(base, "capture");
 	const persistDirectory = join(base, "persist");
 	const logPath = join(base, "stub.log");
@@ -60,6 +59,12 @@ const makeFixture = () => {
 	chmodSync(stubPath, 0o755);
 	mkdirSync(captureDirectory);
 	return { base, captureDirectory, persistDirectory, logPath, stubPath };
+};
+
+const makeFixture = () => {
+	const fixture = createFixture();
+	temporaryDirectories.push(fixture.base);
+	return fixture;
 };
 
 const runSeed = (
@@ -220,23 +225,34 @@ describe("missing password secret", () => {
 		});
 });
 
+const remoteFixture = createFixture();
+const remoteRun = runSeed(remoteFixture, ["staging", "remote"], {
+	STAGING_SAMPLE_LOGIN_PASSWORD: password,
+});
+const localFixture = createFixture();
+const localRun = runSeed(localFixture, ["staging", "local"], {
+	STAGING_SAMPLE_LOGIN_PASSWORD: password,
+	SAMPLE_SEED_PERSIST_TO: localFixture.persistDirectory,
+});
+
+afterAll(() => {
+	for (const fixture of [remoteFixture, localFixture])
+		rmSync(fixture.base, { recursive: true, force: true });
+});
+
 describe("accepted runs against a stub wrangler", () => {
 	it("migrates, resets and inserts the sample, then uploads R2 objects, all with --remote and the staging binding", () => {
-		const fixture = makeFixture();
-		const result = runSeed(fixture, ["staging", "remote"], {
-			STAGING_SAMPLE_LOGIN_PASSWORD: password,
-		});
-		expect(result.exitCode).toBe(0);
-		expect(result.stubCalls[0]).toBe(
+		expect(remoteRun.exitCode).toBe(0);
+		expect(remoteRun.stubCalls[0]).toBe(
 			"d1 migrations apply DB --env staging --remote",
 		);
-		const d1Calls = result.stubCalls.filter((call) =>
+		const d1Calls = remoteRun.stubCalls.filter((call) =>
 			call.startsWith("d1 execute"),
 		);
 		expect(d1Calls.length).toBeGreaterThan(0);
 		for (const call of d1Calls)
 			expect(call).toMatch(/^d1 execute DB --env staging --remote --file /);
-		const r2Calls = result.stubCalls.filter((call) =>
+		const r2Calls = remoteRun.stubCalls.filter((call) =>
 			call.startsWith("r2 object put"),
 		);
 		expect(r2Calls.length).toBeGreaterThan(0);
@@ -246,8 +262,8 @@ describe("accepted runs against a stub wrangler", () => {
 					`^r2 object put ${sampleR2Bucket}/.+ --file .+ --env staging --remote$`,
 				),
 			);
-		expect(result.stubCalls.join("\n")).not.toContain("--local");
-		expect(result.stubCalls.join("\n")).not.toContain("production");
+		expect(remoteRun.stubCalls.join("\n")).not.toContain("--local");
+		expect(remoteRun.stubCalls.join("\n")).not.toContain("production");
 	});
 
 	it("names the staging R2 bucket that wrangler.toml declares", () => {
@@ -258,28 +274,19 @@ describe("accepted runs against a stub wrangler", () => {
 	});
 
 	it("never writes the password in the output, the logged calls or any uploaded or executed file", () => {
-		const fixture = makeFixture();
-		const result = runSeed(fixture, ["staging", "remote"], {
-			STAGING_SAMPLE_LOGIN_PASSWORD: password,
-		});
-		expect(result.exitCode).toBe(0);
-		expect(result.output).not.toContain(password);
-		expect(result.stubCalls.join("\n")).not.toContain(password);
-		const captures = stubCaptures(fixture);
+		expect(remoteRun.exitCode).toBe(0);
+		expect(remoteRun.output).not.toContain(password);
+		expect(remoteRun.stubCalls.join("\n")).not.toContain(password);
+		const captures = stubCaptures(remoteFixture);
 		expect(captures.length).toBeGreaterThan(0);
 		for (const capture of captures) expect(capture).not.toContain(password);
 	});
 
 	it("runs against --local with the persistence directory when the mode is local", () => {
-		const fixture = makeFixture();
-		const result = runSeed(fixture, ["staging", "local"], {
-			STAGING_SAMPLE_LOGIN_PASSWORD: password,
-			SAMPLE_SEED_PERSIST_TO: fixture.persistDirectory,
-		});
-		expect(result.exitCode).toBe(0);
-		expect(result.stubCalls.join("\n")).not.toContain("--remote");
-		expect(result.stubCalls[0]).toBe(
-			`d1 migrations apply DB --env staging --local --persist-to ${fixture.persistDirectory}`,
+		expect(localRun.exitCode).toBe(0);
+		expect(localRun.stubCalls.join("\n")).not.toContain("--remote");
+		expect(localRun.stubCalls[0]).toBe(
+			`d1 migrations apply DB --env staging --local --persist-to ${localFixture.persistDirectory}`,
 		);
 	});
 });
