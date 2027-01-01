@@ -122,12 +122,16 @@ describe("WorkListPageContainer with the skill-map flag on", () => {
 		];
 		mockApi(rows, posts);
 		await renderWithWorkSelected(rows);
-		expect(
-			within(departmentGroup()).getByRole("checkbox", { name: "経理部" }),
-		).toBeChecked();
-		expect(
-			within(departmentGroup()).getByRole("checkbox", { name: "営業部" }),
-		).not.toBeChecked();
+		await waitFor(() =>
+			expect(
+				within(departmentGroup()).getByRole("checkbox", { name: "経理部" }),
+			).toBeChecked(),
+		);
+		await waitFor(() =>
+			expect(
+				within(departmentGroup()).getByRole("checkbox", { name: "営業部" }),
+			).not.toBeChecked(),
+		);
 		fireEvent.click(screen.getByRole("button", { name: "追加" }));
 		await waitFor(() =>
 			expect(posts).toEqual([
