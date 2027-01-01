@@ -97,7 +97,7 @@ function LevelCell({ person }: { person: SkillPersonPayload }) {
 		return <span className="text-neutral-600">未確認</span>;
 	return (
 		<div className="flex flex-col gap-1">
-			<SkillLevelBadge level={person.confirmed.skillLevel} showName />
+			<SkillLevelBadge level={person.confirmed.skillLevel} />
 			<span className="text-xs text-neutral-600">
 				確認 {formatDateOnly(person.confirmed.assessedAt)}
 			</span>
@@ -108,9 +108,7 @@ function LevelCell({ person }: { person: SkillPersonPayload }) {
 function CandidateCell({ person }: { person: SkillPersonPayload }) {
 	if (person.candidateLevel === null)
 		return <span className="text-neutral-600">記録なし</span>;
-	return (
-		<SkillLevelBadge level={person.candidateLevel} kind="candidate" showName />
-	);
+	return <SkillLevelBadge level={person.candidateLevel} kind="candidate" />;
 }
 
 function PersonTable({

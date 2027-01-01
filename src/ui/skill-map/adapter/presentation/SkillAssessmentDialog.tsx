@@ -86,7 +86,7 @@ export function SkillAssessmentDialog({
 								onChange={() => setSelectedLevel(level)}
 								className="size-4 accent-action"
 							/>
-							<SkillLevelBadge level={level} showName />
+							<SkillLevelBadge level={level} />
 						</label>
 					))}
 				</fieldset>

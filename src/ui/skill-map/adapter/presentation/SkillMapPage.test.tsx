@@ -46,7 +46,7 @@ describe("SkillMapPage", () => {
 			/>,
 		);
 
-		const group = screen.getByRole("group", { name: "組織" });
+		const group = screen.getByRole("group", { name: "部署" });
 		expect(
 			within(group).getByRole("button", { name: "総務部" }),
 		).toHaveAttribute("aria-pressed", "true");
@@ -55,7 +55,7 @@ describe("SkillMapPage", () => {
 		).toHaveAttribute("aria-pressed", "false");
 	});
 
-	it("reports the chosen organization", () => {
+	it("has no all-organizations option and reports the chosen organization", () => {
 		const onSelectOrganization = vi.fn();
 		render(
 			<SkillMapPage
@@ -65,12 +65,13 @@ describe("SkillMapPage", () => {
 				})}
 			/>,
 		);
-		const group = screen.getByRole("group", { name: "組織" });
-		fireEvent.click(within(group).getByRole("button", { name: "全体" }));
-		expect(onSelectOrganization).toHaveBeenCalledWith(null);
+		const group = screen.getByRole("group", { name: "部署" });
+		expect(within(group).queryByRole("button", { name: "全体" })).toBeNull();
+		fireEvent.click(within(group).getByRole("button", { name: "経理部" }));
+		expect(onSelectOrganization).toHaveBeenCalledWith("org-accounting");
 	});
 
-	it("shows the badge with the count and median beside it in each cell", () => {
+	it("shows one level word per cell and no count or minutes", () => {
 		render(<SkillMapPage {...baseProps()} />);
 
 		const table = screen.getByRole("table");
@@ -78,17 +79,17 @@ describe("SkillMapPage", () => {
 			.getByRole("rowheader", { name: /佐藤 結衣/ })
 			.closest("tr");
 		if (satoRow === null) throw new Error("row for 佐藤 結衣 is missing");
-		expect(within(satoRow).getByText("6回・11分")).toBeTruthy();
-		expect(within(satoRow).getByText("5回・7分")).toBeTruthy();
-		expect(within(satoRow).getByText("2回・30分")).toBeTruthy();
+		expect(
+			within(satoRow).getByLabelText("確認済み 一人でできる"),
+		).toHaveTextContent(/^一人でできる$/);
+		expect(within(satoRow).getByLabelText("確認済み 指導できる")).toBeTruthy();
+		expect(within(satoRow).queryByText(/回|分/)).toBeNull();
 	});
 
-	it.each([
-		{ name: "a candidate with no recorded occurrence", cell: "0回" },
-		{ name: "an empty cell with neither level nor record", cell: "記録なし" },
-	])("shows $cell for $name", ({ cell }) => {
+	it("shows a dash with the name 記録なし for an empty cell", () => {
 		render(<SkillMapPage {...baseProps()} />);
-		expect(screen.getAllByText(cell).length).toBeGreaterThan(0);
+		expect(screen.getAllByText("－").length).toBeGreaterThan(0);
+		expect(screen.getAllByText("記録なし").length).toBeGreaterThan(0);
 	});
 
 	it("never shows a count of people outside the viewable range", () => {
@@ -96,10 +97,11 @@ describe("SkillMapPage", () => {
 		expect(screen.queryByText(/見られない社員/)).toBeNull();
 	});
 
-	it("shows the skill-level legend with the candidate and 記録なし", () => {
+	it("shows the legend with only 確認済み and 確認前", () => {
 		render(<SkillMapPage {...baseProps()} />);
-		expect(screen.getByText("候補")).toBeTruthy();
-		expect(screen.getAllByText("記録なし").length).toBeGreaterThan(0);
+		expect(screen.getByText("確認済み")).toBeTruthy();
+		expect(screen.getByText("確認前")).toBeTruthy();
+		expect(screen.queryByText("候補")).toBeNull();
 	});
 
 	it("shows the heading and a stateful empty message when there are no skills", () => {

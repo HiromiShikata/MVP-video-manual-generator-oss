@@ -1,9 +1,7 @@
 import type { ReactNode } from "react";
 import { Button } from "../../../../components/ui/button";
 import { Card } from "../../../../components/ui/card";
-import { skillLevels } from "../../../../domain/skill/SkillLevel";
 import { cn } from "../../../../lib/utils";
-import { formatOccurrenceAndMedian } from "../../domain/formatSkillValues";
 import type {
 	SkillMapOrganizationPayload,
 	SkillMapPersonPayload,
@@ -18,7 +16,7 @@ export type SkillMapPageProps = {
 	selectedOrganizationId: string | null;
 	canExportProficiency: boolean;
 	exportCsvHref: string;
-	onSelectOrganization: (organizationId: string | null) => void;
+	onSelectOrganization: (organizationId: string) => void;
 	onSelectSkill: (skillId: string) => void;
 };
 
@@ -41,19 +39,14 @@ const badgeOf = (entry: LevelEntry | undefined): ReactNode => {
 
 function GridCell({ entry }: { entry: LevelEntry | undefined }) {
 	const badge = badgeOf(entry);
-	if (entry === undefined || badge === null)
-		return <span className="text-neutral-600">記録なし</span>;
-	return (
-		<span className="inline-flex items-center gap-2 whitespace-nowrap">
-			{badge}
-			<span className="text-sm text-neutral-900">
-				{formatOccurrenceAndMedian(
-					entry.occurrenceCount,
-					entry.medianDurationSeconds,
-				)}
+	if (badge === null)
+		return (
+			<span className="text-neutral-600">
+				<span aria-hidden="true">－</span>
+				<span className="sr-only">記録なし</span>
 			</span>
-		</span>
-	);
+		);
+	return badge;
 }
 
 function OrganizationFilter({
@@ -64,32 +57,25 @@ function OrganizationFilter({
 	SkillMapPageProps,
 	"organizations" | "selectedOrganizationId" | "onSelectOrganization"
 >) {
-	const options: { id: string | null; label: string }[] = [
-		{ id: null, label: "全体" },
-		...organizations.map((organization) => ({
-			id: organization.organizationId,
-			label: organization.organizationName,
-		})),
-	];
 	return (
 		<fieldset className="inline-flex max-w-full flex-wrap overflow-hidden rounded-md border border-neutral-300 bg-white">
-			<legend className="sr-only">組織</legend>
-			{options.map((option) => {
-				const selected = option.id === selectedOrganizationId;
+			<legend className="sr-only">部署</legend>
+			{organizations.map((organization) => {
+				const selected = organization.organizationId === selectedOrganizationId;
 				return (
 					<button
-						key={option.id ?? "all"}
+						key={organization.organizationId}
 						type="button"
 						aria-pressed={selected}
-						onClick={() => onSelectOrganization(option.id)}
+						onClick={() => onSelectOrganization(organization.organizationId)}
 						className={cn(
-							"px-4 py-2 text-sm",
+							"px-4 py-2 text-base",
 							selected
 								? "bg-action text-white"
 								: "text-neutral-900 hover:bg-neutral-100",
 						)}
 					>
-						{option.label}
+						{organization.organizationName}
 					</button>
 				);
 			})}
@@ -100,86 +86,15 @@ function OrganizationFilter({
 function Legend() {
 	return (
 		<ul className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-			{skillLevels.map((level) => (
-				<li key={level} className="flex items-center gap-2">
-					<SkillLevelBadge level={level} showName />
-				</li>
-			))}
 			<li className="flex items-center gap-2">
-				<SkillLevelBadge level={3} kind="candidate" />
-				<span>候補</span>
+				<span className="inline-block size-4 rounded-sm bg-skill-level-3-bg" />
+				<span>確認済み</span>
 			</li>
-			<li className="text-neutral-600">記録なし</li>
+			<li className="flex items-center gap-2">
+				<span className="inline-block size-4 rounded-sm border-2 border-neutral-400 bg-white" />
+				<span>確認前</span>
+			</li>
 		</ul>
-	);
-}
-
-function SkillMapTable({
-	skills,
-	people,
-	onSelectSkill,
-}: Pick<SkillMapPageProps, "skills" | "people" | "onSelectSkill">) {
-	return (
-		<div className="hidden overflow-x-auto rounded-md border border-neutral-200 bg-white md:block">
-			<table className="w-full min-w-max border-collapse text-sm">
-				<thead>
-					<tr className="border-b border-neutral-200 bg-neutral-50 text-left">
-						<th scope="col" className="px-4 py-3 font-semibold">
-							社員
-						</th>
-						{skills.map((skill) => (
-							<th key={skill.skillId} scope="col" className="px-4 py-3">
-								<SkillDetailLink
-									skill={skill}
-									onSelectSkill={onSelectSkill}
-									className="font-semibold underline-offset-2 hover:underline"
-								/>
-							</th>
-						))}
-					</tr>
-				</thead>
-				<tbody>
-					{people.map((person) => (
-						<tr key={person.userId} className="border-b border-neutral-200">
-							<th scope="row" className="px-4 py-3 text-left font-normal">
-								<span className="block font-semibold">{person.userName}</span>
-								<span className="block text-neutral-600">
-									{person.organizationName}
-								</span>
-							</th>
-							{skills.map((skill) => (
-								<td key={skill.skillId} className="px-4 py-3">
-									<GridCell entry={levelEntryOf(person, skill.skillId)} />
-								</td>
-							))}
-						</tr>
-					))}
-					<tr className="bg-neutral-50">
-						<th scope="row" className="px-4 py-3 text-left font-normal">
-							一人で実施
-						</th>
-						{skills.map((skill) => (
-							<td key={skill.skillId} className="px-4 py-3">
-								<span className="text-lg font-semibold">
-									{skill.independentPersonCount}
-								</span>
-								<span className="ml-1">名</span>
-							</td>
-						))}
-					</tr>
-					<tr className="bg-neutral-50">
-						<th scope="row" className="px-4 py-3 text-left font-normal">
-							マニュアル
-						</th>
-						{skills.map((skill) => (
-							<td key={skill.skillId} className="px-4 py-3">
-								{skill.manual === null ? "なし" : "あり"}
-							</td>
-						))}
-					</tr>
-				</tbody>
-			</table>
-		</div>
 	);
 }
 
@@ -215,6 +130,72 @@ function SkillDetailLink({
 	);
 }
 
+function SkillMapTable({
+	skills,
+	people,
+	onSelectSkill,
+}: Pick<SkillMapPageProps, "skills" | "people" | "onSelectSkill">) {
+	return (
+		<div className="hidden overflow-x-auto rounded-md border border-neutral-200 bg-white md:block">
+			<table className="w-full min-w-max border-collapse text-base">
+				<thead>
+					<tr className="border-b border-neutral-200 bg-neutral-50 text-left">
+						<th scope="col" className="px-4 py-3 font-semibold">
+							社員
+						</th>
+						{skills.map((skill) => (
+							<th key={skill.skillId} scope="col" className="px-4 py-3">
+								<SkillDetailLink
+									skill={skill}
+									onSelectSkill={onSelectSkill}
+									className="font-semibold underline-offset-2 hover:underline"
+								/>
+							</th>
+						))}
+					</tr>
+				</thead>
+				<tbody>
+					{people.map((person) => (
+						<tr key={person.userId} className="border-b border-neutral-200">
+							<th scope="row" className="px-4 py-3 text-left font-normal">
+								<span className="block font-semibold">{person.userName}</span>
+							</th>
+							{skills.map((skill) => (
+								<td key={skill.skillId} className="px-4 py-3">
+									<GridCell entry={levelEntryOf(person, skill.skillId)} />
+								</td>
+							))}
+						</tr>
+					))}
+					<tr className="bg-neutral-50">
+						<th scope="row" className="px-4 py-3 text-left font-normal">
+							一人でできる人
+						</th>
+						{skills.map((skill) => (
+							<td key={skill.skillId} className="px-4 py-3">
+								<span className="font-semibold">
+									{skill.independentPersonCount}
+								</span>
+								<span className="ml-1">名</span>
+							</td>
+						))}
+					</tr>
+					<tr className="bg-neutral-50">
+						<th scope="row" className="px-4 py-3 text-left font-normal">
+							マニュアル
+						</th>
+						{skills.map((skill) => (
+							<td key={skill.skillId} className="px-4 py-3">
+								{skill.manual === null ? "なし" : "あり"}
+							</td>
+						))}
+					</tr>
+				</tbody>
+			</table>
+		</div>
+	);
+}
+
 function SkillMapCards({
 	skills,
 	people,
@@ -228,10 +209,10 @@ function SkillMapCards({
 						<SkillDetailLink
 							skill={skill}
 							onSelectSkill={onSelectSkill}
-							className="min-w-0 break-words text-left font-semibold"
+							className="min-w-0 break-words text-left text-base font-semibold"
 						/>
 						<span className="whitespace-nowrap text-sm">
-							<span className="text-lg font-semibold">
+							<span className="font-semibold">
 								{skill.independentPersonCount}
 							</span>
 							<span className="ml-1">名</span>
@@ -246,11 +227,8 @@ function SkillMapCards({
 								key={person.userId}
 								className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 py-2 last:border-b-0"
 							>
-								<span className="min-w-0 break-words">
-									<span className="font-semibold">{person.userName}</span>{" "}
-									<span className="text-sm text-neutral-600">
-										{person.organizationName}
-									</span>
+								<span className="min-w-0 break-words text-base font-semibold">
+									{person.userName}
 								</span>
 								<GridCell entry={levelEntryOf(person, skill.skillId)} />
 							</li>
@@ -293,11 +271,11 @@ export function SkillMapPage({
 				<Legend />
 			</div>
 			{skills.length === 0 ? (
-				<p className="rounded-md border border-neutral-200 bg-white p-6 text-center text-neutral-600">
+				<p className="rounded-md border border-neutral-200 bg-white p-6 text-center text-base text-neutral-600">
 					スキルがありません
 				</p>
 			) : people.length === 0 ? (
-				<p className="rounded-md border border-neutral-200 bg-white p-6 text-center text-neutral-600">
+				<p className="rounded-md border border-neutral-200 bg-white p-6 text-center text-base text-neutral-600">
 					社員がいません
 				</p>
 			) : (

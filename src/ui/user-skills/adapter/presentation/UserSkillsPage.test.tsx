@@ -30,7 +30,9 @@ describe("UserSkillsPage", () => {
 			.closest("tr");
 		if (cashRow === null) throw new Error("row for 入金の消込 is missing");
 		expect(within(cashRow).getByText(/2027\/01\/07 渡辺 大輔/)).toBeTruthy();
-		expect(within(cashRow).getByText(/申告 3 ・ 2026\/12\/28/)).toBeTruthy();
+		expect(
+			within(cashRow).getByText(/申告 一人でできる ・ 2026\/12\/28/),
+		).toBeTruthy();
 	});
 
 	it("shows the manual-less note on a skill without a manual", () => {

@@ -3,26 +3,25 @@ import { describe, expect, it } from "vitest";
 import { SkillLevelBadge } from "./SkillLevelBadge";
 
 describe("SkillLevelBadge", () => {
-	it("shows the level number and name for a confirmed level", () => {
-		render(<SkillLevelBadge level={3} showName />);
+	it("shows only the level name for a confirmed level", () => {
+		render(<SkillLevelBadge level={3} />);
 
-		expect(screen.getByLabelText("確認済み 3 一人で実施")).toHaveTextContent(
-			"3一人で実施",
-		);
+		const badge = screen.getByLabelText("確認済み 一人でできる");
+		expect(badge).toHaveTextContent(/^一人でできる$/);
+		expect(badge).toHaveAttribute("data-skill-level-kind", "confirmed");
 	});
 
-	it("marks a candidate with its kind and the candidate suffix", () => {
-		render(<SkillLevelBadge level={2} kind="candidate" showName />);
+	it("marks a candidate as not yet confirmed by a supervisor", () => {
+		render(<SkillLevelBadge level={2} kind="candidate" />);
 
-		const badge = screen.getByLabelText("候補 2 支援を受けて実施");
+		const badge = screen.getByLabelText("確認前 教えればできる");
 		expect(badge).toHaveAttribute("data-skill-level-kind", "candidate");
-		expect(badge).toHaveTextContent("支援を受けて実施");
+		expect(badge).toHaveTextContent(/^教えればできる$/);
 	});
 
-	it("hides the name when showName is off", () => {
-		render(<SkillLevelBadge level={4} />);
+	it("never prints a level digit", () => {
+		const { container } = render(<SkillLevelBadge level={4} />);
 
-		expect(screen.queryByText("指導できる")).not.toBeInTheDocument();
-		expect(screen.getByText("4")).toBeInTheDocument();
+		expect(container.textContent).toBe("指導できる");
 	});
 });

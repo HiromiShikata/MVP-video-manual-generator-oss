@@ -6,6 +6,7 @@ import {
 	formatOccurrenceAndMedian,
 	formatSkillNextRequirement,
 } from "../../../skill-map/domain/formatSkillValues";
+import { skillLevelNames } from "../../../skill-map/domain/skillLevelName";
 import type { UserSkillsResponse } from "../../../skill-map/domain/skillMapPayload";
 
 export type UserSkillsPageProps = {
@@ -26,7 +27,7 @@ function LevelCell({ skill }: { skill: SkillEntry }) {
 		return <span className="text-neutral-600">未確認</span>;
 	return (
 		<div className="flex flex-col gap-1">
-			<SkillLevelBadge level={skill.confirmed.skillLevel} showName />
+			<SkillLevelBadge level={skill.confirmed.skillLevel} />
 			<span className="text-xs text-neutral-600">
 				{formatDateOnly(skill.confirmed.assessedAt)}{" "}
 				{skill.confirmed.assessedByUserName}
@@ -38,9 +39,7 @@ function LevelCell({ skill }: { skill: SkillEntry }) {
 function CandidateCell({ skill }: { skill: SkillEntry }) {
 	if (skill.candidateLevel === null)
 		return <span className="text-neutral-600">記録なし</span>;
-	return (
-		<SkillLevelBadge level={skill.candidateLevel} kind="candidate" showName />
-	);
+	return <SkillLevelBadge level={skill.candidateLevel} kind="candidate" />;
 }
 
 function SelfReportCell({ skill }: { skill: SkillEntry }) {
@@ -48,7 +47,7 @@ function SelfReportCell({ skill }: { skill: SkillEntry }) {
 		return <span className="text-neutral-600">-</span>;
 	return (
 		<span className="text-sm">
-			申告 {skill.selfReport.skillLevel} ・{" "}
+			申告 {skillLevelNames[skill.selfReport.skillLevel]} ・{" "}
 			{formatDateOnly(skill.selfReport.assessedAt)}
 		</span>
 	);
@@ -244,7 +243,9 @@ function AssessmentHistoryTable({
 										<td className="px-3 py-3">
 											{historyKindLabelOf(entry.assessmentKind)}
 										</td>
-										<td className="px-3 py-3">{entry.skillLevel}</td>
+										<td className="px-3 py-3">
+											{skillLevelNames[entry.skillLevel]}
+										</td>
 										<td className="px-3 py-3">{entry.assessedByUserName}</td>
 									</tr>
 								))}
@@ -258,7 +259,7 @@ function AssessmentHistoryTable({
 									<p className="font-semibold">
 										{entry.skillName} ・{" "}
 										{historyKindLabelOf(entry.assessmentKind)}{" "}
-										{entry.skillLevel}
+										{skillLevelNames[entry.skillLevel]}
 									</p>
 									<p className="text-neutral-600">
 										{formatDateOnly(entry.assessedAt)}{" "}

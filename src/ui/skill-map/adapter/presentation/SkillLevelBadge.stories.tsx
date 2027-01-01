@@ -4,7 +4,7 @@ import { SkillLevelBadge } from "./SkillLevelBadge";
 const skillLevelBadgeMeta = {
 	title: "Skill Map/SkillLevelBadge",
 	component: SkillLevelBadge,
-	args: { level: 3, kind: "confirmed", showName: true },
+	args: { level: 3, kind: "confirmed" },
 } satisfies Meta<typeof SkillLevelBadge>;
 
 export default skillLevelBadgeMeta;
