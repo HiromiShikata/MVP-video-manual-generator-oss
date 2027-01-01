@@ -91,19 +91,22 @@ beforeAll(async () => {
 		environment: "staging",
 		persist: { path: persistDirectory },
 	});
-	for (const migrationFile of readdirSync(migrationDirectory)
+	const statements = readdirSync(migrationDirectory)
 		.filter((fileName) => fileName.endsWith(".sql"))
-		.sort()) {
-		const sqlText = readFileSync(
-			join(migrationDirectory, migrationFile),
-			"utf8",
+		.sort()
+		.flatMap((migrationFile) =>
+			readFileSync(join(migrationDirectory, migrationFile), "utf8")
+				.split(";")
+				.map((part) => part.trim())
+				.filter(Boolean),
 		);
-		for (const statement of sqlText
-			.split(";")
-			.map((part) => part.trim())
-			.filter(Boolean))
-			await database().prepare(statement).bind().run();
-	}
+	for (const statement of statements.filter((part) => /^PRAGMA\b/i.test(part)))
+		await database().prepare(statement).run();
+	await database().batch(
+		statements
+			.filter((part) => !/^PRAGMA\b/i.test(part))
+			.map((statement) => database().prepare(statement)),
+	);
 	await database().batch([
 		database()
 			.prepare("INSERT INTO tenants (tenant_id, tenant_name) VALUES (?, ?)")

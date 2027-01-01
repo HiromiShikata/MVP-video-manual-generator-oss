@@ -44,11 +44,20 @@ const otherUserId = "user-skill-2" as UserId;
 const at = (value: string) => value as UtcIso8601;
 
 const runSql = async (sql: string) => {
-	for (const statement of sql
+	const database = proxy.env.DB;
+	if (database.batch === undefined)
+		throw new Error("D1 batch is not available in the test database");
+	const statements = sql
 		.split(";")
 		.map((part) => part.trim())
-		.filter((part) => part.length > 0))
-		await proxy.env.DB.prepare(statement).bind().run();
+		.filter((part) => part.length > 0);
+	for (const statement of statements.filter((part) => /^PRAGMA\b/i.test(part)))
+		await database.prepare(statement).run();
+	await database.batch(
+		statements
+			.filter((part) => !/^PRAGMA\b/i.test(part))
+			.map((statement) => database.prepare(statement).bind()),
+	);
 };
 
 beforeAll(async () => {
@@ -56,10 +65,13 @@ beforeAll(async () => {
 		environment: "staging",
 		persist: { path: persistDirectory },
 	});
-	for (const migrationFile of migrationFiles)
-		await runSql(
-			readFileSync(join(migrationsDirectory, migrationFile), "utf8"),
-		);
+	await runSql(
+		migrationFiles
+			.map((migrationFile) =>
+				readFileSync(join(migrationsDirectory, migrationFile), "utf8"),
+			)
+			.join(";"),
+	);
 	await runSql(`
 		INSERT INTO tenants (tenant_id, tenant_name) VALUES ('${tenantId}', 'Tenant'), ('${otherTenantId}', 'Other');
 		INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES

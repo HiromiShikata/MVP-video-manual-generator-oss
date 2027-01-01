@@ -72,16 +72,22 @@ beforeAll(async () => {
 		environment: "staging",
 		persist: { path: persistDirectory },
 	});
-	for (const migrationFile of readdirSync(migrationDirectory)
+	const statements = readdirSync(migrationDirectory)
 		.filter((fileName) => fileName.endsWith(".sql"))
-		.sort()) {
-		const sql = readFileSync(join(migrationDirectory, migrationFile), "utf8");
-		for (const statement of sql
-			.split(";")
-			.map((part) => part.trim())
-			.filter(Boolean))
-			await proxy.env.DB.prepare(statement).bind().run();
-	}
+		.sort()
+		.flatMap((migrationFile) =>
+			readFileSync(join(migrationDirectory, migrationFile), "utf8")
+				.split(";")
+				.map((part) => part.trim())
+				.filter(Boolean),
+		);
+	for (const statement of statements.filter((part) => /^PRAGMA\b/i.test(part)))
+		await proxy.env.DB.prepare(statement).run();
+	await proxy.env.DB.batch(
+		statements
+			.filter((part) => !/^PRAGMA\b/i.test(part))
+			.map((statement) => proxy.env.DB.prepare(statement)),
+	);
 	await proxy.env.DB.batch([
 		proxy.env.DB.prepare(
 			"INSERT INTO tenants (tenant_id, tenant_name) VALUES (?, ?)",

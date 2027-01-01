@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getPlatformProxy, type PlatformProxy } from "wrangler";
-import type { D1Database } from "../adapter/d1/D1Database";
+import type { D1Database, D1Statement } from "../adapter/d1/D1Database";
 import type { User } from "../domain/user/User";
 import worker from "./index";
 
@@ -165,6 +165,7 @@ const seed = async () => {
 			"note-1",
 		),
 	]);
+	const additionalStatements: D1Statement[] = [];
 	for (const manualDraftId of [
 		"draft-3",
 		"draft-4",
@@ -174,10 +175,10 @@ const seed = async () => {
 		"draft-8",
 		"draft-9",
 	]) {
-		await proxy.env.DB.prepare(
-			"INSERT INTO manual_drafts (manual_draft_id, tenant_id, work_id, created_by_user_id, created_at, published_at, prerequisites, completion_criteria) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)",
-		)
-			.bind(
+		additionalStatements.push(
+			proxy.env.DB.prepare(
+				"INSERT INTO manual_drafts (manual_draft_id, tenant_id, work_id, created_by_user_id, created_at, published_at, prerequisites, completion_criteria) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)",
+			).bind(
 				manualDraftId,
 				"tenant-1",
 				"work-1",
@@ -185,31 +186,32 @@ const seed = async () => {
 				"2026-12-31T00:03:00.000Z",
 				JSON.stringify([]),
 				JSON.stringify([manualDraftId]),
-			)
-			.run();
-		await proxy.env.DB.prepare(
-			"INSERT INTO manual_draft_steps (manual_draft_id, step_number, step_title, step_body) VALUES (?, ?, ?, ?)",
-		)
-			.bind(manualDraftId, 1, "Review", "Review the sheet")
-			.run();
-		await proxy.env.DB.prepare(
-			"INSERT INTO manual_draft_step_work_notes (manual_draft_id, step_number, work_note_id) VALUES (?, ?, ?)",
-		)
-			.bind(manualDraftId, 1, "note-1")
-			.run();
-		if (manualDraftId === "draft-4")
-			await proxy.env.DB.prepare(
+			),
+		);
+		additionalStatements.push(
+			proxy.env.DB.prepare(
 				"INSERT INTO manual_draft_steps (manual_draft_id, step_number, step_title, step_body) VALUES (?, ?, ?, ?)",
-			)
-				.bind(manualDraftId, 2, "Save", "Save the sheet")
-				.run();
-		if (manualDraftId === "draft-4")
-			await proxy.env.DB.prepare(
+			).bind(manualDraftId, 1, "Review", "Review the sheet"),
+		);
+		additionalStatements.push(
+			proxy.env.DB.prepare(
 				"INSERT INTO manual_draft_step_work_notes (manual_draft_id, step_number, work_note_id) VALUES (?, ?, ?)",
-			)
-				.bind(manualDraftId, 2, "note-2")
-				.run();
+			).bind(manualDraftId, 1, "note-1"),
+		);
+		if (manualDraftId === "draft-4")
+			additionalStatements.push(
+				proxy.env.DB.prepare(
+					"INSERT INTO manual_draft_steps (manual_draft_id, step_number, step_title, step_body) VALUES (?, ?, ?, ?)",
+				).bind(manualDraftId, 2, "Save", "Save the sheet"),
+			);
+		if (manualDraftId === "draft-4")
+			additionalStatements.push(
+				proxy.env.DB.prepare(
+					"INSERT INTO manual_draft_step_work_notes (manual_draft_id, step_number, work_note_id) VALUES (?, ?, ?)",
+				).bind(manualDraftId, 2, "note-2"),
+			);
 	}
+	await proxy.env.DB.batch(additionalStatements);
 };
 
 beforeAll(async () => {
