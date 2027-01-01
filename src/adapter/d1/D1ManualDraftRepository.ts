@@ -15,9 +15,9 @@ import type {
 	WorkNoteId,
 } from "../../domain/shared/ids";
 import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
-import type { ManualDocumentStore } from "../../usecase/manual/manualPorts";
 import type { D1Database } from "./D1Database";
 import { runBatch } from "./D1Database";
+import type { ManualDraftDocumentStore } from "./D1R2ManualDocumentStore";
 
 type Row = Record<string, unknown>;
 
@@ -38,7 +38,7 @@ const parseStringArray = (value: unknown): string[] => {
 export class D1ManualDraftRepository implements ManualDraftRepository {
 	constructor(
 		private readonly database: D1Database,
-		private readonly documentStore: ManualDocumentStore,
+		private readonly documentStore: ManualDraftDocumentStore,
 	) {}
 
 	async listPublishedNoteBasedManualSteps(input: {
@@ -96,77 +96,122 @@ export class D1ManualDraftRepository implements ManualDraftRepository {
 		document: ManualDocument;
 		publishedAt: string;
 	}): Promise<{ manualId: ManualId; manualVersionNumber: number }> {
-		const existing = await this.database
+		for (let attempt = 0; attempt < 5; attempt += 1) {
+			const existing = await this.findPublishedIdentity(
+				input.draft.manualDraftId,
+			);
+			if (existing !== null) return existing;
+			const manualRow = await this.database
+				.prepare("SELECT manual_id FROM manuals WHERE work_id = ?")
+				.bind(input.draft.workId)
+				.first<Row>();
+			const manualId =
+				manualRow?.manual_id !== undefined
+					? (manualRow.manual_id as ManualId)
+					: input.document.manualId;
+			const versionRow = await this.database
+				.prepare(
+					"SELECT COALESCE(MAX(manual_version_number), 0) + 1 AS next_version_number FROM manual_versions WHERE manual_id = ?",
+				)
+				.bind(manualId)
+				.first<Row>();
+			const manualVersionNumber = versionRow?.next_version_number as number;
+			const document = { ...input.document, manualId, manualVersionNumber };
+			await this.documentStore.saveManualDraftDocument({
+				manualDraftId: input.draft.manualDraftId,
+				document,
+			});
+			const noteIds = [
+				...new Set(input.draft.steps.flatMap((step) => step.citedWorkNoteIds)),
+			];
+			const draftExists =
+				"EXISTS (SELECT 1 FROM manual_drafts WHERE manual_draft_id = ? AND published_at IS NULL)";
+			const statements = [
+				this.database
+					.prepare(
+						`INSERT OR IGNORE INTO manuals (manual_id, work_id, voice_reuse_allowed) SELECT ?, ?, 0 WHERE ${draftExists}`,
+					)
+					.bind(manualId, input.draft.workId, input.draft.manualDraftId),
+				this.database
+					.prepare(
+						`INSERT INTO manual_versions (manual_id, manual_version_number, created_at, artifact_kinds) SELECT ?, ?, ?, ? WHERE ${draftExists}`,
+					)
+					.bind(
+						manualId,
+						manualVersionNumber,
+						input.publishedAt,
+						JSON.stringify(["document"]),
+						input.draft.manualDraftId,
+					),
+				...noteIds.map((workNoteId) =>
+					this.database
+						.prepare(
+							`INSERT OR IGNORE INTO manual_version_work_notes (manual_id, manual_version_number, work_note_id) SELECT ?, ?, ? WHERE ${draftExists}`,
+						)
+						.bind(
+							manualId,
+							manualVersionNumber,
+							workNoteId,
+							input.draft.manualDraftId,
+						),
+				),
+				this.database
+					.prepare(
+						`UPDATE manual_drafts SET published_at = ?, published_manual_id = ?, published_manual_version_number = ? WHERE manual_draft_id = ? AND published_at IS NULL`,
+					)
+					.bind(
+						input.publishedAt,
+						manualId,
+						manualVersionNumber,
+						input.draft.manualDraftId,
+					),
+			];
+			try {
+				await runBatch(this.database, statements);
+				const published = await this.findPublishedIdentity(
+					input.draft.manualDraftId,
+				);
+				if (published !== null) return published;
+			} catch (cause) {
+				const published = await this.findPublishedIdentity(
+					input.draft.manualDraftId,
+				);
+				if (published !== null) return published;
+				const currentManual = await this.database
+					.prepare("SELECT manual_id FROM manuals WHERE work_id = ?")
+					.bind(input.draft.workId)
+					.first<Row>();
+				const competingVersion = await this.database
+					.prepare(
+						"SELECT 1 FROM manual_versions WHERE manual_id = ? AND manual_version_number = ?",
+					)
+					.bind(manualId, manualVersionNumber)
+					.first<Row>();
+				if (
+					competingVersion === null &&
+					(currentManual === null || currentManual.manual_id === manualId)
+				)
+					throw new Error("manual draft publishing failed", { cause });
+			}
+		}
+		throw new Error("manual draft publishing failed");
+	}
+
+	private async findPublishedIdentity(
+		manualDraftId: ManualDraftId,
+	): Promise<{ manualId: ManualId; manualVersionNumber: number } | null> {
+		const row = await this.database
 			.prepare(
 				"SELECT published_manual_id, published_manual_version_number FROM manual_drafts WHERE manual_draft_id = ? AND published_at IS NOT NULL",
 			)
-			.bind(input.draft.manualDraftId)
+			.bind(manualDraftId)
 			.first<Row>();
-		if (existing !== null)
-			return {
-				manualId: existing.published_manual_id as ManualId,
-				manualVersionNumber: existing.published_manual_version_number as number,
-			};
-		const { manualId, manualVersionNumber } = input.document;
-		await this.documentStore.saveManualDocument({
-			manualId,
-			manualVersionNumber,
-			document: input.document,
-		});
-		const statements = [
-			this.database
-				.prepare(
-					"INSERT OR IGNORE INTO manuals (manual_id, work_id, voice_reuse_allowed) VALUES (?, ?, 0)",
-				)
-				.bind(manualId, input.draft.workId),
-			this.database
-				.prepare(
-					"INSERT INTO manual_versions (manual_id, manual_version_number, created_at, artifact_kinds) VALUES (?, ?, ?, ?)",
-				)
-				.bind(
-					manualId,
-					manualVersionNumber,
-					input.publishedAt,
-					JSON.stringify(["document"]),
-				),
-			...input.draft.steps.flatMap((step) =>
-				step.citedWorkNoteIds.map((workNoteId) =>
-					this.database
-						.prepare(
-							"INSERT INTO manual_version_work_notes (manual_id, manual_version_number, work_note_id) VALUES (?, ?, ?)",
-						)
-						.bind(manualId, manualVersionNumber, workNoteId),
-				),
-			),
-			this.database
-				.prepare(
-					"UPDATE manual_drafts SET published_at = ?, published_manual_id = ?, published_manual_version_number = ? WHERE manual_draft_id = ? AND published_at IS NULL",
-				)
-				.bind(
-					input.publishedAt,
-					manualId,
-					manualVersionNumber,
-					input.draft.manualDraftId,
-				),
-		];
-		try {
-			await runBatch(this.database, statements);
-		} catch {
-			const published = await this.database
-				.prepare(
-					"SELECT published_manual_id, published_manual_version_number FROM manual_drafts WHERE manual_draft_id = ? AND published_at IS NOT NULL",
-				)
-				.bind(input.draft.manualDraftId)
-				.first<Row>();
-			if (published !== null)
-				return {
-					manualId: published.published_manual_id as ManualId,
-					manualVersionNumber:
-						published.published_manual_version_number as number,
+		return row === null
+			? null
+			: {
+					manualId: row.published_manual_id as ManualId,
+					manualVersionNumber: row.published_manual_version_number as number,
 				};
-			throw new Error("manual draft publishing failed");
-		}
-		return { manualId, manualVersionNumber };
 	}
 
 	async saveManualDraft(input: { manualDraft: ManualDraft }): Promise<void> {

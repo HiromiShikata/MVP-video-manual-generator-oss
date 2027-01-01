@@ -8,9 +8,9 @@ import type {
 	WorkNoteId,
 } from "../../domain/shared/ids";
 import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
-import type { ManualDocumentStore } from "../../usecase/manual/manualPorts";
 import type { D1Database } from "./D1Database";
 import { D1ManualDraftRepository } from "./D1ManualDraftRepository";
+import type { ManualDraftDocumentStore } from "./D1R2ManualDocumentStore";
 import { createD1TestProxy } from "./testing/D1TestDatabase";
 
 type Proxy = PlatformProxy<{ DB: D1Database }>;
@@ -19,9 +19,10 @@ const tenantId = "tenant-draft-1" as TenantId;
 const otherTenantId = "tenant-draft-2" as TenantId;
 const userId = "user-draft-1" as UserId;
 const at = (value: string) => value as UtcIso8601;
-const documentStore: ManualDocumentStore = {
+const documentStore: ManualDraftDocumentStore = {
 	saveManualDocument: async () => {},
 	findManualDocument: async () => null,
+	saveManualDraftDocument: async () => {},
 };
 
 const runSql = async (sql: string) => {

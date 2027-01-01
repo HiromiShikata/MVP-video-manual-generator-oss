@@ -1,10 +1,10 @@
 import type { D1Database } from "../adapter/d1/D1Database";
 import { D1ManualDraftRepository } from "../adapter/d1/D1ManualDraftRepository";
 import { D1ManualRepository } from "../adapter/d1/D1ManualRepository";
+import { createD1R2ManualDocumentStore } from "../adapter/d1/D1R2ManualDocumentStore";
 import { D1UsageCountRepository } from "../adapter/d1/D1UsageCountRepository";
 import type { ManualDraftEndpointDependencies } from "../adapter/endpoint/manualDraft/manualDraftEndpoint";
 import { OpenAiManualDraftWriter } from "../adapter/openai/OpenAiManualDraftWriter";
-import { createR2ManualDocumentStore } from "../adapter/r2/R2ManualDocumentStore";
 import type { UtcIso8601 } from "../domain/shared/UtcIso8601";
 import { consumeDailyOperation } from "../domain/usage/consumeDailyOperation";
 import type { User } from "../domain/user/User";
@@ -48,7 +48,7 @@ export const createManualDraftEndpointDependencies = (input: {
 		manualDraft: {
 			manualDraftRepository: new D1ManualDraftRepository(
 				input.database,
-				createR2ManualDocumentStore(input.recordingsBucket),
+				createD1R2ManualDocumentStore(input.database, input.recordingsBucket),
 			),
 			manualRepository: new D1ManualRepository(input.database),
 			manualDraftWriter: new OpenAiManualDraftWriter({

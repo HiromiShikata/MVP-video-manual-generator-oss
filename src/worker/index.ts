@@ -4,6 +4,7 @@ import { D1ManualRepository } from "../adapter/d1/D1ManualRepository";
 import { D1ManualUsageRepository } from "../adapter/d1/D1ManualUsageRepository";
 import { D1OrganizationRepository } from "../adapter/d1/D1OrganizationRepository";
 import { D1PositionRepository } from "../adapter/d1/D1PositionRepository";
+import { createD1R2ManualDocumentStore } from "../adapter/d1/D1R2ManualDocumentStore";
 import { D1RoleRepository } from "../adapter/d1/D1RoleRepository";
 import { D1SessionRepository } from "../adapter/d1/D1SessionRepository";
 import { D1SharingMessageRepository } from "../adapter/d1/D1SharingMessageRepository";
@@ -38,7 +39,6 @@ import {
 } from "../adapter/endpoint/workNote/workNoteEndpoint";
 import { OpenAiGptLiveGateway } from "../adapter/openai/OpenAiGptLiveGateway";
 import { OpenAiSharingTextReplyWriter } from "../adapter/openai/OpenAiSharingTextReplyWriter";
-import { createR2ManualDocumentStore } from "../adapter/r2/R2ManualDocumentStore";
 import { createD1RecordingRepository } from "../adapter/repository/D1RecordingRepository";
 import { createR2RecordingCaptureStorage } from "../adapter/storage/R2RecordingCaptureStorage";
 import { createR2RecordingSegmentStorage } from "../adapter/storage/R2RecordingSegmentStorage";
@@ -229,7 +229,8 @@ const worker = {
 						createD1ViewerResolver(environment.DB),
 					manualLookup: new D1ManualLookup(environment.DB),
 					manualRepository: new D1ManualRepository(environment.DB),
-					manualDocumentStore: createR2ManualDocumentStore(
+					manualDocumentStore: createD1R2ManualDocumentStore(
+						environment.DB,
 						environment.RECORDINGS,
 					),
 					manualUsageRepository: new D1ManualUsageRepository(environment.DB),
@@ -315,7 +316,8 @@ const worker = {
 		) {
 			const skillResponse = await handleSkillRequest(request, {
 				database: environment.DB,
-				manualDocumentStore: createR2ManualDocumentStore(
+				manualDocumentStore: createD1R2ManualDocumentStore(
+					environment.DB,
 					environment.RECORDINGS,
 				),
 				viewerResolver:

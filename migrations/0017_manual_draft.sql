@@ -17,6 +17,8 @@ CREATE TABLE manual_drafts (
 );
 
 CREATE INDEX manual_drafts_by_work ON manual_drafts (tenant_id, work_id, created_at);
+CREATE UNIQUE INDEX manual_drafts_by_published_manual_version
+  ON manual_drafts (published_manual_id, published_manual_version_number);
 
 CREATE TABLE manual_draft_steps (
   manual_draft_id TEXT NOT NULL REFERENCES manual_drafts (manual_draft_id),
