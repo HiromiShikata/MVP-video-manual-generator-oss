@@ -1,11 +1,12 @@
 import {
+	cleanup,
 	fireEvent,
 	render,
 	screen,
 	waitFor,
 	within,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { WorkListPageContainer } from "./WorkListPageContainer";
 
 const workRow = (
@@ -83,6 +84,16 @@ const renderWithWorkSelected = async () => {
 const departmentGroup = () => screen.getByRole("group", { name: "部署" });
 
 describe("WorkListPageContainer with the skill-map flag on", () => {
+	beforeAll(async () => {
+		mockApi([workRow([])], []);
+		render(<WorkListPageContainer skillMapEnabled />);
+		await screen.findByRole("checkbox", {
+			name: "経費精算のチェックを選ぶ",
+		});
+		cleanup();
+		vi.restoreAllMocks();
+	});
+
 	afterEach(() => vi.restoreAllMocks());
 
 	it("selects a work and adds it as a new skill with the department the user checked", async () => {
