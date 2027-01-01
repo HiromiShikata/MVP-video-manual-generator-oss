@@ -55,6 +55,48 @@ describe("ManualDocumentScreen", () => {
 		expect(screen.getByRole("heading", { name: "動画の編集" })).toBeTruthy();
 	});
 
+	it("renders steps without recordings without a recording time", () => {
+		render(
+			<ManualDocumentScreen
+				{...properties()}
+				steps={[
+					{
+						stepNumber: 1,
+						instruction: "取引一覧を開く",
+						sceneRecordingOffsetSeconds: 65,
+						sceneImageUrl: null,
+					},
+					{
+						stepNumber: 2,
+						instruction: "対象月を選ぶ",
+						sceneRecordingOffsetSeconds: null,
+						sceneImageUrl: null,
+					},
+				]}
+			/>,
+		);
+
+		const recordingStep = screen.getByText("取引一覧を開く").closest("li");
+		const unrecordedStep = screen.getByText("対象月を選ぶ").closest("li");
+		expect(recordingStep).not.toBeNull();
+		expect(unrecordedStep).not.toBeNull();
+		expect(
+			within(recordingStep as HTMLElement).getByText("録画"),
+		).toBeInTheDocument();
+		expect(
+			within(recordingStep as HTMLElement).getByText("01:05"),
+		).toBeInTheDocument();
+		expect(
+			within(unrecordedStep as HTMLElement).getByText("対象月を選ぶ"),
+		).toBeInTheDocument();
+		expect(
+			within(unrecordedStep as HTMLElement).queryByText("録画"),
+		).toBeNull();
+		expect(
+			within(unrecordedStep as HTMLElement).queryByText("02:05"),
+		).toBeNull();
+	});
+
 	it("does not render the prerequisites section when there are no prerequisites", () => {
 		render(<ManualDocumentScreen {...properties()} prerequisites={[]} />);
 		expect(screen.queryByRole("heading", { name: "前提" })).toBeNull();
