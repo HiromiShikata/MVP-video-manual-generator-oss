@@ -65,7 +65,7 @@ period = 60
 name = "mvp-video-manual-generator"
 
 [env.production.vars]
-FEATURE_FLAGS = "manual,recording,work-list,work-sharing,manual-step-scenes,recording-player"
+FEATURE_FLAGS = "manual,recording,work-list,work-sharing"
 
 [env.production.triggers]
 crons = ["0 20 * * *"]

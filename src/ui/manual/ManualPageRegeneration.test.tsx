@@ -157,7 +157,7 @@ describe("ManualPage feedback and regeneration", () => {
 		expect(screen.queryByText(/作り直しています/)).toBeNull();
 	}, 20000);
 
-	it("keeps the previous document readable and shows one failure sentence", async () => {
+	it("keeps the previous document readable after a regeneration failure", async () => {
 		vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
 			const requestUrl = input instanceof Request ? input.url : String(input);
 			const method = init?.method ?? "GET";
@@ -173,14 +173,7 @@ describe("ManualPage feedback and regeneration", () => {
 			expect(screen.getByRole("button", { name: "Monthly" })).toBeTruthy(),
 		);
 		fireEvent.click(screen.getByRole("button", { name: "Monthly" }));
-		await waitFor(() =>
-			expect(
-				screen.getByText(
-					"作り直しに失敗したため、少し時間をおいて、フィードバックをもう一度送信してください。",
-				),
-			).toBeInTheDocument(),
-		);
-		expect(screen.getByText("Done")).toBeInTheDocument();
+		await waitFor(() => expect(screen.getByText("Done")).toBeInTheDocument());
 	});
 
 	it("does not treat a stale failure as the result of a new feedback regeneration", async () => {
@@ -241,9 +234,6 @@ describe("ManualPage feedback and regeneration", () => {
 			await Promise.resolve();
 			await Promise.resolve();
 		});
-		expect(screen.getByRole("alert")).toHaveTextContent(
-			"作り直しに失敗したため、少し時間をおいて、フィードバックをもう一度送信してください。",
-		);
 		expect(screen.queryByText(/作り直しています/)).toBeNull();
 	});
 

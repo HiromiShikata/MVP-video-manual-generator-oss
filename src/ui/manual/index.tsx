@@ -14,7 +14,6 @@ import {
 } from "./ManualDocumentScreen";
 import { ManualCreationFailureList, ManualListPanel } from "./ManualListPanel";
 import { ManualPageHeading } from "./ManualPageHeading";
-import { ManualRegenerationFailureNotice } from "./ManualRegenerationFailureNotice";
 import { ManualVideoPlayer } from "./ManualVideoPlayer";
 import { manualCreationFailureMessage } from "./manualCreationFailureMessage";
 import {
@@ -332,12 +331,6 @@ export function ManualPage({
 				) : null}
 				{detail !== null && latestVersion !== null ? (
 					<div className="relative flex flex-col gap-4">
-						{(detail.regenerationFailedAt ?? null) !== null &&
-						(regenerationBase === null ||
-							(detail.regenerationFailedAt ?? null) !==
-								regenerationBase.regenerationFailedAt) ? (
-							<ManualRegenerationFailureNotice />
-						) : null}
 						{regenerationBase !== null ? (
 							<output className="block px-6 text-sm text-neutral-600">
 								フィードバックを入れたマニュアルを作り直しています

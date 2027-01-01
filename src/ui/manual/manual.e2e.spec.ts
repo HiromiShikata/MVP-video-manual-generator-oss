@@ -119,11 +119,6 @@ test("manual route follows the manual feature flag", async ({ page }) => {
 		await expect(page.getByText("電源を入れる")).toHaveCount(0);
 		await expect(page.getByRole("heading", { name: "操作手順" })).toBeVisible();
 	}
-	await expect(
-		page.getByText(
-			"作り直しに失敗したため、少し時間をおいて、フィードバックをもう一度送信してください。",
-		),
-	).toHaveCount(0);
 });
 
 test("manual step image fills the width of the page @flag-on", async ({
