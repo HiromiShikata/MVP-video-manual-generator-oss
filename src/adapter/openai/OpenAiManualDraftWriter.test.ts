@@ -117,4 +117,21 @@ describe("OpenAiManualDraftWriter", () => {
 		await writer.writeManualDraft(input);
 		expect(requestedUrls).toEqual([expected]);
 	});
+
+	it("declares the JSON body to the API", async () => {
+		const sentHeaders: Record<string, string>[] = [];
+		const writer = new OpenAiManualDraftWriter({
+			apiKey: "test-key",
+			fetch: async (_url, init) => {
+				sentHeaders.push(init.headers);
+				return {
+					ok: true,
+					status: 200,
+					text: async () => JSON.stringify(responseWith(validOutput)),
+				};
+			},
+		});
+		await writer.writeManualDraft(input);
+		expect(sentHeaders[0]?.["content-type"]).toBe("application/json");
+	});
 });

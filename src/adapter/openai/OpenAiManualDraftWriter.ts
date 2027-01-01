@@ -135,7 +135,10 @@ export class OpenAiManualDraftWriter implements ManualDraftWriter {
 			`${this.config.baseUrl ?? "https://api.openai.com"}/v1/responses`,
 			{
 				method: "POST",
-				headers: { authorization: `Bearer ${this.config.apiKey}` },
+				headers: {
+					authorization: `Bearer ${this.config.apiKey}`,
+					"content-type": "application/json",
+				},
 				body: buildOpenAiManualDraftRequestBody(
 					input,
 					this.config.model ?? openAiManualStepModel,
