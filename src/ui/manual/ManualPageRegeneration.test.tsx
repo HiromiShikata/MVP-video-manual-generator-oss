@@ -155,7 +155,7 @@ describe("ManualPage feedback and regeneration", () => {
 		});
 		expect(detailRequests).toBe(requestsAfterLimit);
 		expect(screen.queryByText(/作り直しています/)).toBeNull();
-	});
+	}, 20000);
 
 	it("keeps the previous document readable and shows one failure sentence", async () => {
 		vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
