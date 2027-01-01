@@ -6,7 +6,9 @@ import {
 	createSkillWithWorks,
 	fetchManualReadingStatus,
 	fetchManualReadingStatuses,
+	fetchSkillMapSummary,
 	fetchUnansweredManualQuestions,
+	fetchViewerUserId,
 	type SkillFetch,
 	SkillRequestError,
 } from "./skillRequests";
@@ -87,11 +89,12 @@ describe("skill requests", () => {
 			body: undefined,
 		},
 		{
-			name: "creates a skill with works",
+			name: "creates a skill with works and departments",
 			run: (fetchFunction: SkillFetch) =>
 				createSkillWithWorks(fetchFunction, {
 					skillName: "請求書の登録",
 					workIds: ["work-1"],
+					organizationIds: ["org-1", "org-2"],
 				}),
 			response: Response.json(
 				{ skillId: "skill-1", created: true },
@@ -99,7 +102,27 @@ describe("skill requests", () => {
 			),
 			url: "/api/skills",
 			method: "POST",
-			body: { skillName: "請求書の登録", workIds: ["work-1"] },
+			body: {
+				skillName: "請求書の登録",
+				workIds: ["work-1"],
+				organizationIds: ["org-1", "org-2"],
+			},
+		},
+		{
+			name: "reads the skill map summary",
+			run: (fetchFunction: SkillFetch) => fetchSkillMapSummary(fetchFunction),
+			response: Response.json({ skills: [], organizations: [], people: [] }),
+			url: "/api/skills",
+			method: "GET",
+			body: undefined,
+		},
+		{
+			name: "reads the signed-in user",
+			run: (fetchFunction: SkillFetch) => fetchViewerUserId(fetchFunction),
+			response: Response.json({ user: { userId: "viewer-1" } }),
+			url: "/api/me",
+			method: "GET",
+			body: undefined,
 		},
 		{
 			name: "adds works to an existing skill",
@@ -138,4 +161,73 @@ describe("skill requests", () => {
 			expect((error as SkillRequestError).status).toBe(status);
 		},
 	);
+
+	it.each([
+		{
+			name: "returns every list the summary carries",
+			body: {
+				skills: [{ skillId: "skill-1", skillName: "請求書の登録" }],
+				organizations: [{ organizationId: "org-1", organizationName: "経理部" }],
+				people: [{ userId: "user-1", organizationId: "org-1", userName: "A" }],
+			},
+			expected: {
+				skills: [{ skillId: "skill-1", skillName: "請求書の登録" }],
+				organizations: [{ organizationId: "org-1", organizationName: "経理部" }],
+				people: [{ userId: "user-1", organizationId: "org-1", userName: "A" }],
+			},
+		},
+		{
+			name: "defaults organizations and people to empty lists when absent",
+			body: { skills: [{ skillId: "skill-1", skillName: "請求書の登録" }] },
+			expected: {
+				skills: [{ skillId: "skill-1", skillName: "請求書の登録" }],
+				organizations: [],
+				people: [],
+			},
+		},
+		{
+			name: "defaults people to an empty list when only organizations are present",
+			body: {
+				skills: [],
+				organizations: [{ organizationId: "org-1", organizationName: "経理部" }],
+			},
+			expected: {
+				skills: [],
+				organizations: [{ organizationId: "org-1", organizationName: "経理部" }],
+				people: [],
+			},
+		},
+	])(
+		"$name",
+		async ({ body, expected }) => {
+			const { fetchFunction } = recordingFetch(Response.json(body));
+			expect(await fetchSkillMapSummary(fetchFunction)).toEqual(expected);
+		},
+	);
+
+	it.each([
+		{
+			name: "returns the signed-in user's id",
+			body: { user: { userId: "viewer-1" } },
+			expected: "viewer-1",
+		},
+		{ name: "returns null when the body has no user", body: {}, expected: null },
+		{
+			name: "returns null when the user is null",
+			body: { user: null },
+			expected: null,
+		},
+	])("$name", async ({ body, expected }) => {
+		const { fetchFunction } = recordingFetch(Response.json(body));
+		expect(await fetchViewerUserId(fetchFunction)).toBe(expected);
+	});
+
+	it("throws a SkillRequestError when the signed-in user request fails", async () => {
+		const { fetchFunction } = recordingFetch(new Response("{}", { status: 401 }));
+		const error = await fetchViewerUserId(fetchFunction).catch(
+			(caught: unknown) => caught,
+		);
+		expect(error).toBeInstanceOf(SkillRequestError);
+		expect((error as SkillRequestError).status).toBe(401);
+	});
 });
