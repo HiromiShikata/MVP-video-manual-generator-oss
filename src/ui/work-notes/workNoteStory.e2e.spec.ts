@@ -176,7 +176,9 @@ test.describe
 		}) => {
 			const page = await openPersonPage(browser);
 			await submitInquiry(page, "社員食堂の営業時間を教えてください");
-			await expect(page.getByText("担当者の確認が必要")).toBeVisible();
+			await expect(
+				page.getByText("担当者の確認が必要", { exact: true }),
+			).toBeVisible();
 			await expect(page.getByText("AI の回答案")).toHaveCount(0);
 			await capture(page, "11-inquiry-needs-person");
 			await page.getByLabel("担当者の回答").fill("12 時から 14 時です。");
