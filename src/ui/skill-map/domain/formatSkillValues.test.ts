@@ -46,11 +46,11 @@ describe("formatSkillValues", () => {
 		},
 		{
 			requirement: { kind: "recordOccurrences", remainingOccurrenceCount: 2 },
-			expected: "あと 2 回の実施",
+			expected: "録画しながらあと 2 回行う",
 		},
 		{
 			requirement: { kind: "referenceDurationUnavailable" },
-			expected: "基準の時間が出るまで待つ",
+			expected: "上司の確認を受ける",
 		},
 		{
 			requirement: {
@@ -58,11 +58,11 @@ describe("formatSkillValues", () => {
 				currentMedianSeconds: 1500,
 				limitSeconds: 1320,
 			},
-			expected: "中央値 22 分以内",
+			expected: "1回を 22 分以内で行う",
 		},
 		{
 			requirement: { kind: "shareManual" },
-			expected: "自分の共有を手順書にする",
+			expected: "やり方をマニュアルにする",
 		},
 		{ requirement: { kind: "none" }, expected: "なし" },
 	])(

@@ -8,7 +8,7 @@ const viewer: CurrentUser = {
 	userId: "user-hayashi",
 	displayName: "林 翔太",
 	tenantName: "サンプル株式会社",
-	organizationNames: ["総務部"],
+	organizationNames: ["経理部"],
 	positionNames: [],
 	roleKind: "tenantDefined",
 	permissionCodes: [],
@@ -27,13 +27,14 @@ const userSkillsPageInShellMeta = {
 	args: {
 		currentUser: viewer,
 		activeRoute: "userSkills",
+		activeDetailId: "user-hayashi",
 		recordingControlSlot: null,
 		skillMapEnabled: true,
 		productName: "業務手順書メーカー",
 		children: (
 			<UserSkillsPage
 				userName="林 翔太"
-				organizationName="総務部"
+				organizationName="経理部"
 				isViewer
 				skills={userSkillsSample}
 				assessmentHistory={userSkillsSampleHistory}

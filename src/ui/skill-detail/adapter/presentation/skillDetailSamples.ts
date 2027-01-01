@@ -17,7 +17,7 @@ const personOf = (
 	overrides: Partial<SkillPersonPayload> &
 		Pick<SkillPersonPayload, "userId" | "userName" | "organizationName">,
 ): SkillPersonPayload => ({
-	organizationId: "org-general",
+	organizationId: "org-accounting",
 	confirmed: null,
 	selfReport: null,
 	candidateLevel: null,
@@ -34,7 +34,7 @@ export const skillDetailSamplePeople: SkillPersonPayload[] = [
 	personOf({
 		userId: "user-sato",
 		userName: "佐藤 結衣",
-		organizationName: "総務部",
+		organizationName: "経理部",
 		confirmed: confirmedAssessment(3, "2026-12-26T01:00:00.000Z"),
 		candidateLevel: 3,
 		occurrenceCount: 6,
@@ -46,7 +46,7 @@ export const skillDetailSamplePeople: SkillPersonPayload[] = [
 	personOf({
 		userId: "user-suzuki",
 		userName: "鈴木 美咲",
-		organizationName: "総務部",
+		organizationName: "経理部",
 		candidateLevel: 2,
 		occurrenceCount: 4,
 		medianDurationSeconds: 1560,
@@ -57,7 +57,7 @@ export const skillDetailSamplePeople: SkillPersonPayload[] = [
 	personOf({
 		userId: "user-hayashi",
 		userName: "林 翔太",
-		organizationName: "総務部",
+		organizationName: "経理部",
 		candidateLevel: 1,
 		occurrenceCount: 0,
 		manualReadAt: "2026-12-10T01:00:00.000Z",

@@ -3,9 +3,9 @@ import { AppShell } from "../../../app-shell/AppShell";
 import type { CurrentUser } from "../../../currentUser";
 import { SkillMapPage } from "./SkillMapPage";
 import {
-	sampleOrganizations,
 	samplePeople,
 	sampleSkills,
+	skillMapScreenOrganizations,
 } from "./skillMapSamples";
 
 const viewer: CurrentUser = {
@@ -38,8 +38,8 @@ const skillMapScreenInShellMeta = {
 			<SkillMapPage
 				skills={sampleSkills}
 				people={samplePeople}
-				organizations={sampleOrganizations}
-				selectedOrganizationId={null}
+				organizations={skillMapScreenOrganizations}
+				selectedOrganizationId="org-general"
 				canExportProficiency
 				exportCsvHref="/api/skill-assessments/export"
 				onSelectOrganization={() => {}}

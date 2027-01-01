@@ -14,33 +14,27 @@ export type SkillLevelBadgeKind = "confirmed" | "candidate";
 export function SkillLevelBadge({
 	level,
 	kind = "confirmed",
-	showName = false,
+	className,
 }: {
 	level: SkillLevel;
 	kind?: SkillLevelBadgeKind;
-	showName?: boolean;
+	className?: string;
 }) {
-	const kindLabel = kind === "confirmed" ? "確認済み" : "候補";
+	const kindLabel = kind === "confirmed" ? "確認済み" : "確認前";
 	return (
 		<span
-			role="img"
 			data-skill-level-kind={kind}
-			aria-label={`${kindLabel} ${level} ${skillLevelNames[level]}`}
-			className="inline-flex items-center gap-2 text-sm"
+			aria-label={`${kindLabel} ${skillLevelNames[level]}`}
+			role="img"
+			className={cn(
+				"inline-flex min-h-8 items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-base font-semibold",
+				kind === "confirmed"
+					? levelStyles[level]
+					: "border-2 border-neutral-400 bg-white text-neutral-900",
+				className,
+			)}
 		>
-			<span
-				className={cn(
-					"inline-flex h-8 min-w-8 items-center justify-center rounded-md px-2 font-semibold",
-					kind === "confirmed"
-						? levelStyles[level]
-						: "border-2 border-dashed border-skill-candidate bg-white text-skill-level-1-ink",
-				)}
-			>
-				{level}
-			</span>
-			{showName ? (
-				<span className="whitespace-nowrap">{skillLevelNames[level]}</span>
-			) : null}
+			{skillLevelNames[level]}
 		</span>
 	);
 }

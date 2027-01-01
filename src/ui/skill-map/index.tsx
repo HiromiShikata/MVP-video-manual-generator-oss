@@ -62,7 +62,9 @@ export function SkillMapScreen({
 			skills={state.data.skills}
 			people={state.data.people}
 			organizations={state.data.organizations}
-			selectedOrganizationId={organizationId}
+			selectedOrganizationId={
+				organizationId ?? state.data.selectedOrganizationId ?? null
+			}
 			canExportProficiency={state.data.canExportProficiency}
 			exportCsvHref={`/api/skill-assessments/export${organizationId === null ? "" : `?organizationId=${encodeURIComponent(organizationId)}`}`}
 			onSelectOrganization={selectOrganization}

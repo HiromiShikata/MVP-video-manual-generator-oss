@@ -4,7 +4,7 @@ import {
 	type SkillLevel,
 	skillLevels,
 } from "../../../../domain/skill/SkillLevel";
-import { SkillLevelBadge } from "./SkillLevelBadge";
+import { skillLevelNames } from "../../domain/skillLevelName";
 
 export type SkillAssessmentSummaryItem = { label: string; value: ReactNode };
 
@@ -68,7 +68,7 @@ export function SkillAssessmentDialog({
 					))}
 				</dl>
 				<fieldset className="flex flex-col gap-2">
-					<legend className="mb-2 text-sm font-semibold">段階</legend>
+					<legend className="mb-2 text-sm font-semibold">習熟度</legend>
 					{skillLevels.map((level) => (
 						<label
 							key={level}
@@ -86,7 +86,9 @@ export function SkillAssessmentDialog({
 								onChange={() => setSelectedLevel(level)}
 								className="size-4 accent-action"
 							/>
-							<SkillLevelBadge level={level} showName />
+							<span className="text-base font-semibold">
+								{skillLevelNames[level]}
+							</span>
 						</label>
 					))}
 				</fieldset>

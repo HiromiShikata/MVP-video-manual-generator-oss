@@ -63,4 +63,28 @@ describe("SkillAssessmentDialog", () => {
 
 		expect(screen.getByRole("alert")).toHaveTextContent("保存できませんでした");
 	});
+
+	it("does not render a text-xs utility class", () => {
+		renderDialog();
+		expect(document.body.querySelector(".text-xs")).toBeNull();
+	});
+
+	it.each(["習熟度を確認", "申告する"])(
+		"offers proficiency words without displaying level digits in the %s dialog",
+		(title) => {
+			renderDialog({ title, submitLabel: title });
+			const dialog = screen.getByRole("dialog");
+			for (const word of [
+				"教育済み",
+				"教えればできる",
+				"一人でできる",
+				"指導できる",
+			]) {
+				expect(
+					screen.getByRole("radio", { name: new RegExp(word) }),
+				).toBeTruthy();
+			}
+			expect(dialog.textContent).not.toMatch(/(^|[^0-9])[1-4]([^0-9]|$)/);
+		},
+	);
 });

@@ -4,16 +4,20 @@ import { apiFetch } from "../app/apiFetch";
 import { userFacingErrorMessage } from "../app/userFacingErrorMessage";
 import { LIST_LOAD_FAILED_MESSAGE } from "../listLoad";
 import { SkillAssessmentDialog } from "../skill-map/adapter/presentation/SkillAssessmentDialog";
-import { SkillLevelBadge } from "../skill-map/adapter/presentation/SkillLevelBadge";
 import { SkillSharingRequestDialog } from "../skill-map/adapter/presentation/SkillSharingRequestDialog";
 import {
 	deleteSkillWork,
 	postSkillAssessment,
 	postSkillSharingRequest,
 	SkillApiError,
+	skillListPath,
+	updateSkillOrganizations,
 } from "../skill-map/adapter/repository/skillApiClient";
+import { useSkillJsonResource } from "../skill-map/adapter/repository/useSkillJsonResource";
 import { formatDateOnly } from "../skill-map/domain/formatSkillValues";
+import type { SkillMapResponse } from "../skill-map/domain/skillMapPayload";
 import { SkillDetailPage } from "./adapter/presentation/SkillDetailPage";
+import { SkillOrganizationsDialog } from "./adapter/presentation/SkillOrganizationsDialog";
 import { useSkillDetail } from "./adapter/repository/useSkillDetail";
 
 type ConfirmTarget = {
@@ -28,26 +32,24 @@ type ConfirmTarget = {
 	questionCount: number;
 };
 
-const confirmSummaryOf = (target: ConfirmTarget) => [
+const minutesTextOf = (seconds: number | null): string =>
+	seconds === null ? "-" : `${Math.round(seconds / 60)} 分`;
+
+const confirmSummaryOf = (
+	target: ConfirmTarget,
+	referenceDurationSeconds: number | null,
+) => [
+	{ label: "行った回数", value: `${target.occurrenceCount} 回` },
 	{
-		label: "候補",
-		value:
-			target.candidateLevel === null ? (
-				"-"
-			) : (
-				<SkillLevelBadge level={target.candidateLevel} kind="candidate" />
-			),
+		label: "1回の時間",
+		value: minutesTextOf(target.medianDurationSeconds),
 	},
-	{ label: "録画", value: `${target.occurrenceCount} 回` },
 	{
-		label: "中央値",
-		value:
-			target.medianDurationSeconds === null
-				? "-"
-				: `${Math.round(target.medianDurationSeconds / 60)} 分`,
+		label: "慣れた人の時間",
+		value: minutesTextOf(referenceDurationSeconds),
 	},
-	{ label: "最後", value: formatDateOnly(target.lastPerformedAt) },
-	{ label: "読了", value: formatDateOnly(target.manualReadAt) },
+	{ label: "最後に行った日", value: formatDateOnly(target.lastPerformedAt) },
+	{ label: "マニュアルを読んだ日", value: formatDateOnly(target.manualReadAt) },
 	{ label: "質問", value: `${target.questionCount} 件` },
 ];
 
@@ -58,6 +60,9 @@ const errorMessageOf = (error: unknown): string =>
 
 export function SkillDetailScreen({ skillId }: { skillId: string }) {
 	const state = useSkillDetail(skillId);
+	const organizationsState = useSkillJsonResource<SkillMapResponse>(
+		skillListPath(null),
+	);
 	const [confirmTarget, setConfirmTarget] = useState<ConfirmTarget | null>(
 		null,
 	);
@@ -65,6 +70,10 @@ export function SkillDetailScreen({ skillId }: { skillId: string }) {
 		null,
 	);
 	const [sharingDialogOpen, setSharingDialogOpen] = useState(false);
+	const [organizationDialogOpen, setOrganizationDialogOpen] = useState(false);
+	const [organizationIds, setOrganizationIds] = useState<string[]>([]);
+	const [organizationSelectionTouched, setOrganizationSelectionTouched] =
+		useState(false);
 	const [sharingErrorMessage, setSharingErrorMessage] = useState<string | null>(
 		null,
 	);
@@ -86,6 +95,8 @@ export function SkillDetailScreen({ skillId }: { skillId: string }) {
 			</section>
 		);
 	const detail = state.data;
+	const visibleOrganizations =
+		organizationsState.data?.organizations ?? detail.organizations ?? [];
 
 	const removeWork = async (workId: string) => {
 		setActionMessage(null);
@@ -109,6 +120,21 @@ export function SkillDetailScreen({ skillId }: { skillId: string }) {
 			setSharingErrorMessage(errorMessageOf(error));
 		} finally {
 			setSubmitting(false);
+		}
+	};
+	const updateOrganizations = async () => {
+		if (organizationIds.length === 0) return;
+		try {
+			await updateSkillOrganizations(apiFetch, skillId, organizationIds);
+			setOrganizationDialogOpen(false);
+			setActionMessage("変更しました");
+			state.reload();
+		} catch (error) {
+			setActionErrorMessage(
+				error instanceof SkillApiError
+					? String(error.status)
+					: "保存できませんでした",
+			);
 		}
 	};
 
@@ -141,8 +167,10 @@ export function SkillDetailScreen({ skillId }: { skillId: string }) {
 			<SkillDetailPage
 				skillName={detail.skillName}
 				independentPersonCount={detail.independentPersonCount}
-				referenceDurationSeconds={detail.referenceDurationSeconds}
-				durationLimitSeconds={detail.durationLimitSeconds}
+				organizations={detail.organizations ?? []}
+				selectedOrganizationIds={(detail.organizations ?? []).map(
+					(organization) => organization.organizationId,
+				)}
 				manual={detail.manual}
 				works={detail.works}
 				people={detail.people}
@@ -170,7 +198,37 @@ export function SkillDetailScreen({ skillId }: { skillId: string }) {
 					setSharingErrorMessage(null);
 					setSharingDialogOpen(true);
 				}}
+				onOpenOrganizationDialog={() => {
+					setOrganizationIds(
+						visibleOrganizations.length > (detail.organizations ?? []).length
+							? (detail.organizations ?? []).map(
+									(organization) => organization.organizationId,
+								)
+							: [],
+					);
+					setOrganizationSelectionTouched(false);
+					setOrganizationDialogOpen(true);
+				}}
 			/>
+			{organizationDialogOpen ? (
+				<SkillOrganizationsDialog
+					organizations={visibleOrganizations}
+					selectedOrganizationIds={organizationIds}
+					saveDisabled={
+						organizationIds.length === 0 || !organizationSelectionTouched
+					}
+					onToggle={(organizationId, checked) => {
+						setOrganizationSelectionTouched(true);
+						setOrganizationIds((current) =>
+							checked
+								? [...current, organizationId]
+								: current.filter((id) => id !== organizationId),
+						);
+					}}
+					onClose={() => setOrganizationDialogOpen(false)}
+					onSave={() => void updateOrganizations()}
+				/>
+			) : null}
 			{sharingDialogOpen ? (
 				<SkillSharingRequestDialog
 					skillName={detail.skillName}
@@ -194,7 +252,10 @@ export function SkillDetailScreen({ skillId }: { skillId: string }) {
 					organizationName={confirmTarget.organizationName}
 					skillName={detail.skillName}
 					candidateLevel={confirmTarget.candidateLevel}
-					summary={confirmSummaryOf(confirmTarget)}
+					summary={confirmSummaryOf(
+						confirmTarget,
+						detail.referenceDurationSeconds,
+					)}
 					submitLabel="確認する"
 					submitting={submitting}
 					errorMessage={confirmErrorMessage}

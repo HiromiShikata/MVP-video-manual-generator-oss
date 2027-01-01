@@ -55,6 +55,7 @@ export type SkillMapOrganizationPayload = {
 };
 
 export type SkillMapResponse = {
+	selectedOrganizationId?: string | null;
 	skills: SkillMapSkillPayload[];
 	people: SkillMapPersonPayload[];
 	organizations: SkillMapOrganizationPayload[];
@@ -80,6 +81,7 @@ export type SkillDetailResponse = {
 		assessedUserName: string;
 	})[];
 	canManageProficiency: boolean;
+	organizations: SkillMapOrganizationPayload[];
 };
 
 export type UserSkillsResponse = {

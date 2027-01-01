@@ -4,13 +4,19 @@ import { SkillSharingRequestDialog } from "./SkillSharingRequestDialog";
 const skillSharingRequestDialogMeta = {
 	title: "Skill Map/SkillSharingRequestDialog",
 	component: SkillSharingRequestDialog,
+	decorators: [
+		(Story) => {
+			document.documentElement.dataset.brand = "on";
+			return <Story />;
+		},
+	],
 	args: {
 		skillName: "請求書の登録",
 		people: [
 			{
 				userId: "user-sato",
 				userName: "佐藤 結衣",
-				organizationName: "総務部",
+				organizationName: "経理部",
 			},
 			{
 				userId: "user-ito",

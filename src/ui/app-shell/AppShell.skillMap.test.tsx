@@ -1,5 +1,5 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CurrentUser } from "../currentUser";
 import { AppShell } from "./AppShell";
 
@@ -26,6 +26,33 @@ const renderShell = (skillMapEnabled: boolean) =>
 	);
 
 describe("application shell skill map entries", () => {
+	let originalScrollIntoView: PropertyDescriptor | undefined;
+	let scrollIntoView: ReturnType<typeof vi.fn>;
+
+	beforeEach(() => {
+		originalScrollIntoView = Object.getOwnPropertyDescriptor(
+			HTMLElement.prototype,
+			"scrollIntoView",
+		);
+		scrollIntoView = vi.fn();
+		Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+			configurable: true,
+			value: scrollIntoView,
+		});
+	});
+
+	afterEach(() => {
+		if (originalScrollIntoView === undefined)
+			delete (HTMLElement.prototype as { scrollIntoView?: unknown })
+				.scrollIntoView;
+		else
+			Object.defineProperty(
+				HTMLElement.prototype,
+				"scrollIntoView",
+				originalScrollIntoView,
+			);
+	});
+
 	it("shows スキルマップ and 自分のスキル links to the skill routes when the flag is on", () => {
 		renderShell(true);
 
@@ -44,6 +71,49 @@ describe("application shell skill map entries", () => {
 
 		expect(screen.queryByRole("link", { name: "スキルマップ" })).toBeNull();
 		expect(screen.queryByRole("link", { name: "自分のスキル" })).toBeNull();
+	});
+
+	it("centers the active main-menu link on the initial and changed routes only", () => {
+		const view = renderShell(true);
+		const mainMenu = () =>
+			screen.getByRole("navigation", { name: "メインメニュー" });
+
+		expect(scrollIntoView).toHaveBeenCalledTimes(1);
+		expect(scrollIntoView).toHaveBeenLastCalledWith({
+			block: "nearest",
+			inline: "center",
+		});
+
+		view.rerender(
+			<AppShell
+				currentUser={currentUser}
+				activeRoute="skills"
+				skillMapEnabled
+				recordingControlSlot={null}
+			>
+				内容
+			</AppShell>,
+		);
+		expect(scrollIntoView).toHaveBeenCalledTimes(1);
+		expect(
+			within(mainMenu()).getByRole("link", { current: "page" }),
+		).toHaveAccessibleName("スキルマップ");
+
+		view.rerender(
+			<AppShell
+				currentUser={currentUser}
+				activeRoute="manuals"
+				skillMapEnabled
+				recordingControlSlot={null}
+			>
+				内容
+			</AppShell>,
+		);
+		expect(scrollIntoView).toHaveBeenCalledTimes(2);
+		expect(scrollIntoView).toHaveBeenLastCalledWith({
+			block: "nearest",
+			inline: "center",
+		});
 	});
 });
 
