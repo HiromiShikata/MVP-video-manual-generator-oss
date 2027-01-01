@@ -236,7 +236,11 @@ const handleManualGet = async (
 								deps,
 								manualId,
 								versions,
-								step,
+								{
+									...step,
+									sceneRecordingId: step.sceneRecordingId,
+									sceneRecordingOffsetSeconds: step.sceneRecordingOffsetSeconds,
+								},
 								sourceRecordingIds[0] === step.sceneRecordingId,
 							);
 							return {
@@ -365,7 +369,11 @@ const handleStepImageGet = async (
 		deps,
 		manualId,
 		versions,
-		step,
+		{
+			...step,
+			sceneRecordingId: step.sceneRecordingId,
+			sceneRecordingOffsetSeconds: step.sceneRecordingOffsetSeconds,
+		},
 		sourceRecordingIds[0] === step.sceneRecordingId,
 	);
 	if (offset === null) return json({ error: "stepNotFound" }, 404);

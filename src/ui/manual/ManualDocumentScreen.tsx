@@ -161,7 +161,9 @@ export function ManualDocumentScreen({
 											<figcaption className="text-xs text-neutral-500">
 												録画{" "}
 												<span>
-													{formatRecordingTime(step.sceneRecordingOffsetSeconds)}
+													{formatRecordingTime(
+														step.sceneRecordingOffsetSeconds,
+													)}
 												</span>
 											</figcaption>
 										) : null}
