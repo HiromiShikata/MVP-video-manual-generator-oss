@@ -124,6 +124,7 @@ export class OpenAiManualDraftWriter implements ManualDraftWriter {
 			apiKey: string;
 			model?: string;
 			fetch: OpenAiFetch;
+			baseUrl?: string;
 		},
 	) {}
 
@@ -131,7 +132,7 @@ export class OpenAiManualDraftWriter implements ManualDraftWriter {
 		input: ManualDraftWriterInput,
 	): Promise<ManualDraftWriterOutput> {
 		const response = await this.config.fetch(
-			"https://api.openai.com/v1/responses",
+			`${this.config.baseUrl ?? "https://api.openai.com"}/v1/responses`,
 			{
 				method: "POST",
 				headers: { authorization: `Bearer ${this.config.apiKey}` },

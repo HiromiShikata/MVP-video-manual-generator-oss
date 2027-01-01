@@ -93,4 +93,28 @@ describe("OpenAiManualDraftWriter", () => {
 			OpenAiRequestError,
 		);
 	});
+
+	it.each([
+		{ baseUrl: undefined, expected: "https://api.openai.com/v1/responses" },
+		{
+			baseUrl: "http://127.0.0.1:8797",
+			expected: "http://127.0.0.1:8797/v1/responses",
+		},
+	])("sends to $expected", async ({ baseUrl, expected }) => {
+		const requestedUrls: string[] = [];
+		const writer = new OpenAiManualDraftWriter({
+			apiKey: "test-key",
+			baseUrl,
+			fetch: async (url) => {
+				requestedUrls.push(url);
+				return {
+					ok: true,
+					status: 200,
+					text: async () => JSON.stringify(responseWith(validOutput)),
+				};
+			},
+		});
+		await writer.writeManualDraft(input);
+		expect(requestedUrls).toEqual([expected]);
+	});
 });

@@ -57,9 +57,9 @@ export class OpenAiWorkNoteTranscriber implements WorkNoteTranscriber {
 		);
 		form.append("model", this.options.model ?? workNoteTranscriptionModel);
 		form.append("response_format", "json");
-		const baseUrl = this.options.apiBaseUrl ?? "https://api.openai.com/v1";
+		const baseUrl = this.options.apiBaseUrl ?? "https://api.openai.com";
 		const response = await this.options.fetchFunction(
-			`${baseUrl}/audio/transcriptions`,
+			`${baseUrl}/v1/audio/transcriptions`,
 			{
 				method: "POST",
 				headers: { Authorization: `Bearer ${this.options.apiKey}` },

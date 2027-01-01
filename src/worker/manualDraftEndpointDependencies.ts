@@ -54,6 +54,7 @@ export const createManualDraftEndpointDependencies = (input: {
 			manualDraftWriter: new OpenAiManualDraftWriter({
 				apiKey: input.openAiApiKey,
 				fetch: (url, init) => fetch(url, init),
+				baseUrl: input.openAiBaseUrl,
 			}),
 			listVisibleWorkNotes,
 			consumeDailyOperation: (operation) =>

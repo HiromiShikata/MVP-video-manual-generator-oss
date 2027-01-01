@@ -15,7 +15,7 @@ describe("OpenAiWorkNoteTranscriber", () => {
 		const transcriber = new OpenAiWorkNoteTranscriber({
 			apiKey: "test-key",
 			fetchFunction,
-			apiBaseUrl: "https://example.test/v1",
+			apiBaseUrl: "https://example.test",
 		});
 
 		const text = await transcriber.transcribeWorkNoteAudio({
@@ -74,5 +74,30 @@ describe("OpenAiWorkNoteTranscriber", () => {
 
 		expect(error).toBeInstanceOf(OpenAiTranscriptionRequestError);
 		expect((error as OpenAiTranscriptionRequestError).httpStatus).toBe(429);
+	});
+
+	it.each([
+		{
+			apiBaseUrl: undefined,
+			expected: "https://api.openai.com/v1/audio/transcriptions",
+		},
+		{
+			apiBaseUrl: "http://127.0.0.1:8797",
+			expected: "http://127.0.0.1:8797/v1/audio/transcriptions",
+		},
+	])("sends to $expected", async ({ apiBaseUrl, expected }) => {
+		const fetchFunction = vi.fn(async () => okResponse({ text: "hello" }));
+		const transcriber = new OpenAiWorkNoteTranscriber({
+			apiKey: "k",
+			fetchFunction,
+			apiBaseUrl,
+		});
+
+		await transcriber.transcribeWorkNoteAudio({
+			audioBytes: new Uint8Array([1]),
+			audioMimeType: "audio/webm",
+		});
+
+		expect(fetchFunction).toHaveBeenCalledWith(expected, expect.anything());
 	});
 });
