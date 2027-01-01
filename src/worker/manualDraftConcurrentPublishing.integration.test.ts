@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PlatformProxy } from "wrangler";
 import type { D1Database, D1Statement } from "../adapter/d1/D1Database";
+import { D1R2ManualDocumentStore } from "../adapter/d1/D1R2ManualDocumentStore";
 import { createD1TestProxy } from "../adapter/d1/testing/D1TestDatabase";
+import { createR2ManualDocumentStore } from "../adapter/r2/R2ManualDocumentStore";
+import type { ManualId } from "../domain/shared/ids";
 import type { User } from "../domain/user/User";
 import worker from "./index";
 
@@ -15,6 +18,11 @@ class FakeBucket {
 		resolve: () => void;
 	} | null = null;
 	private shouldFailNextPut = false;
+
+	releasePutGate(): void {
+		this.putGate?.resolve();
+		this.putGate = null;
+	}
 
 	enableFirstTwoPutGate(): void {
 		let resolveGate: () => void = () => undefined;
@@ -51,7 +59,6 @@ class FakeBucket {
 
 type Proxy = PlatformProxy<{ DB: D1Database }>;
 let proxy: Proxy;
-const recordings = new FakeBucket();
 const viewer = (userId: string): User =>
 	({
 		userId,
@@ -283,7 +290,7 @@ afterAll(async () => {
 
 const call = (
 	path: string,
-	options: { method?: string; database?: D1Database } = {},
+	options: { recordings: FakeBucket; method?: string; database?: D1Database },
 ) =>
 	worker.fetch(
 		new Request(`https://example.test${path}`, {
@@ -291,47 +298,63 @@ const call = (
 		}),
 		{
 			DB: (options.database ?? proxy.env.DB) as never,
-			RECORDINGS: recordings,
+			RECORDINGS: options.recordings,
 			FEATURE_FLAGS: "manual,work-note,work-list,skill-map",
 			viewerResolver: async () => viewer("creator"),
 		},
 	);
 
-const publish = (draftId: string, database?: D1Database) =>
-	call(`/api/manual-drafts/${draftId}/publish`, { method: "POST", database });
+const publish = (
+	recordings: FakeBucket,
+	draftId: string,
+	database?: D1Database,
+) =>
+	call(`/api/manual-drafts/${draftId}/publish`, {
+		recordings,
+		method: "POST",
+		database,
+	});
 
-const readDocument = async (manualId: string) => {
-	const response = await call(`/api/manuals/${manualId}`);
-	expect(response.status).toBe(200);
-	return (await response.json()) as {
-		document: {
-			manualVersionNumber: number;
-			completionCriteria: string;
-			steps: Array<{ instruction: string }>;
-		};
+const publishTogether = (
+	recordings: FakeBucket,
+	firstDraftId: string,
+	secondDraftId: string,
+) => {
+	recordings.enableFirstTwoPutGate();
+	const publishReleasingGate = async (draftId: string) => {
+		try {
+			return await publish(recordings, draftId);
+		} finally {
+			recordings.releasePutGate();
+		}
 	};
+	return Promise.all([
+		publishReleasingGate(firstDraftId),
+		publishReleasingGate(secondDraftId),
+	]);
 };
 
-const removeHigherVersions = async (
+const readDocument = async (
+	recordings: FakeBucket,
 	manualId: string,
-	versionNumber: number,
+	manualVersionNumber: number,
 ) => {
-	if (proxy.env.DB.batch === undefined)
-		throw new Error("D1 batch is unavailable");
-	await proxy.env.DB.batch([
-		proxy.env.DB.prepare(
-			"DELETE FROM manual_version_work_notes WHERE manual_id = ? AND manual_version_number > ?",
-		).bind(manualId, versionNumber),
-		proxy.env.DB.prepare(
-			"DELETE FROM manual_versions WHERE manual_id = ? AND manual_version_number > ?",
-		).bind(manualId, versionNumber),
-	]);
+	const document = await new D1R2ManualDocumentStore(
+		proxy.env.DB,
+		recordings,
+		createR2ManualDocumentStore(recordings),
+	).findManualDocument({
+		manualId: manualId as ManualId,
+		manualVersionNumber,
+	});
+	if (document === null) throw new Error("manual document is missing");
+	return document;
 };
 
 describe("concurrent manual draft publishing through the worker", () => {
 	it("publishes two drafts of a work without a manual as distinct versions with their own documents", async () => {
-		recordings.enableFirstTwoPutGate();
-		const responses = await Promise.all([publish("race-a"), publish("race-b")]);
+		const recordings = new FakeBucket();
+		const responses = await publishTogether(recordings, "race-a", "race-b");
 		expect(responses.map((response) => response.status).sort()).toEqual([
 			201, 201,
 		]);
@@ -349,29 +372,28 @@ describe("concurrent manual draft publishing through the worker", () => {
 		expect(new Set(bodies.map((body) => body.manualVersionNumber))).toEqual(
 			new Set([1, 2]),
 		);
-		const latest = await readDocument(first?.manualId ?? "");
-		expect(["Race A criteria", "Race B criteria"]).toContain(
-			latest.document.completionCriteria,
+		const criteriaByVersion = await Promise.all(
+			[1, 2].map(
+				async (versionNumber) =>
+					(await readDocument(recordings, first?.manualId ?? "", versionNumber))
+						.completionCriteria,
+			),
 		);
-		const earlierVersion = latest.document.manualVersionNumber === 2 ? 1 : 2;
-		await removeHigherVersions(first?.manualId ?? "", earlierVersion);
-		const earlier = await readDocument(first?.manualId ?? "");
-		expect(["Race A criteria", "Race B criteria"]).toContain(
-			earlier.document.completionCriteria,
-		);
-		expect(earlier.document.completionCriteria).not.toBe(
-			latest.document.completionCriteria,
-		);
+		expect(criteriaByVersion.sort()).toEqual([
+			"Race A criteria",
+			"Race B criteria",
+		]);
 	});
 
 	it("publishes two drafts concurrently as distinct versions of an existing manual with their own documents", async () => {
-		const seedResponse = await publish("existing-seed");
+		const recordings = new FakeBucket();
+		const seedResponse = await publish(recordings, "existing-seed");
 		expect(seedResponse.status).toBe(201);
-		recordings.enableFirstTwoPutGate();
-		const responses = await Promise.all([
-			publish("existing-a"),
-			publish("existing-b"),
-		]);
+		const responses = await publishTogether(
+			recordings,
+			"existing-a",
+			"existing-b",
+		);
 		expect(responses.map((response) => response.status).sort()).toEqual([
 			201, 201,
 		]);
@@ -404,19 +426,20 @@ describe("concurrent manual draft publishing through the worker", () => {
 			),
 		).toEqual(new Set([2, 3]));
 
-		const versionsDescending = [...bodiesWithExpectedCriteria].sort(
-			(first, second) => second.manualVersionNumber - first.manualVersionNumber,
-		);
-		for (const body of versionsDescending) {
-			await removeHigherVersions(body.manualId, body.manualVersionNumber);
-			const document = await readDocument(body.manualId);
-			expect(document.document.completionCriteria).toBe(body.expectedCriteria);
+		for (const body of bodiesWithExpectedCriteria) {
+			const document = await readDocument(
+				recordings,
+				body.manualId,
+				body.manualVersionNumber,
+			);
+			expect(document.completionCriteria).toBe(body.expectedCriteria);
 		}
 	});
 
 	it("does not publish after document storage fails and later publishes each retry with its own version document", async () => {
+		const recordings = new FakeBucket();
 		recordings.failNextPut();
-		await expect(publish("put-failed")).rejects.toThrow(
+		await expect(publish(recordings, "put-failed")).rejects.toThrow(
 			"forced document storage failure",
 		);
 		const unpublished = await proxy.env.DB.prepare(
@@ -425,19 +448,19 @@ describe("concurrent manual draft publishing through the worker", () => {
 			.bind("put-failed")
 			.first<{ published_at: string | null }>();
 		expect(unpublished?.published_at).toBeNull();
-		const other = await publish("put-other");
+		const other = await publish(recordings, "put-other");
 		expect(other.status).toBe(201);
-		const retry = await publish("put-failed");
+		const retry = await publish(recordings, "put-failed");
 		expect(retry.status).toBe(201);
 		const retryBody = (await retry.json()) as { manualId: string };
-		const latest = await readDocument(retryBody.manualId);
-		expect(latest.document.completionCriteria).toBe("Put failed criteria");
-		await removeHigherVersions(retryBody.manualId, 1);
-		const earlier = await readDocument(retryBody.manualId);
-		expect(earlier.document.completionCriteria).toBe("Put other criteria");
+		const latest = await readDocument(recordings, retryBody.manualId, 2);
+		expect(latest.completionCriteria).toBe("Put failed criteria");
+		const earlier = await readDocument(recordings, retryBody.manualId, 1);
+		expect(earlier.completionCriteria).toBe("Put other criteria");
 	});
 
 	it("does not publish after a D1 batch failure and permits a retry without exposing the failed document", async () => {
+		const recordings = new FakeBucket();
 		let failed = false;
 		const database: D1Database = {
 			prepare: proxy.env.DB.prepare.bind(proxy.env.DB),
@@ -449,27 +472,27 @@ describe("concurrent manual draft publishing through the worker", () => {
 				return proxy.env.DB.batch?.(statements);
 			},
 		};
-		await expect(publish("batch-failed", database)).rejects.toThrow(
+		await expect(publish(recordings, "batch-failed", database)).rejects.toThrow(
 			"manual draft publishing failed",
 		);
-		const other = await publish("batch-other");
+		const other = await publish(recordings, "batch-other");
 		expect(other.status).toBe(201);
-		const retry = await publish("batch-failed");
+		const retry = await publish(recordings, "batch-failed");
 		expect(retry.status).toBe(201);
 		const manualId = ((await retry.json()) as { manualId: string }).manualId;
-		const latest = await readDocument(manualId);
-		expect(latest.document.completionCriteria).toBe("Batch failed criteria");
-		await removeHigherVersions(manualId, 1);
-		const earlier = await readDocument(manualId);
-		expect(earlier.document.completionCriteria).toBe("Batch other criteria");
+		const latest = await readDocument(recordings, manualId, 2);
+		expect(latest.completionCriteria).toBe("Batch failed criteria");
+		const earlier = await readDocument(recordings, manualId, 1);
+		expect(earlier.completionCriteria).toBe("Batch other criteria");
 	});
 
 	it("creates exactly one version when one draft is published twice at the same moment", async () => {
-		recordings.enableFirstTwoPutGate();
-		const responses = await Promise.all([
-			publish("idempotent"),
-			publish("idempotent"),
-		]);
+		const recordings = new FakeBucket();
+		const responses = await publishTogether(
+			recordings,
+			"idempotent",
+			"idempotent",
+		);
 		expect(responses.map((response) => response.status)).toEqual([201, 201]);
 		const bodies = await Promise.all(
 			responses.map((response) => response.json()),
@@ -484,7 +507,8 @@ describe("concurrent manual draft publishing through the worker", () => {
 	});
 
 	it("publishes a draft whose two steps cite the same work note", async () => {
-		const response = await publish("duplicate-note");
+		const recordings = new FakeBucket();
+		const response = await publish(recordings, "duplicate-note");
 		expect(response.status).toBe(201);
 	});
 });
