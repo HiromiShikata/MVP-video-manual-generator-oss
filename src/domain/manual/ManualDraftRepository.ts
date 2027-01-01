@@ -1,6 +1,6 @@
 import type { ManualDraftId, ManualId, TenantId } from "../shared/ids";
-import type { ManualDraft } from "./ManualDraft";
 import type { ManualDocument } from "./createManualDocument";
+import type { ManualDraft } from "./ManualDraft";
 
 export interface PublishedNoteBasedManualStep {
 	tenantId: TenantId;
@@ -12,7 +12,7 @@ export interface PublishedNoteBasedManualStep {
 }
 
 export interface ManualDraftRepository {
-	publishManualDraft?(input: {
+	publishManualDraft(input: {
 		draft: ManualDraft;
 		document: ManualDocument;
 		publishedAt: string;

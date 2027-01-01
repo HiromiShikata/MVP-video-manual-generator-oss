@@ -248,7 +248,7 @@ const call = (
 		{
 			DB: (options.database ?? proxy.env.DB) as never,
 			RECORDINGS: recordings,
-			FEATURE_FLAGS: "manual,work-note,work-list",
+			FEATURE_FLAGS: "manual,work-note,work-list,skill-map",
 			viewerResolver: async () =>
 				options.viewer === undefined ? viewer("creator") : options.viewer,
 		},
@@ -450,7 +450,7 @@ describe("manual draft publishing through the worker", () => {
 		const inquiryBody = (await inquiryResponse.json()) as {
 			inquiry: { inquiryId: string };
 		};
-		for (const request of [
+		const responses = await Promise.all([
 			call(
 				`/api/manuals/${publishedBody.manualId}/versions/${publishedBody.manualVersionNumber}/readings`,
 				{ method: "POST" },
@@ -474,8 +474,10 @@ describe("manual draft publishing through the worker", () => {
 				method: "POST",
 				body: { replyText: "Use the published step." },
 			}),
-		])
-			expect((await request).status).toBe(201);
+		]);
+		expect(responses.map((response) => response.status)).toEqual([
+			201, 201, 201, 201,
+		]);
 	});
 
 	it("does not count work notes as recorded performances", async () => {

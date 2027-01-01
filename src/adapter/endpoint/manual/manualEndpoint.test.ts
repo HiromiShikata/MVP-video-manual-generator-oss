@@ -556,7 +556,8 @@ describe("handleManualRequest", () => {
 			fakes.dependencies,
 		);
 		expect(detail?.status).toBe(200);
-		expect((await detail?.json()).document.steps[0]).toMatchObject({
+		const detailBody = await detail?.json();
+		expect(detailBody.document.steps[0]).toMatchObject({
 			heading: "Open",
 			sceneImageUrl: null,
 		});

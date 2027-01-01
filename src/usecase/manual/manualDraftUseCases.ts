@@ -1,6 +1,6 @@
 import { canEditManualDraft } from "../../domain/manual/canEditManualDraft";
-import { canViewManualDraft } from "../../domain/manual/canViewManualDraft";
 import { canPublishManualDraft } from "../../domain/manual/canPublishManualDraft";
+import { canViewManualDraft } from "../../domain/manual/canViewManualDraft";
 import { createManualDocument } from "../../domain/manual/createManualDocument";
 import {
 	createManualDraft,
@@ -8,7 +8,12 @@ import {
 	type ManualDraftStepInput,
 } from "../../domain/manual/ManualDraft";
 import type { ManualDraftRepository } from "../../domain/manual/ManualDraftRepository";
-import type { ManualDraftId, ManualId, WorkNoteId } from "../../domain/shared/ids";
+import { appendManualVersion } from "../../domain/manual/ManualVersion";
+import type {
+	ManualDraftId,
+	ManualId,
+	WorkNoteId,
+} from "../../domain/shared/ids";
 import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
 import {
 	type CountOperationResult,
@@ -18,6 +23,7 @@ import type { User } from "../../domain/user/User";
 import type { WorkNoteWithNames } from "../workNote/workNoteUseCases";
 import { findNumbersNotInWorkNotes } from "./manualDraftGrounding";
 import type { ManualDraftWriter } from "./manualDraftPorts";
+import type { ManualRepository } from "./manualPorts";
 
 export type ListVisibleWorkNotes = (
 	viewer: User,
@@ -31,6 +37,10 @@ export type ListVisibleWorkNotes = (
 export type ManualDraftUseCaseDependencies = {
 	manualDraftRepository: ManualDraftRepository;
 	manualDraftWriter: ManualDraftWriter;
+	manualRepository: Pick<
+		ManualRepository,
+		"findManualByWorkId" | "listManualVersionsByManualId"
+	>;
 	listVisibleWorkNotes: ListVisibleWorkNotes;
 	consumeDailyOperation: (input: {
 		userId: User["userId"];
@@ -234,19 +244,49 @@ export const updateManualDraftForViewer =
 
 export const publishManualDraftForViewer =
 	(deps: ManualDraftUseCaseDependencies) =>
-	async (viewer: User, manualDraftId: string): Promise<PublishManualDraftResult> => {
+	async (
+		viewer: User,
+		manualDraftId: string,
+	): Promise<PublishManualDraftResult> => {
 		const draft = await deps.manualDraftRepository.findManualDraftById({
 			tenantId: viewer.tenantId,
 			manualDraftId: manualDraftId as ManualDraftId,
 		});
 		if (draft === null || !canPublishManualDraft({ viewer, draft }))
 			return { status: "notFound" };
-		if (draft.publishedAt !== null)
-			return { status: "published", manualId: draft.publishedManualId ?? `manual-${draft.workId}`, manualVersionNumber: draft.publishedManualVersionNumber ?? 1 };
-		const manualId = `manual-${draft.workId}` as ManualId;
+		if (draft.publishedAt !== null) {
+			const { publishedManualId, publishedManualVersionNumber } = draft;
+			if (
+				publishedManualId === undefined ||
+				publishedManualVersionNumber === undefined
+			)
+				throw new Error(
+					`published manual draft ${draft.manualDraftId} has no stored manual identity`,
+				);
+			return {
+				status: "published",
+				manualId: publishedManualId as ManualId,
+				manualVersionNumber: publishedManualVersionNumber,
+			};
+		}
+		const existingManual = await deps.manualRepository.findManualByWorkId({
+			workId: draft.workId,
+		});
+		const manualId = (existingManual?.manualId ?? deps.newId()) as ManualId;
+		const existingVersions =
+			existingManual === null
+				? []
+				: await deps.manualRepository.listManualVersionsByManualId({
+						manualId,
+					});
+		const publishedAt = deps.now();
 		const documentResult = createManualDocument({
 			manualId,
-			manualVersionNumber: 1,
+			manualVersionNumber: appendManualVersion(
+				existingVersions,
+				manualId,
+				publishedAt,
+			).manualVersionNumber,
 			prerequisites: draft.prerequisites,
 			completionCriteria: draft.completionCriteria.join("\n"),
 			steps: draft.steps.map((step) => ({
@@ -258,12 +298,10 @@ export const publishManualDraftForViewer =
 		});
 		if (documentResult.status === "error")
 			return { status: "rejected", reason: documentResult.reason };
-		if (deps.manualDraftRepository.publishManualDraft === undefined)
-			return { status: "published", manualId, manualVersionNumber: 1 };
 		const result = await deps.manualDraftRepository.publishManualDraft({
 			draft,
 			document: documentResult.document,
-			publishedAt: deps.now(),
+			publishedAt,
 		});
 		return { status: "published", ...result };
 	};

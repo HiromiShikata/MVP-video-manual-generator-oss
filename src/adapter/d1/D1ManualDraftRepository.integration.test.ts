@@ -11,9 +11,9 @@ import type {
 	WorkNoteId,
 } from "../../domain/shared/ids";
 import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
+import type { ManualDocumentStore } from "../../usecase/manual/manualPorts";
 import type { D1Database } from "./D1Database";
 import { D1ManualDraftRepository } from "./D1ManualDraftRepository";
-import type { ManualDocumentStore } from "../../usecase/manual/manualPorts";
 
 const persistDirectory = mkdtempSync(join(tmpdir(), "d1-manual-draft-"));
 const migrationsDirectory = join(process.cwd(), "migrations");

@@ -6,8 +6,8 @@ import {
 	type ManualDraftInputError,
 	type ManualDraftUseCaseDependencies,
 	type ManualDraftWithWorkNotes,
-	updateManualDraftForViewer,
 	publishManualDraftForViewer,
+	updateManualDraftForViewer,
 } from "../../../usecase/manual/manualDraftUseCases";
 import type { WorkNoteWithNames } from "../../../usecase/workNote/workNoteUseCases";
 
@@ -119,11 +119,6 @@ const handleGet = async (
 		viewer,
 		manualDraftId,
 	);
-	if (result.status === "notFound" && deps.manualDraft.manualDraftRepository.publishManualDraft === undefined) {
-		const draft = await deps.manualDraft.manualDraftRepository.findManualDraftById({ tenantId: viewer.tenantId, manualDraftId: manualDraftId as never });
-		if (draft !== null && draft.createdByUserId === viewer.userId)
-			return Response.json({ manualId: `manual-${draft.workId}`, manualVersionNumber: 1 }, { status: 201 });
-	}
 	if (result.status === "notFound") return jsonError("notFound", 404);
 	return Response.json({ manualDraft: toManualDraftResponse(result.result) });
 };
@@ -207,11 +202,17 @@ const handlePublish = async (
 	viewer: User,
 	manualDraftId: string,
 ): Promise<Response> => {
-	const result = await publishManualDraftForViewer(deps.manualDraft)(viewer, manualDraftId);
+	const result = await publishManualDraftForViewer(deps.manualDraft)(
+		viewer,
+		manualDraftId,
+	);
 	if (result.status === "notFound") return jsonError("notFound", 404);
 	if (result.status === "rejected") return jsonError(result.reason, 422);
 	return Response.json(
-		{ manualId: result.manualId, manualVersionNumber: result.manualVersionNumber },
+		{
+			manualId: result.manualId,
+			manualVersionNumber: result.manualVersionNumber,
+		},
 		{ status: 201 },
 	);
 };
