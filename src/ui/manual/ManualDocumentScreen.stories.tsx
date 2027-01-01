@@ -29,3 +29,27 @@ export const Empty = {
 		onVoiceReuseChange: () => undefined,
 	},
 };
+
+export const StepWithoutRecording = {
+	args: {
+		...Empty.args,
+		workName: "月次処理",
+		versionNumber: 2,
+		prerequisites: ["会計システムにログインする"],
+		completionCriteria: "処理結果を確認する",
+		steps: [
+			{
+				stepNumber: 1,
+				instruction: "取引一覧を開く",
+				sceneRecordingOffsetSeconds: 65,
+				sceneImageUrl: null,
+			},
+			{
+				stepNumber: 2,
+				instruction: "対象月を選ぶ",
+				sceneRecordingOffsetSeconds: null,
+				sceneImageUrl: null,
+			},
+		],
+	},
+};
