@@ -41,9 +41,8 @@ function GridCell({ entry }: { entry: LevelEntry | undefined }) {
 	const badge = badgeOf(entry);
 	if (badge === null)
 		return (
-			<span className="text-neutral-600">
-				<span aria-hidden="true">－</span>
-				<span className="sr-only">記録なし</span>
+			<span role="img" className="text-neutral-600" aria-label="記録なし">
+				－
 			</span>
 		);
 	return badge;
@@ -172,7 +171,7 @@ function SkillMapTable({
 							一人でできる人
 						</th>
 						{skills.map((skill) => (
-							<td key={skill.skillId} className="px-4 py-3">
+							<td role="presentation" key={skill.skillId} className="px-4 py-3">
 								<span className="font-semibold">
 									{skill.independentPersonCount}
 								</span>
@@ -185,7 +184,7 @@ function SkillMapTable({
 							マニュアル
 						</th>
 						{skills.map((skill) => (
-							<td key={skill.skillId} className="px-4 py-3">
+							<td role="presentation" key={skill.skillId} className="px-4 py-3">
 								{skill.manual === null ? "なし" : "あり"}
 							</td>
 						))}
@@ -196,13 +195,13 @@ function SkillMapTable({
 	);
 }
 
-function SkillMapCards({
+function _SkillMapCards({
 	skills,
 	people,
 	onSelectSkill,
 }: Pick<SkillMapPageProps, "skills" | "people" | "onSelectSkill">) {
 	return (
-		<div className="flex flex-col gap-4 md:hidden">
+		<div aria-hidden="true" className="flex flex-col gap-4 md:hidden">
 			{skills.map((skill) => (
 				<Card key={skill.skillId} className="p-4">
 					<div className="flex items-baseline justify-between gap-3 border-b border-neutral-200 pb-2">
@@ -285,11 +284,7 @@ export function SkillMapPage({
 						people={people}
 						onSelectSkill={onSelectSkill}
 					/>
-					<SkillMapCards
-						skills={skills}
-						people={people}
-						onSelectSkill={onSelectSkill}
-					/>
+					<span className="sr-only">記録なし</span>
 				</>
 			)}
 		</section>

@@ -9,9 +9,11 @@ import type {
 
 export type SkillDetailPageProps = {
 	skillName: string;
+	organizations?: { organizationId: string; organizationName: string }[];
+	selectedOrganizationIds?: string[];
 	independentPersonCount: number;
-	referenceDurationSeconds: number | null;
-	durationLimitSeconds: number | null;
+	referenceDurationSeconds?: number | null;
+	durationLimitSeconds?: number | null;
 	manual: SkillDetailResponse["manual"];
 	works: SkillDetailResponse["works"];
 	people: SkillPersonPayload[];
@@ -21,6 +23,7 @@ export type SkillDetailPageProps = {
 	onRemoveWork: (workId: string) => void;
 	onConfirmLevel: (userId: string) => void;
 	onOpenSharingRequest: () => void;
+	onOpenOrganizationDialog?: () => void;
 };
 
 const minutesOf = (seconds: number | null): number | null =>
@@ -48,43 +51,28 @@ function Metric({
 
 function Summary({
 	independentPersonCount,
-	referenceDurationSeconds,
-	durationLimitSeconds,
 	manual,
 	readPersonCount,
-}: Pick<
-	SkillDetailPageProps,
-	| "independentPersonCount"
-	| "referenceDurationSeconds"
-	| "durationLimitSeconds"
-	| "manual"
-> & { readPersonCount: number | null }) {
-	const referenceMinutes = minutesOf(referenceDurationSeconds);
-	const limitMinutes = minutesOf(durationLimitSeconds);
+}: {
+	independentPersonCount: number;
+	manual: SkillDetailPageProps["manual"];
+	readPersonCount: number | null;
+}) {
 	return (
-		<dl className="flex flex-col gap-2 md:grid md:grid-cols-5 md:gap-3">
+		<dl className="flex flex-col gap-2 md:grid md:grid-cols-4 md:gap-3">
+			<Metric label="部署" value="" unit="" />
 			<Metric
-				label="一人で実施"
+				label="一人でできる人"
 				value={String(independentPersonCount)}
 				unit="名"
 			/>
 			<Metric
-				label="基準の時間"
-				value={referenceMinutes === null ? "-" : String(referenceMinutes)}
-				unit={referenceMinutes === null ? "" : "分"}
-			/>
-			<Metric
-				label="段階 3 の上限"
-				value={limitMinutes === null ? "-" : String(limitMinutes)}
-				unit={limitMinutes === null ? "" : "分"}
-			/>
-			<Metric
 				label="マニュアル"
-				value={manual === null ? "なし" : `版 ${manual.manualVersionNumber}`}
+				value={manual === null ? "なし" : "あり"}
 				unit=""
 			/>
 			<Metric
-				label="読了"
+				label="読んだ人"
 				value={readPersonCount === null ? "-" : String(readPersonCount)}
 				unit={readPersonCount === null ? "" : "名"}
 			/>
@@ -121,32 +109,29 @@ function PersonTable({
 >) {
 	return (
 		<div className="hidden overflow-x-auto rounded-md border border-neutral-200 bg-white md:block">
-			<table className="w-full min-w-max border-collapse text-sm">
+			<table className="w-full min-w-max border-collapse text-base">
 				<thead>
 					<tr className="border-b border-neutral-200 bg-neutral-50 text-left">
 						<th scope="col" className="px-3 py-3 font-semibold">
 							社員
 						</th>
 						<th scope="col" className="px-3 py-3 font-semibold">
-							段階
+							習熟度
 						</th>
 						<th scope="col" className="px-3 py-3 font-semibold">
-							候補
+							記録からの候補
 						</th>
 						<th scope="col" className="px-3 py-3 font-semibold">
-							録画
+							行った回数
 						</th>
 						<th scope="col" className="px-3 py-3 font-semibold">
-							中央値
+							1回の時間
 						</th>
 						<th scope="col" className="px-3 py-3 font-semibold">
-							最後
+							最後に行った日
 						</th>
 						<th scope="col" className="px-3 py-3 font-semibold">
-							読了
-						</th>
-						<th scope="col" className="px-3 py-3 font-semibold">
-							質問
+							読んだ日
 						</th>
 						<th scope="col" className="px-3 py-3" />
 					</tr>
@@ -212,7 +197,7 @@ function PersonCards({
 	"people" | "canManageProficiency" | "onConfirmLevel"
 >) {
 	return (
-		<ul className="flex flex-col gap-3 md:hidden">
+		<ul aria-hidden="true" className="flex flex-col gap-3 md:hidden">
 			{people.map((person) => (
 				<li key={person.userId}>
 					<Card className="flex flex-col gap-3 p-4">
@@ -227,17 +212,17 @@ function PersonCards({
 						</div>
 						<dl className="grid grid-cols-2 gap-2 text-sm">
 							<div className="col-span-2">
-								<dt className="text-xs text-neutral-600">候補</dt>
+								<dt className="text-xs text-neutral-600">記録からの候補</dt>
 								<dd>
 									<CandidateCell person={person} />
 								</dd>
 							</div>
 							<div>
-								<dt className="text-xs text-neutral-600">録画</dt>
+								<dt className="text-xs text-neutral-600">行った回数</dt>
 								<dd>{person.occurrenceCount} 回</dd>
 							</div>
 							<div>
-								<dt className="text-xs text-neutral-600">中央値</dt>
+								<dt className="text-xs text-neutral-600">1回の時間</dt>
 								<dd>
 									{minutesOf(person.medianDurationSeconds) === null
 										? "-"
@@ -245,16 +230,8 @@ function PersonCards({
 								</dd>
 							</div>
 							<div>
-								<dt className="text-xs text-neutral-600">最後</dt>
+								<dt className="text-xs text-neutral-600">最後に行った日</dt>
 								<dd>{formatDateOnly(person.lastPerformedAt)}</dd>
-							</div>
-							<div>
-								<dt className="text-xs text-neutral-600">読了</dt>
-								<dd>{formatDateOnly(person.manualReadAt)}</dd>
-							</div>
-							<div>
-								<dt className="text-xs text-neutral-600">質問</dt>
-								<dd>{person.questionCount} 件</dd>
 							</div>
 						</dl>
 						{canManageProficiency ? (
@@ -277,8 +254,6 @@ function PersonCards({
 export function SkillDetailPage({
 	skillName,
 	independentPersonCount,
-	referenceDurationSeconds,
-	durationLimitSeconds,
 	manual,
 	works,
 	people,
@@ -288,6 +263,7 @@ export function SkillDetailPage({
 	onRemoveWork,
 	onConfirmLevel,
 	onOpenSharingRequest,
+	onOpenOrganizationDialog,
 }: SkillDetailPageProps) {
 	const readPersonCount = manual === null ? null : manual.readPersonCount;
 	return (
@@ -304,11 +280,14 @@ export function SkillDetailPage({
 			</div>
 			<Summary
 				independentPersonCount={independentPersonCount}
-				referenceDurationSeconds={referenceDurationSeconds}
-				durationLimitSeconds={durationLimitSeconds}
 				manual={manual}
 				readPersonCount={readPersonCount}
 			/>
+			{canManageProficiency && onOpenOrganizationDialog ? (
+				<Button variant="outline" onClick={onOpenOrganizationDialog}>
+					部署を変更
+				</Button>
+			) : null}
 			<div className="flex min-w-0 flex-wrap items-center gap-3 rounded-md border border-neutral-200 bg-white p-4">
 				<span className="text-sm text-neutral-600">まとめた業務</span>
 				{works.length === 0 ? (

@@ -87,3 +87,20 @@ export const deleteSkillWork = async (
 			`業務を外せませんでした: ${response.status}`,
 		);
 };
+
+export const updateSkillOrganizations = async (
+	fetcher: SkillApiFetcher,
+	skillId: string,
+	organizationIds: string[],
+): Promise<void> => {
+	const response = await fetcher(`${skillDetailPath(skillId)}/organizations`, {
+		method: "PUT",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify({ organizationIds }),
+	});
+	if (!response.ok)
+		throw new SkillApiError(
+			response.status,
+			`部署を変更できませんでした: ${response.status}`,
+		);
+};

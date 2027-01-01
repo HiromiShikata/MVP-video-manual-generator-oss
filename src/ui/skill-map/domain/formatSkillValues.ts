@@ -26,13 +26,13 @@ export const formatSkillNextRequirement = (
 		case "readCurrentManual":
 			return "マニュアルを読む";
 		case "recordOccurrences":
-			return `あと ${requirement.remainingOccurrenceCount} 回の実施`;
+			return `録画しながらあと ${requirement.remainingOccurrenceCount} 回行う`;
 		case "referenceDurationUnavailable":
-			return "基準の時間が出るまで待つ";
+			return "上司の確認を受ける";
 		case "reduceDurationToLimit":
-			return `中央値 ${Math.round(requirement.limitSeconds / 60)} 分以内`;
+			return `1回を ${Math.round(requirement.limitSeconds / 60)} 分以内で行う`;
 		case "shareManual":
-			return "自分の共有を手順書にする";
+			return "やり方をマニュアルにする";
 		case "none":
 			return "なし";
 	}

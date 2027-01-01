@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button } from "../../components/ui/button";
 import type { SkillLevel } from "../../domain/skill/SkillLevel";
 import { apiFetch } from "../app/apiFetch";
 import { userFacingErrorMessage } from "../app/userFacingErrorMessage";
@@ -11,6 +12,7 @@ import {
 	postSkillAssessment,
 	postSkillSharingRequest,
 	SkillApiError,
+	updateSkillOrganizations,
 } from "../skill-map/adapter/repository/skillApiClient";
 import { formatDateOnly } from "../skill-map/domain/formatSkillValues";
 import { SkillDetailPage } from "./adapter/presentation/SkillDetailPage";
@@ -65,6 +67,8 @@ export function SkillDetailScreen({ skillId }: { skillId: string }) {
 		null,
 	);
 	const [sharingDialogOpen, setSharingDialogOpen] = useState(false);
+	const [organizationDialogOpen, setOrganizationDialogOpen] = useState(false);
+	const [organizationIds, setOrganizationIds] = useState<string[]>([]);
 	const [sharingErrorMessage, setSharingErrorMessage] = useState<string | null>(
 		null,
 	);
@@ -111,6 +115,21 @@ export function SkillDetailScreen({ skillId }: { skillId: string }) {
 			setSubmitting(false);
 		}
 	};
+	const updateOrganizations = async () => {
+		if (organizationIds.length === 0) return;
+		try {
+			await updateSkillOrganizations(apiFetch, skillId, organizationIds);
+			setOrganizationDialogOpen(false);
+			setActionMessage("変更しました");
+			state.reload();
+		} catch (error) {
+			setActionErrorMessage(
+				error instanceof SkillApiError
+					? String(error.status)
+					: "保存できませんでした",
+			);
+		}
+	};
 
 	const submitConfirmation = async (
 		skillLevel: SkillLevel,
@@ -141,8 +160,10 @@ export function SkillDetailScreen({ skillId }: { skillId: string }) {
 			<SkillDetailPage
 				skillName={detail.skillName}
 				independentPersonCount={detail.independentPersonCount}
-				referenceDurationSeconds={detail.referenceDurationSeconds}
-				durationLimitSeconds={detail.durationLimitSeconds}
+				organizations={detail.organizations ?? []}
+				selectedOrganizationIds={(detail.organizations ?? []).map(
+					(organization) => organization.organizationId,
+				)}
 				manual={detail.manual}
 				works={detail.works}
 				people={detail.people}
@@ -170,7 +191,56 @@ export function SkillDetailScreen({ skillId }: { skillId: string }) {
 					setSharingErrorMessage(null);
 					setSharingDialogOpen(true);
 				}}
+				onOpenOrganizationDialog={() => {
+					setOrganizationIds([]);
+					setOrganizationDialogOpen(true);
+				}}
 			/>
+			{organizationDialogOpen ? (
+				<div
+					role="dialog"
+					className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/40 p-6"
+				>
+					<div className="flex w-full max-w-md flex-col gap-4 rounded-lg bg-white p-5">
+						<h2>部署を変更</h2>
+						{(detail.organizations ?? []).map((organization) => (
+							<label key={organization.organizationId} className="flex gap-2">
+								<input
+									type="checkbox"
+									aria-label={organization.organizationName}
+									checked={organizationIds.includes(
+										organization.organizationId,
+									)}
+									onChange={(event) =>
+										setOrganizationIds((current) =>
+											event.target.checked
+												? [...current, organization.organizationId]
+												: current.filter(
+														(id) => id !== organization.organizationId,
+													),
+										)
+									}
+								/>
+								{organization.organizationName}
+							</label>
+						))}
+						<div className="flex justify-end gap-2">
+							<Button
+								variant="outline"
+								onClick={() => setOrganizationDialogOpen(false)}
+							>
+								キャンセル
+							</Button>
+							<Button
+								disabled={organizationIds.length === 0}
+								onClick={() => void updateOrganizations()}
+							>
+								保存する
+							</Button>
+						</div>
+					</div>
+				</div>
+			) : null}
 			{sharingDialogOpen ? (
 				<SkillSharingRequestDialog
 					skillName={detail.skillName}

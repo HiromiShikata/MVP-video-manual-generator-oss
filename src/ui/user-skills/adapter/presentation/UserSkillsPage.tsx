@@ -71,7 +71,7 @@ function SkillTable({
 }: Pick<UserSkillsPageProps, "skills" | "isViewer" | "onSelfReport">) {
 	return (
 		<div className="hidden overflow-x-auto rounded-md border border-neutral-200 bg-white md:block">
-			<table className="w-full min-w-max border-collapse text-sm">
+			<table className="w-full min-w-max border-collapse text-base">
 				<thead>
 					<tr className="border-b border-neutral-200 bg-neutral-50 text-left">
 						<th scope="col" className="px-3 py-3 font-semibold">
@@ -136,7 +136,7 @@ function SkillCards({
 	onSelfReport,
 }: Pick<UserSkillsPageProps, "skills" | "isViewer" | "onSelfReport">) {
 	return (
-		<ul className="flex flex-col gap-3 md:hidden">
+		<ul aria-hidden="true" className="flex flex-col gap-3 md:hidden">
 			{skills.map((skill) => (
 				<li key={skill.skillId}>
 					<Card className="flex flex-col gap-3 p-4">
@@ -210,7 +210,7 @@ function AssessmentHistoryTable({
 			) : (
 				<>
 					<div className="hidden overflow-x-auto rounded-md border border-neutral-200 bg-white md:block">
-						<table className="w-full min-w-max border-collapse text-sm">
+						<table className="w-full min-w-max border-collapse text-base">
 							<thead>
 								<tr className="border-b border-neutral-200 bg-neutral-50 text-left">
 									<th scope="col" className="px-3 py-3 font-semibold">
@@ -252,7 +252,7 @@ function AssessmentHistoryTable({
 							</tbody>
 						</table>
 					</div>
-					<ul className="flex flex-col gap-3 md:hidden">
+					<ul aria-hidden="true" className="flex flex-col gap-3 md:hidden">
 						{assessmentHistory.map((entry) => (
 							<li key={entry.skillAssessmentId}>
 								<Card className="flex flex-col gap-1 p-4 text-sm">
