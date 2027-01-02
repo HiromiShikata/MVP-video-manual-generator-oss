@@ -14,6 +14,11 @@ import type {
 	CountedOperation,
 	CountOperationResult,
 } from "../../domain/usage/UsageCount";
+import type {
+	RecordingAudioSource,
+	RecordingSegmentTranscriber,
+} from "../workAnalysis/workAnalysisPorts";
+import type { ManualFrame } from "./manualStepFrames";
 
 export type ManualSourceMessage = {
 	speaker: "user" | "ai";
@@ -27,11 +32,43 @@ export type ManualSourceOccurrence = {
 	endOffsetSeconds: number;
 };
 
+export type ManualSourceTranscript = {
+	recordingId: RecordingId;
+	startOffsetSeconds: number;
+	endOffsetSeconds: number;
+	text: string;
+};
+
+export type ManualRecordingSegment = {
+	segmentSequenceNumber: number;
+	segmentByteSize: number;
+	receivedAt: string;
+	durationSeconds?: number;
+};
+
+export interface ManualRecordingFrameSource {
+	listRecordingFrameOffsets(input: {
+		recordingId: RecordingId;
+	}): Promise<number[]>;
+	readRecordingFrame(input: {
+		recordingId: RecordingId;
+		offsetSeconds: number;
+	}): Promise<Uint8Array | null>;
+}
+
+export interface ManualRecordingSegmentSource {
+	listSegments(recordingId: string): Promise<ManualRecordingSegment[]>;
+}
+
+export type { RecordingAudioSource, RecordingSegmentTranscriber };
+
 export type ManualSource = {
 	messages: ManualSourceMessage[];
 	occurrences: ManualSourceOccurrence[];
 	feedbackTexts?: string[];
 	rejectedSteps?: ManualStepDraft["steps"];
+	frames?: ManualFrame[];
+	transcripts?: ManualSourceTranscript[];
 };
 
 export type ManualGenerationTrigger =
@@ -49,13 +86,33 @@ export interface ManualGenerationFailureRepository {
 	saveManualGenerationFailure(failure: ManualGenerationFailure): Promise<void>;
 }
 
+export interface ManualGenerationFailureLookup {
+	findLatestManualGenerationFailureOccurredAt(input: {
+		workId: string;
+		trigger: ManualGenerationTrigger;
+	}): Promise<UtcIso8601 | null>;
+}
+
+export type ManualCreationFailure = {
+	workId: string;
+	workName: string;
+	reason: string;
+};
+
+export interface ManualCreationFailureListReader {
+	listManualCreationFailuresByTenantId(input: {
+		tenantId: TenantId;
+	}): Promise<ManualCreationFailure[]>;
+}
+
 export type ManualStepDraft = {
 	prerequisites: string[];
 	completionCriteria: string;
 	steps: {
+		heading?: string;
 		instruction: string;
-		sceneRecordingId: RecordingId;
-		sceneRecordingOffsetSeconds: number;
+		sceneRecordingId: RecordingId | null;
+		sceneRecordingOffsetSeconds: number | null;
 	}[];
 };
 

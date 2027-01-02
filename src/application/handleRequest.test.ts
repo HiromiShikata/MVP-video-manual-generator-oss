@@ -2241,3 +2241,246 @@ describe("user edit keeps roles the editor cannot grant", () => {
 		expect(dependencies.updatedUsers).toHaveLength(0);
 	});
 });
+
+describe("user account stop and resume through PATCH /api/users/{userId}", () => {
+	const callerOwner: User = {
+		...activeUser,
+		userId: "caller" as UserId,
+		displayName: "Caller",
+		loginEmail: "caller@example.com",
+		roleIds: ["owner"],
+	};
+	const targetUser = (accountStatus: User["accountStatus"]): User => ({
+		...activeUser,
+		userId: "target" as UserId,
+		displayName: "Target",
+		loginEmail: "target@example.com",
+		roleIds: [],
+		accountStatus,
+	});
+	const sessionHash = (token: string) =>
+		createHash("sha256").update(token).digest("hex");
+	const signedInOwner = (
+		target: User,
+		extraUsers: User[] = [],
+	): FakeDependencies => {
+		const dependencies = new FakeDependencies();
+		dependencies.users = [callerOwner, target, ...extraUsers];
+		dependencies.sessions.set(sessionHash("known"), {
+			userId: callerOwner.userId,
+			expiresAt: "2026-12-24T00:00:00Z" as UtcIso8601,
+		});
+		dependencies.sessions.set(sessionHash("target-session"), {
+			userId: target.userId,
+			expiresAt: "2026-12-24T00:00:00Z" as UtcIso8601,
+		});
+		return dependencies;
+	};
+	const patchStatus = (
+		dependencies: FakeDependencies,
+		userPath: string,
+		accountStatus: unknown,
+		featureFlags = new Set(["user-edit"]),
+	) =>
+		handleRequest(
+			request(
+				"PATCH",
+				userPath,
+				{
+					roleIds: [],
+					userOrganizationPositions: [],
+					userOrganizations: [],
+					accountStatus,
+				},
+				"session=known",
+			),
+			dependencies.asDependencies(),
+			featureFlags,
+		);
+	it("stops a user: sign-in is refused and the user's existing session is refused on the next request", async () => {
+		const dependencies = signedInOwner(targetUser("active"));
+		const stopped = await patchStatus(
+			dependencies,
+			"/api/users/target",
+			"stopped",
+		);
+		expect(stopped.status).toBe(200);
+		expect(dependencies.updatedUsers.at(-1)?.accountStatus).toBe("stopped");
+		const loginResponse = await handleRequest(
+			request("POST", "/api/sessions", {
+				loginEmail: "target@example.com",
+				password: "password",
+			}),
+			dependencies.asDependencies(),
+			new Set(["user-edit"]),
+		);
+		expect(loginResponse.status).toBe(401);
+		expect(await json(loginResponse)).toEqual({ error: "invalidCredentials" });
+		const existingSession = await handleRequest(
+			request("GET", "/api/me", undefined, "session=target-session"),
+			dependencies.asDependencies(),
+		);
+		expect(existingSession.status).toBe(401);
+		expect(await json(existingSession)).toEqual({
+			error: "unauthenticated",
+		});
+	});
+
+	it("resumes a stopped user: the same password signs in again", async () => {
+		const dependencies = signedInOwner(targetUser("stopped"));
+		const resumed = await patchStatus(
+			dependencies,
+			"/api/users/target",
+			"active",
+		);
+		expect(resumed.status).toBe(200);
+		expect(dependencies.updatedUsers.at(-1)?.accountStatus).toBe("active");
+		const loginResponse = await handleRequest(
+			request("POST", "/api/sessions", {
+				loginEmail: "target@example.com",
+				password: "password",
+			}),
+			dependencies.asDependencies(),
+			new Set(["user-edit"]),
+		);
+		expect(loginResponse.status).toBe(201);
+	});
+
+	it("refuses to stop the caller's own account and leaves the status unchanged", async () => {
+		const dependencies = signedInOwner(targetUser("active"));
+		const response = await patchStatus(
+			dependencies,
+			"/api/users/caller",
+			"stopped",
+		);
+		expect(response.status).toBe(409);
+		expect(await json(response)).toEqual({ error: "cannotStopSelf" });
+		expect(dependencies.updatedUsers).toEqual([]);
+	});
+
+	it("refuses to change a user of another tenant", async () => {
+		const dependencies = signedInOwner({
+			...targetUser("active"),
+			tenantId: tenantTwo,
+		});
+		const response = await patchStatus(
+			dependencies,
+			"/api/users/target",
+			"stopped",
+		);
+		expect(response.status).toBe(403);
+		expect(dependencies.updatedUsers).toEqual([]);
+	});
+
+	it("refuses a caller without the user registration permission", async () => {
+		const viewerRole: Role = {
+			roleId: "viewer",
+			roleKind: "tenantDefined",
+			tenantId: tenantOne,
+			roleName: "Viewer",
+			permissionCodes: ["viewAcrossOrganizations"],
+		};
+		const dependencies = signedInOwner(targetUser("active"));
+		dependencies.roles = [ownerRole, viewerRole];
+		dependencies.users = [
+			{ ...callerOwner, roleIds: ["viewer"] },
+			targetUser("active"),
+		];
+		const response = await patchStatus(
+			dependencies,
+			"/api/users/target",
+			"stopped",
+		);
+		expect(response.status).toBe(403);
+		expect(dependencies.updatedUsers).toEqual([]);
+	});
+
+	it("rejects an account status outside active and stopped", async () => {
+		const dependencies = signedInOwner(targetUser("active"));
+		const response = await patchStatus(
+			dependencies,
+			"/api/users/target",
+			"deleted",
+		);
+		expect(response.status).toBe(400);
+		expect(dependencies.updatedUsers).toEqual([]);
+	});
+
+	it("returns 404 and changes nothing while the user-edit flag is off", async () => {
+		const dependencies = signedInOwner(targetUser("active"));
+		const response = await patchStatus(
+			dependencies,
+			"/api/users/target",
+			"stopped",
+			new Set<string>(),
+		);
+		expect(response.status).toBe(404);
+		expect(dependencies.updatedUsers).toEqual([]);
+		expect(
+			dependencies.users.find((user) => user.userId === "target")
+				?.accountStatus,
+		).toBe("active");
+	});
+});
+
+describe("user edit by a registrar without the Owner role", () => {
+	const registrarRole: Role = {
+		roleId: "registrar",
+		roleKind: "tenantDefined",
+		tenantId: tenantOne,
+		roleName: "Registrar",
+		permissionCodes: ["registerUser"],
+	};
+	const ownerUser: User = {
+		...activeUser,
+		userId: "owner-target" as UserId,
+		displayName: "Owner Target",
+		loginEmail: "owner-target@example.com",
+		roleIds: ["owner"],
+	};
+	const registrarCaller: User = {
+		...activeUser,
+		userId: "registrar-caller" as UserId,
+		displayName: "Registrar",
+		loginEmail: "registrar@example.com",
+		roleIds: ["registrar"],
+	};
+	const signedInRegistrar = () => {
+		const dependencies = new FakeDependencies();
+		dependencies.roles = [ownerRole, registrarRole];
+		dependencies.users = [registrarCaller, ownerUser];
+		dependencies.sessions.set(
+			createHash("sha256").update("known").digest("hex"),
+			{
+				userId: registrarCaller.userId,
+				expiresAt: "2026-12-24T00:00:00Z" as UtcIso8601,
+			},
+		);
+		return dependencies;
+	};
+
+	it("refuses a registrar that stops an Owner, so the last-Owner branch is not reached by a registrar", async () => {
+		const dependencies = signedInRegistrar();
+		const response = await handleRequest(
+			request(
+				"PATCH",
+				"/api/users/owner-target",
+				{
+					roleIds: ["owner"],
+					userOrganizationPositions: [],
+					userOrganizations: [],
+					accountStatus: "stopped",
+				},
+				"session=known",
+			),
+			dependencies.asDependencies(),
+			new Set(["user-edit"]),
+		);
+		expect(response.status).toBe(403);
+		expect(dependencies.updatedUsers).toEqual([]);
+		expect(
+			dependencies.users.find((user) => user.userId === "owner-target")
+				?.accountStatus,
+		).toBe("active");
+	});
+});

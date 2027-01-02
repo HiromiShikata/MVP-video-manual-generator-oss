@@ -15,6 +15,7 @@ import type { User } from "../../../domain/user/User";
 import { USER_EDIT_FEATURE_FLAG } from "../../../featureFlags";
 import type {
 	ManualDocumentStore,
+	ManualGenerationFailureRepository,
 	ManualLookup,
 	ManualRepository,
 	ManualSourceReader,
@@ -78,6 +79,7 @@ type EndpointFakes = {
 	viewerResolver: ReturnType<typeof vi.fn>;
 	manualRepository: ManualRepository & {
 		findManualByWorkId: ReturnType<typeof vi.fn>;
+		listManualFeedbacksByVersion: ReturnType<typeof vi.fn>;
 		listVideoEditInstructionsByVersion: ReturnType<typeof vi.fn>;
 		updateVoiceReuseAllowed: ReturnType<typeof vi.fn>;
 	};
@@ -99,6 +101,10 @@ type EndpointFakes = {
 	manualRecordingIndex: { listRecordingIdsByWorkId: ReturnType<typeof vi.fn> };
 	consumeDailyOperation: ReturnType<typeof vi.fn>;
 	manualVoiceOwnerReader: { findVoiceOwnerUserId: ReturnType<typeof vi.fn> };
+	manualGenerationFailureRepository: ManualGenerationFailureRepository & {
+		findLatestManualGenerationFailureOccurredAt: ReturnType<typeof vi.fn>;
+		listManualCreationFailuresByTenantId: ReturnType<typeof vi.fn>;
+	};
 };
 
 const makeDependencies = (
@@ -123,6 +129,7 @@ const makeDependencies = (
 			>
 		> & {
 			findManualByWorkId: ReturnType<typeof vi.fn>;
+			listManualFeedbacksByVersion: ReturnType<typeof vi.fn>;
 			listVideoEditInstructionsByVersion: ReturnType<typeof vi.fn>;
 			updateVoiceReuseAllowed: ReturnType<typeof vi.fn>;
 		} = {
@@ -161,6 +168,13 @@ const makeDependencies = (
 	};
 	const manualVoiceOwnerReader = {
 		findVoiceOwnerUserId: vi.fn().mockResolvedValue(viewerId),
+	};
+	const manualGenerationFailureRepository = {
+		saveManualGenerationFailure: vi.fn().mockResolvedValue(undefined),
+		findLatestManualGenerationFailureOccurredAt: vi
+			.fn()
+			.mockResolvedValue(null),
+		listManualCreationFailuresByTenantId: vi.fn().mockResolvedValue([]),
 	};
 	const consumeDailyOperation = vi.fn().mockResolvedValue({
 		status: "counted",
@@ -210,6 +224,7 @@ const makeDependencies = (
 		manualSummaryRepository,
 		manualRecordingIndex,
 		manualVoiceOwnerReader,
+		manualGenerationFailureRepository,
 		manualGenerate: vi.fn(),
 		runInBackground: vi.fn(),
 		recordingFrameReader: {
@@ -238,6 +253,7 @@ const makeDependencies = (
 		manualRecordingIndex,
 		consumeDailyOperation,
 		manualVoiceOwnerReader,
+		manualGenerationFailureRepository,
 	};
 };
 
@@ -524,6 +540,10 @@ describe("handleManualRequest", () => {
 			],
 			document,
 		});
+		expect(
+			fakes.manualGenerationFailureRepository
+				.findLatestManualGenerationFailureOccurredAt,
+		).not.toHaveBeenCalled();
 		expect(body).not.toHaveProperty("generationFailures");
 		expect(body).not.toHaveProperty("objectKey");
 		expect(JSON.stringify(body)).not.toMatch(/\/api\/recordings\//);
@@ -596,6 +616,34 @@ describe("handleManualRequest", () => {
 			expect(body.document.steps[0].sceneImageUrl).toBe(expectedUrl);
 		},
 	);
+
+	it("returns text and a null image URL for an image-less step", async () => {
+		const fakes = makeDependencies();
+		fakes.manualDocumentStore.findManualDocument.mockResolvedValue({
+			...document,
+			steps: [
+				{
+					stepNumber: 1,
+					heading: "Save the file",
+					instruction: "Click save",
+					sceneRecordingId: null,
+					sceneRecordingOffsetSeconds: null,
+				} as never,
+			],
+		});
+
+		const response = await handleManualRequest(
+			request(`/api/manuals/${manualId}`),
+			fakes.dependencies,
+		);
+		const body = await response?.json();
+
+		expect(body.document.steps[0]).toMatchObject({
+			heading: "Save the file",
+			instruction: "Click save",
+			sceneImageUrl: null,
+		});
+	});
 
 	it("does not select a frame hidden by an earlier version or outside the work recordings", async () => {
 		const fakes = makeDependencies();
@@ -1110,6 +1158,47 @@ describe("manual detail reads", () => {
 			manualId,
 			workId: "work-1",
 		});
+	});
+
+	it("returns the latest saved feedback regeneration failure", async () => {
+		const fakes = makeDependencies(viewer, {
+			featureFlags: new Set(["manual-regeneration-failure"]),
+		});
+		fakes.manualGenerationFailureRepository.findLatestManualGenerationFailureOccurredAt.mockResolvedValue(
+			"2026-12-24T00:00:04.000Z",
+		);
+		fakes.manualRepository.listManualFeedbacksByVersion.mockResolvedValue([
+			{
+				manualId,
+				manualVersionNumber: 2,
+				authorUserId: viewerId,
+				submittedAt: "2026-12-24T00:00:05.000Z",
+				feedbackText: "Newer feedback",
+			},
+		]);
+		const response = await handleManualRequest(
+			request(`/api/manuals/${manualId}`),
+			fakes.dependencies,
+		);
+
+		expect(await response?.json()).toMatchObject({
+			regenerationFailedAt: "2026-12-24T00:00:04.000Z",
+		});
+	});
+
+	it("omits the regeneration failure and skips its lookup when the flag is off", async () => {
+		const fakes = makeDependencies();
+		const response = await handleManualRequest(
+			request(`/api/manuals/${manualId}`),
+			fakes.dependencies,
+		);
+
+		expect(response?.status).toBe(200);
+		expect(await response?.json()).not.toHaveProperty("regenerationFailedAt");
+		expect(
+			fakes.manualGenerationFailureRepository
+				.findLatestManualGenerationFailureOccurredAt,
+		).not.toHaveBeenCalled();
 	});
 
 	it("starts the reads that need the manual or its versions concurrently", async () => {

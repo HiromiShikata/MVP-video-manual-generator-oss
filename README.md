@@ -9,7 +9,7 @@ A Cloudflare Workers application that turns a PC screen recording or a hands-on 
 - Edit the start and end of a video for each step and render the edited video.
 - Share work through a guided session and a work list.
 
-Feature flags are listed in `FEATURE_FLAGS` in `wrangler.toml`. The `manual`, `recording`, `work-list`, and `work-sharing` flags are enabled in every environment. The `brand` and `bulk-upload` flags are enabled in staging only.
+Feature flags are listed in `FEATURE_FLAGS` in `wrangler.toml`. The `manual`, `recording`, `work-list`, and `work-sharing` flags are enabled in every environment. The `brand` and `bulk-upload` flags are enabled in staging only. The `manual-step-scenes` flag is listed in `FEATURE_FLAGS` in `wrangler.toml` for staging and production, but not in the top-level default, which `src/wrangler.test.ts` keeps unchanged; its off state is covered by the unit tests and by the end-to-end run without flags.
 
 ## Requirements
 
@@ -72,6 +72,7 @@ Production and staging each use their own R2 bucket, and the buckets are kept ac
 ## Testing
 
 - Unit and component tests: `pnpm test`.
+- The pre-push hook (`lefthook.yml`) runs only the tests affected by the commits against `origin/main` through `scripts/pre-push-test.mjs`. A test file that passed for the same tree, `origin/main`, `pnpm-lock.yaml` and Node version is recorded under the git directory and is not run again; a working tree with uncommitted changes runs every affected test and records nothing.
 - Type check and lint: `pnpm run typecheck` and `pnpm run lint`.
 - End-to-end: `pnpm run e2e` (Playwright). The E2E harness uses the reserved feature-flag name `e2e-base`, which no product code reads.
 

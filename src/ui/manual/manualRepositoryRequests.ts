@@ -31,6 +31,7 @@ export type ManualDetailValue = {
 	document: ManualDocument | null;
 	voiceReuseAllowed: boolean;
 	canChangeVoiceReuse: boolean;
+	regenerationFailedAt?: string | null;
 };
 
 export const putManualVoiceReuseAllowed = async (
@@ -75,6 +76,31 @@ export const fetchManualSummaries = async (
 	const response = await fetchFunction("/api/manuals");
 	await requireOk(response);
 	return (await response.json()) as ManualSummaryValue[];
+};
+
+export type ManualCreationFailureValue = {
+	workId: string;
+	workName: string;
+	reason: string;
+};
+
+export const fetchManualCreationFailures = async (
+	fetchFunction: ManualFetch,
+): Promise<ManualCreationFailureValue[]> => {
+	const response = await fetchFunction("/api/manual-creation-failures");
+	await requireOk(response);
+	return (await response.json()) as ManualCreationFailureValue[];
+};
+
+export const postManualGenerate = async (
+	fetchFunction: ManualFetch,
+	workId: string,
+): Promise<void> => {
+	const response = await fetchFunction(
+		`/api/works/${encodeURIComponent(workId)}/manual`,
+		{ method: "POST" },
+	);
+	await requireOk(response);
 };
 
 export const fetchManualDetail = async (

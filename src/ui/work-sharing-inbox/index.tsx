@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { WorkSharingSessionPage } from "../work-sharing-session";
 import type { SharingSessionMode } from "../work-sharing-session/domain/WorkSharingSessionScreen";
 import type { DateDisplayZone } from "./adapter/presentation/format";
@@ -10,11 +10,13 @@ export const WorkSharingRequestInboxPage = ({
 	onSelectWorkSharingRequest = () => {},
 	dateDisplayZone = "utc",
 	workNameTitles = false,
+	onUnhandledRequestCountChange,
 }: {
 	selectedWorkSharingRequestId?: string | null;
 	onSelectWorkSharingRequest?: (workSharingRequestId: string) => void;
 	dateDisplayZone?: DateDisplayZone;
 	workNameTitles?: boolean;
+	onUnhandledRequestCountChange?: (count: number) => void;
 }) => {
 	const [session, setSession] = useState<{
 		id: string;
@@ -24,9 +26,19 @@ export const WorkSharingRequestInboxPage = ({
 	} | null>(null);
 	const repository = useWorkSharingRequestInbox(
 		selectedWorkSharingRequestId,
-		(id, mode, title, ended) => setSession({ id, mode, title, ended }),
+		(id, mode, title, ended) => {
+			setSession({ id, mode, title, ended });
+			if (ended) void repository.reload();
+		},
 		workNameTitles,
 	);
+	useEffect(() => {
+		if (!repository.loaded) return;
+		onUnhandledRequestCountChange?.(
+			repository.items.filter((item) => item.requestStatus === "unanswered")
+				.length,
+		);
+	}, [repository.loaded, repository.items, onUnhandledRequestCountChange]);
 	const onSelectRequest = (workSharingRequestId: string) => {
 		onSelectWorkSharingRequest(workSharingRequestId);
 		void repository.select(workSharingRequestId);
@@ -38,6 +50,7 @@ export const WorkSharingRequestInboxPage = ({
 				sharingMode={session.mode}
 				breadcrumbTitle={session.title}
 				ended={session.ended}
+				onSharingEnded={() => void repository.reload()}
 			/>
 		);
 	return (

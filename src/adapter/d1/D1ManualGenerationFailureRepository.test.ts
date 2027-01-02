@@ -57,4 +57,24 @@ describe("D1ManualGenerationFailureRepository", () => {
 			"2026-12-26T03:00:00Z",
 		]);
 	});
+
+	it("finds the latest failure for a work and trigger", async () => {
+		const { db, statements } = createRecordingDb([
+			{ occurred_at: "2026-12-26T04:00:00Z" },
+		]);
+		const occurredAt = await new D1ManualGenerationFailureRepository(
+			db,
+		).findLatestManualGenerationFailureOccurredAt({
+			workId: "work-1",
+			trigger: "feedback",
+		});
+
+		expect(occurredAt).toBe("2026-12-26T04:00:00Z");
+		expect(statements).toHaveLength(1);
+		expect(statements[0]?.query).toContain(
+			"SELECT occurred_at FROM manual_generation_failures",
+		);
+		expect(statements[0]?.query).toContain("ORDER BY occurred_at DESC");
+		expect(statements[0]?.values).toEqual(["work-1", "feedback"]);
+	});
 });

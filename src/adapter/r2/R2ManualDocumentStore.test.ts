@@ -27,6 +27,7 @@ const document: ManualDocument = {
 	steps: [
 		{
 			stepNumber: 1,
+			heading: "Save the file",
 			instruction: "Click save",
 			sceneRecordingId: "recording-1" as RecordingId,
 			sceneRecordingOffsetSeconds: 12,
@@ -110,5 +111,88 @@ describe("createR2ManualDocumentStore", () => {
 				manualVersionNumber: 3,
 			}),
 		).toEqual(document);
+	});
+});
+
+describe("R2ManualDocumentStore step headings", () => {
+	it("round-trips an image-less step with a heading", async () => {
+		const { bucket } = createBucket();
+		const store = new R2ManualDocumentStore(bucket);
+		const imageLessDocument: ManualDocument = {
+			...document,
+			steps: [
+				{
+					stepNumber: 1,
+					heading: "Save the file",
+					instruction: "Click save",
+					sceneRecordingId: null,
+					sceneRecordingOffsetSeconds: null,
+				} as never,
+			],
+		};
+
+		await store.saveManualDocument({
+			manualId,
+			manualVersionNumber: 3,
+			document: imageLessDocument,
+		});
+
+		expect(
+			await store.findManualDocument({
+				manualId,
+				manualVersionNumber: 3,
+			}),
+		).toEqual(imageLessDocument);
+	});
+
+	it("reads a stored step without a heading key back with heading null", async () => {
+		const { bucket, objects } = createBucket();
+		const storedWithoutHeading = {
+			manualId,
+			manualVersionNumber: 3,
+			prerequisites: ["Sign in"],
+			completionCriteria: "Saved",
+			steps: [
+				{
+					stepNumber: 1,
+					instruction: "Click save",
+					sceneRecordingId: "recording-1",
+					sceneRecordingOffsetSeconds: 12,
+				},
+			],
+		};
+		objects.set(
+			"manuals/manual-1/versions/3/document.json",
+			JSON.stringify(storedWithoutHeading),
+		);
+
+		const found = await new R2ManualDocumentStore(bucket).findManualDocument({
+			manualId,
+			manualVersionNumber: 3,
+		});
+
+		expect(found?.steps.map((step) => step.heading)).toEqual([null]);
+	});
+
+	it("round-trips a step heading of Save the file unchanged", async () => {
+		const { bucket } = createBucket();
+		const store = new R2ManualDocumentStore(bucket);
+		const documentWithHeading: ManualDocument = {
+			...document,
+			steps: [{ ...document.steps[0], heading: "Save the file" }],
+		};
+		await store.saveManualDocument({
+			manualId,
+			manualVersionNumber: 3,
+			document: documentWithHeading,
+		});
+
+		const found = await store.findManualDocument({
+			manualId,
+			manualVersionNumber: 3,
+		});
+
+		expect(found).toEqual(documentWithHeading);
+		expect(found?.steps[0]?.heading).toBe("Save the file");
 	});
 });

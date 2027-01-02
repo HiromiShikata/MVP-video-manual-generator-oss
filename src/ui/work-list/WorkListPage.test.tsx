@@ -29,6 +29,13 @@ const analyzedResult: Extract<WorkListGetResult, { status: "analyzed" }> = {
 };
 
 describe("WorkListPage", () => {
+	it("uses the same page heading size as the other screens", () => {
+		render(<WorkListPage loading={false} error={null} data={analyzedResult} />);
+		expect(screen.getByRole("heading", { level: 1, name: "業務" })).toHaveClass(
+			"text-2xl",
+		);
+	});
+
 	it("renders the analyzed work list with summary and table", () => {
 		render(<WorkListPage loading={false} error={null} data={analyzedResult} />);
 

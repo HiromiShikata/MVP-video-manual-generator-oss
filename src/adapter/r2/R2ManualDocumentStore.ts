@@ -32,7 +32,15 @@ export class R2ManualDocumentStore implements ManualDocumentStore {
 		manualVersionNumber: number;
 	}): Promise<ManualDocument | null> {
 		const object = await this.bucket.get(manualDocumentObjectKey(input));
-		return object ? (JSON.parse(await object.text()) as ManualDocument) : null;
+		if (!object) return null;
+		const document = JSON.parse(await object.text()) as ManualDocument;
+		return {
+			...document,
+			steps: document.steps.map((step) => ({
+				...step,
+				heading: step.heading ?? null,
+			})),
+		};
 	}
 }
 

@@ -17,6 +17,7 @@ import {
 } from "../listLoad";
 import { toUserEditForm } from "./toUserEditForm";
 import { toUserRows, type UserResponseItem } from "./toUserRows";
+import { toUserUpdateRefusalMessage } from "./toUserUpdateRefusalMessage";
 import {
 	type CreateUserInput,
 	type OrganizationOption,
@@ -213,14 +214,16 @@ export function UsersPageContainer({
 			method: "PATCH",
 			headers: { "content-type": "application/json" },
 			body: JSON.stringify({
+				accountStatus: input.accountStatus,
 				roleIds: input.roleIds,
 				userOrganizationPositions: input.userOrganizationPositions,
 				userOrganizations: input.userOrganizations,
 			}),
 		});
 		if (!response.ok) {
-			const body = (await response.json()) as { message?: string };
-			return body.message ?? "保存できませんでした";
+			return toUserUpdateRefusalMessage(
+				(await response.json()) as { error?: string; message?: string },
+			);
 		}
 		await load();
 		return undefined;

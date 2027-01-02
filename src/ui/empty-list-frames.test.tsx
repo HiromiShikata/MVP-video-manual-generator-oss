@@ -127,65 +127,63 @@ describe("empty recordings frame", () => {
 		cleanup();
 	});
 
-	it("renders the expected frame for each flag and recording state", () => {
-		const cases = [
-			{
-				flag: true,
-				recordings: [],
-				expected: {
-					emptyMessage: true,
-					filters: false,
-					headers: false,
-				},
+	it.each([
+		{
+			name: "with the flag on and no recordings, shows the empty message and no filters or table",
+			flag: true,
+			recordings: [],
+			expected: {
+				emptyMessage: true,
+				filters: false,
+				headers: false,
 			},
-			{
-				flag: false,
-				recordings: [],
-				expected: {
-					emptyMessage: false,
-					filters: true,
-					headers: true,
-				},
+		},
+		{
+			name: "with the flag off and no recordings, shows the filters and table without the empty message",
+			flag: false,
+			recordings: [],
+			expected: {
+				emptyMessage: false,
+				filters: true,
+				headers: true,
 			},
-			{
-				flag: true,
-				recordings: [recording],
-				expected: {
-					emptyMessage: false,
-					filters: true,
-					headers: true,
-				},
+		},
+		{
+			name: "with the flag on and one recording, shows the filters and table without the empty message",
+			flag: true,
+			recordings: [recording],
+			expected: {
+				emptyMessage: false,
+				filters: true,
+				headers: true,
 			},
-		];
-
-		for (const { flag, recordings, expected } of cases) {
-			renderRecordings(flag, recordings);
-			expect(screen.getByRole("heading", { name: "録画" })).toBeInTheDocument();
-			if (expected.emptyMessage)
-				expect(screen.getByText("録画はまだありません")).toBeInTheDocument();
-			else
-				expect(
-					screen.queryByText("録画はまだありません"),
-				).not.toBeInTheDocument();
-			if (expected.filters)
-				expect(screen.getAllByLabelText("期間")).toHaveLength(2);
-			else expect(screen.queryAllByLabelText("期間")).toHaveLength(0);
-			if (expected.filters)
-				expect(
-					screen.getByRole("combobox", { name: "録画した人" }),
-				).toBeInTheDocument();
-			else
-				expect(
-					screen.queryByRole("combobox", { name: "録画した人" }),
-				).not.toBeInTheDocument();
-			for (const header of recordingTableHeaders) {
-				const headerElement = screen.queryByRole("columnheader", {
-					name: header,
-				});
-				if (expected.headers) expect(headerElement).toBeInTheDocument();
-				else expect(headerElement).not.toBeInTheDocument();
-			}
-			cleanup();
+		},
+	])("$name", ({ flag, recordings, expected }) => {
+		renderRecordings(flag, recordings);
+		expect(screen.getByRole("heading", { name: "録画" })).toBeInTheDocument();
+		if (expected.emptyMessage)
+			expect(screen.getByText("録画はまだありません")).toBeInTheDocument();
+		else
+			expect(
+				screen.queryByText("録画はまだありません"),
+			).not.toBeInTheDocument();
+		if (expected.filters)
+			expect(screen.getAllByLabelText("期間")).toHaveLength(2);
+		else expect(screen.queryAllByLabelText("期間")).toHaveLength(0);
+		if (expected.filters)
+			expect(
+				screen.getByRole("combobox", { name: "録画した人" }),
+			).toBeInTheDocument();
+		else
+			expect(
+				screen.queryByRole("combobox", { name: "録画した人" }),
+			).not.toBeInTheDocument();
+		const columnHeaderTexts = screen
+			.queryAllByRole("columnheader")
+			.map((headerElement) => headerElement.textContent);
+		for (const header of recordingTableHeaders) {
+			if (expected.headers) expect(columnHeaderTexts).toContain(header);
+			else expect(columnHeaderTexts).not.toContain(header);
 		}
 	});
 

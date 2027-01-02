@@ -11,6 +11,7 @@ import type {
 import {
 	toWorkSharingRequestInboxItem,
 	type WorkSharingRequestRecord,
+	workSharingRequestTitle,
 } from "./workSharingRequestInboxItem";
 
 type SelectedWorkSharingRequestDetail = Omit<
@@ -73,7 +74,9 @@ export const useWorkSharingRequestInbox = (
 			setItems(
 				requests.map((request) => ({
 					workSharingRequestId: request.workSharingRequestId,
-					title: names[request.workId] ?? request.workId,
+					title: workSharingRequestTitle(
+						names[request.workId] ?? request.workId,
+					),
 					deliveredAt: request.deliveredAt,
 					requestStatus: request.requestStatus,
 					estimatedRequiredMinutes: request.estimatedRequiredMinutes,
@@ -91,17 +94,18 @@ export const useWorkSharingRequestInbox = (
 				: workNameTitles
 					? {
 							...selectedDetail,
-							title: selectedDetail.workName ?? "",
+							title: workSharingRequestTitle(selectedDetail.workName ?? ""),
 							requestText:
 								selectedDetail.requestText ??
 								`${selectedDetail.workName ?? ""}について、${selectedDetail.estimatedRequiredMinutes}分の手順を共有してください。`,
 						}
 					: {
 							...selectedDetail,
-							title:
+							title: workSharingRequestTitle(
 								selectedDetail.workName ??
-								workNames[selectedDetail.workId] ??
-								selectedDetail.workId,
+									workNames[selectedDetail.workId] ??
+									selectedDetail.workId,
+							),
 							requestText:
 								selectedDetail.requestText ??
 								`${selectedDetail.workName ?? workNames[selectedDetail.workId] ?? selectedDetail.workId}について、${selectedDetail.estimatedRequiredMinutes}分の手順を共有してください。`,
@@ -259,6 +263,7 @@ export const useWorkSharingRequestInbox = (
 		replyText,
 		setReplyText,
 		select,
+		reload: load,
 		start,
 		sendReply,
 	};

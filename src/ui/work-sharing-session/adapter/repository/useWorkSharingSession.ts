@@ -26,6 +26,7 @@ export const useWorkSharingSession = (
 	id: string,
 	sharingMode: SharingSessionMode,
 	initialEnded = false,
+	onSharingEnded?: () => void,
 ) => {
 	const [messages, setMessages] = useState<SharingConversationMessage[]>([]);
 	const [chatDraft, setChatDraft] = useState("");
@@ -149,6 +150,7 @@ export const useWorkSharingSession = (
 				{ method: "POST" },
 			);
 			setEnded(true);
+			onSharingEnded?.();
 		} catch (error) {
 			setErrorMessage(userFacingErrorMessage(error, actionFailedMessage));
 		}

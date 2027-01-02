@@ -34,8 +34,25 @@ const columnHeaders = [
 	"マニュアル",
 ];
 
+const largestWorkingTimeSharePercent = (rows: WorkListRow[]): number =>
+	rows.reduce(
+		(largest, row) =>
+			row.userStatistics.reduce(
+				(rowLargest, statistics) =>
+					Math.max(rowLargest, statistics.workingTimeSharePercent),
+				largest,
+			),
+		0,
+	);
+
+const shareBarWidthPercent = (
+	sharePercent: number,
+	largestSharePercent: number,
+): number =>
+	largestSharePercent === 0 ? 0 : (sharePercent / largestSharePercent) * 100;
+
 export const WorkListTable = ({ rows }: WorkListTableProperties) => (
-	<table className="block w-full border border-neutral-300 text-sm md:table">
+	<table className="block w-full text-sm md:table">
 		<thead className="!hidden bg-neutral-100 text-left text-neutral-600 md:!table-header-group">
 			<tr>
 				{columnHeaders.map((header) => (
@@ -63,7 +80,7 @@ export const WorkListTable = ({ rows }: WorkListTableProperties) => (
 									data-label="業務"
 									className="flex justify-between gap-4 px-4 py-2 font-bold text-neutral-950 before:mr-4 before:font-normal before:text-neutral-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-3 md:before:hidden"
 								>
-									<span className="min-w-[7.5rem] md:min-w-0">
+									<span className="min-w-[7.5rem] break-words text-right md:min-w-0 md:text-left">
 										{row.workName}
 									</span>
 								</td>
@@ -92,22 +109,25 @@ export const WorkListTable = ({ rows }: WorkListTableProperties) => (
 									</td>
 									<td
 										data-label="作業時間に占める割合"
-										className="flex justify-between gap-4 px-4 py-2 before:font-normal before:text-neutral-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-3 md:before:hidden"
+										className="flex justify-between gap-4 px-4 py-2 before:shrink-0 before:whitespace-nowrap before:font-normal before:text-neutral-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-3 md:before:hidden"
 									>
-										<div className="flex items-center gap-3">
-											<span className="font-bold">
+										<div className="flex min-w-0 flex-1 items-center gap-3 md:flex-none">
+											<span className="min-w-12 font-bold">
 												{formatWorkingTimeSharePercent(
 													workerStatisticsItem.workingTimeSharePercent,
 												)}
 											</span>
 											<span
 												aria-hidden="true"
-												className="h-2 w-32 rounded bg-neutral-200"
+												className="h-2 min-w-0 flex-1 rounded bg-neutral-200 md:w-32 md:flex-none"
 											>
 												<span
 													className="block h-2 rounded bg-slate-500"
 													style={{
-														width: `${Math.min(100, workerStatisticsItem.workingTimeSharePercent)}%`,
+														width: `${shareBarWidthPercent(
+															workerStatisticsItem.workingTimeSharePercent,
+															largestWorkingTimeSharePercent(rows),
+														)}%`,
 													}}
 												/>
 											</span>
@@ -132,7 +152,7 @@ export const WorkListTable = ({ rows }: WorkListTableProperties) => (
 									/>
 									<td
 										data-label="作業時間に占める割合"
-										className="flex justify-between gap-4 px-4 py-2 before:font-normal before:text-neutral-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-3 md:before:hidden"
+										className="flex justify-between gap-4 px-4 py-2 before:shrink-0 before:whitespace-nowrap before:font-normal before:text-neutral-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-3 md:before:hidden"
 									/>
 									<td
 										data-label="担当者"

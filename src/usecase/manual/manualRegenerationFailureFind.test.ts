@@ -1,0 +1,62 @@
+import { describe, expect, it, vi } from "vitest";
+import type { UtcIso8601 } from "../../domain/shared/UtcIso8601";
+import type { ManualGenerationFailureLookup } from "./manualPorts";
+import { manualRegenerationFailureFind } from "./manualRegenerationFailureFind";
+
+const versionCreatedAts = [
+	"2026-12-24T00:00:01.000Z",
+	"2026-12-24T00:00:02.000Z",
+] as UtcIso8601[];
+
+describe("manualRegenerationFailureFind", () => {
+	it.each([
+		{
+			name: "returns the latest failure after every version and feedback",
+			failureAt: "2026-12-24T00:00:04.000Z" as UtcIso8601,
+			expected: "2026-12-24T00:00:04.000Z" as UtcIso8601,
+		},
+		{
+			name: "returns no failure when it is not later than the latest version",
+			failureAt: "2026-12-24T00:00:02.000Z" as UtcIso8601,
+			expected: null,
+		},
+		{
+			name: "returns the failure when newer feedback was submitted without a newer version",
+			failureAt: "2026-12-24T00:00:04.000Z" as UtcIso8601,
+			expected: "2026-12-24T00:00:04.000Z" as UtcIso8601,
+		},
+	] as const)("$name", async ({ failureAt, expected }) => {
+		const findLatestManualGenerationFailureOccurredAt = vi
+			.fn()
+			.mockResolvedValue(failureAt);
+		const failureRepository: ManualGenerationFailureLookup = {
+			findLatestManualGenerationFailureOccurredAt,
+		};
+
+		await expect(
+			manualRegenerationFailureFind({ failureRepository })({
+				workId: "work-1",
+				versionCreatedAts,
+			}),
+		).resolves.toBe(expected);
+		expect(findLatestManualGenerationFailureOccurredAt).toHaveBeenCalledWith({
+			workId: "work-1",
+			trigger: "feedback",
+		});
+	});
+
+	it("returns no failure when the repository has no saved failure", async () => {
+		const failureRepository: ManualGenerationFailureLookup = {
+			findLatestManualGenerationFailureOccurredAt: vi
+				.fn()
+				.mockResolvedValue(null),
+		};
+
+		await expect(
+			manualRegenerationFailureFind({ failureRepository })({
+				workId: "work-1",
+				versionCreatedAts,
+			}),
+		).resolves.toBeNull();
+	});
+});

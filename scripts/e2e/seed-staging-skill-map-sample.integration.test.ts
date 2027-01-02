@@ -1,7 +1,7 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { getPlatformProxy, type PlatformProxy } from "wrangler";
 import type { D1SkillDatabase } from "../../src/adapter/d1/D1SkillDatabase";
 import { hashPassword } from "../../src/domain/account/hashPassword";
@@ -13,8 +13,6 @@ import {
 
 type Proxy = PlatformProxy<{ DB: D1SkillDatabase }>;
 
-let proxy: Proxy;
-let persistDirectory: string;
 const migrationDirectory = join(process.cwd(), "migrations");
 const password = "integration-test-password-value-4c9d";
 const otherTenantId = "tenant-other-integration";
@@ -71,47 +69,45 @@ const runSeedChunks = async (passwordHash: string) => {
 		await proxy.env.DB.batch(toStatements(chunk));
 };
 
-beforeAll(async () => {
-	persistDirectory = mkdtempSync(join(tmpdir(), "staging-seed-integration-"));
-	proxy = await getPlatformProxy<{ DB: D1SkillDatabase }>({
-		environment: "staging",
-		persist: { path: persistDirectory },
-	});
-	const migrationStatements = readdirSync(migrationDirectory)
-		.filter((fileName) => fileName.endsWith(".sql"))
-		.sort()
-		.flatMap((migrationFile) =>
-			toStatements(
-				readFileSync(join(migrationDirectory, migrationFile), "utf8"),
-			),
-		);
-	await proxy.env.DB.batch(migrationStatements);
-	await proxy.env.DB.batch([
-		proxy.env.DB.prepare(
-			"INSERT INTO tenants (tenant_id, tenant_name) VALUES (?, ?)",
-		).bind(otherTenantId, "other tenant"),
-		proxy.env.DB.prepare(
-			"INSERT INTO organizations (organization_id, tenant_id, organization_name) VALUES (?, ?, ?)",
-		).bind("org-other-integration", otherTenantId, "other organization"),
-		proxy.env.DB.prepare(
-			"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
-		).bind(
-			"user-other-integration",
-			otherTenantId,
-			"other user",
-			"other@example.invalid",
-			"not-a-sample-hash",
-			"active",
-		),
-	]);
+const persistDirectory = mkdtempSync(
+	join(tmpdir(), "staging-seed-integration-"),
+);
+const proxy: Proxy = await getPlatformProxy<{ DB: D1SkillDatabase }>({
+	environment: "staging",
+	persist: { path: persistDirectory },
 });
+const migrationStatements = readdirSync(migrationDirectory)
+	.filter((fileName) => fileName.endsWith(".sql"))
+	.sort()
+	.flatMap((migrationFile) =>
+		toStatements(readFileSync(join(migrationDirectory, migrationFile), "utf8")),
+	);
+await proxy.env.DB.batch(migrationStatements);
+await proxy.env.DB.batch([
+	proxy.env.DB.prepare(
+		"INSERT INTO tenants (tenant_id, tenant_name) VALUES (?, ?)",
+	).bind(otherTenantId, "other tenant"),
+	proxy.env.DB.prepare(
+		"INSERT INTO organizations (organization_id, tenant_id, organization_name) VALUES (?, ?, ?)",
+	).bind("org-other-integration", otherTenantId, "other organization"),
+	proxy.env.DB.prepare(
+		"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
+	).bind(
+		"user-other-integration",
+		otherTenantId,
+		"other user",
+		"other@example.invalid",
+		"not-a-sample-hash",
+		"active",
+	),
+]);
 
 afterAll(async () => {
 	await proxy.dispose();
 	rmSync(persistDirectory, { recursive: true, force: true });
 });
 
-describe("staging sample seed against a local D1", () => {
+describe("staging sample seed against a local D1", { timeout: 120000 }, () => {
 	it("gives the same sample rows on a second run and leaves another tenant unchanged", async () => {
 		const passwordHash = await hashPassword(password);
 		const otherBefore = await snapshotOtherTenant();

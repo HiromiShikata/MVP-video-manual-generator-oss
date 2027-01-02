@@ -30,6 +30,21 @@ describe("RecordingControl", () => {
 		expect(screen.getByRole("button", { name: "録画を開始" })).toBeDisabled();
 	});
 
+	it("frames the recording state with the same border as the other header controls", () => {
+		render(
+			<RecordingControl
+				status="recording"
+				elapsedSeconds={1}
+				microphoneOn
+				onStart={vi.fn()}
+				onStop={vi.fn()}
+			/>,
+		);
+		const box = screen.getByText("録画中").closest("div") as HTMLElement;
+		expect(box).toHaveClass("border-neutral-200", "shadow-sm");
+		expect(box).not.toHaveClass("border-neutral-950");
+	});
+
 	it("renders recording state with elapsed time, microphone and stop", () => {
 		const onStop = vi.fn();
 		render(

@@ -1,6 +1,8 @@
 import { selectStepFrameOffset } from "../../../domain/manual/selectStepFrameOffset";
 import type { ManualId, RecordingId, UserId } from "../../../domain/shared/ids";
+import type { UtcIso8601 } from "../../../domain/shared/UtcIso8601";
 import type { User } from "../../../domain/user/User";
+import { MANUAL_REGENERATION_FAILURE_FEATURE_FLAG } from "../../../featureFlags";
 import { checkManualAccess } from "../../../usecase/manual/manualAccess";
 import { manualEditedVideoSave } from "../../../usecase/manual/manualEditedVideoSave";
 import { manualFeedbackCreate } from "../../../usecase/manual/manualFeedbackCreate";
@@ -9,7 +11,9 @@ import type { ManualGenerationRunInput } from "../../../usecase/manual/manualGen
 import type {
 	ConsumeDailyOperation,
 	ManualClock,
+	ManualCreationFailureListReader,
 	ManualDocumentStore,
+	ManualGenerationFailureLookup,
 	ManualLookup,
 	ManualRecordingIndex,
 	ManualRepository,
@@ -17,6 +21,7 @@ import type {
 	ManualVideoReader,
 	ManualVideoStore,
 } from "../../../usecase/manual/manualPorts";
+import { manualRegenerationFailureFind } from "../../../usecase/manual/manualRegenerationFailureFind";
 import { videoEditInstructionCreate } from "../../../usecase/manual/videoEditInstructionCreate";
 
 export type ManualGenerateRunner = (
@@ -41,6 +46,8 @@ export type ManualEndpointDependencies = {
 	manualRecordingIndex: ManualRecordingIndex;
 	consumeDailyOperation: ConsumeDailyOperation;
 	manualGenerate: ManualGenerateRunner;
+	manualGenerationFailureRepository: ManualGenerationFailureLookup &
+		ManualCreationFailureListReader;
 	runInBackground: (task: Promise<unknown>) => void;
 	manualClock: ManualClock;
 	manualVoiceOwnerReader: {
@@ -59,6 +66,7 @@ export type ManualEndpointDependencies = {
 
 type RouteName =
 	| "manualList"
+	| "manualCreationFailureList"
 	| "manualGet"
 	| "manualVideoGet"
 	| "manualFeedbackCreate"
@@ -70,6 +78,7 @@ type RouteName =
 
 const routeMethods: Record<RouteName, "GET" | "POST" | "PUT"> = {
 	manualList: "GET",
+	manualCreationFailureList: "GET",
 	manualGet: "GET",
 	manualVideoGet: "GET",
 	manualFeedbackCreate: "POST",
@@ -82,6 +91,7 @@ const routeMethods: Record<RouteName, "GET" | "POST" | "PUT"> = {
 
 const routePatterns: [RouteName, RegExp][] = [
 	["manualList", /^\/api\/manuals$/],
+	["manualCreationFailureList", /^\/api\/manual-creation-failures$/],
 	["manualGet", /^\/api\/manuals\/([^/]+)$/],
 	["manualVideoGet", /^\/api\/manuals\/([^/]+)\/versions\/(\d+)\/video$/],
 	[
@@ -141,9 +151,17 @@ const findStepFrameOffset = async (
 	deps: ManualEndpointDependencies,
 	manualId: ManualId,
 	versions: { manualVersionNumber: number }[],
-	step: { sceneRecordingId: RecordingId; sceneRecordingOffsetSeconds: number },
+	step: {
+		sceneRecordingId: RecordingId | null;
+		sceneRecordingOffsetSeconds: number | null;
+	},
 	applyHiddenRanges: boolean,
 ): Promise<number | null> => {
+	if (
+		step.sceneRecordingId === null ||
+		step.sceneRecordingOffsetSeconds === null
+	)
+		return null;
 	const hiddenRanges = applyHiddenRanges
 		? (
 				await Promise.all(
@@ -225,6 +243,11 @@ const handleManualGet = async (
 					...document,
 					steps: await Promise.all(
 						document.steps.map(async (step) => {
+							if (
+								step.sceneRecordingId === null ||
+								step.sceneRecordingOffsetSeconds === null
+							)
+								return { ...step, sceneImageUrl: null };
 							if (!sourceRecordingIds.includes(step.sceneRecordingId))
 								return { ...step, sceneImageUrl: null };
 							const offset = await findStepFrameOffset(
@@ -245,6 +268,19 @@ const handleManualGet = async (
 					),
 				};
 	const voiceReuseAllowed = manual.voiceReuseAllowed;
+	const regenerationFailureEnabled = deps.featureFlags.has(
+		MANUAL_REGENERATION_FAILURE_FEATURE_FLAG,
+	);
+	const regenerationFailedAt = regenerationFailureEnabled
+		? await manualRegenerationFailureFind({
+				failureRepository: deps.manualGenerationFailureRepository,
+			})({
+				workId: manual.workId,
+				versionCreatedAts: versions.map(
+					(version) => version.createdAt,
+				) as UtcIso8601[],
+			})
+		: null;
 	return json({
 		manualId,
 		workId: manual.workId,
@@ -262,6 +298,7 @@ const handleManualGet = async (
 			})),
 		})),
 		document: documentWithImages,
+		...(regenerationFailureEnabled ? { regenerationFailedAt } : {}),
 	});
 };
 
@@ -344,6 +381,11 @@ const handleStepImageGet = async (
 	});
 	const step = document?.steps.find((item) => item.stepNumber === stepNumber);
 	if (!step) return json({ error: "stepNotFound" }, 404);
+	if (
+		step.sceneRecordingId === null ||
+		step.sceneRecordingOffsetSeconds === null
+	)
+		return json({ error: "stepNotFound" }, 404);
 	const sourceRecordingIds =
 		await deps.manualRecordingIndex.listRecordingIdsByWorkId({
 			workId:
@@ -570,6 +612,11 @@ export const handleManualRequest = async (
 ): Promise<Response | null> => {
 	const route = matchRoute(new URL(request.url).pathname);
 	if (route === null) return null;
+	if (
+		route.name === "manualCreationFailureList" &&
+		!deps.featureFlags.has(MANUAL_REGENERATION_FAILURE_FEATURE_FLAG)
+	)
+		return null;
 	if (request.method !== routeMethods[route.name])
 		return new Response(null, { status: 405 });
 	const viewer = await deps.viewerResolver(request);
@@ -583,6 +630,12 @@ export const handleManualRequest = async (
 				await deps.manualSummaryRepository.listManualSummariesByTenantId({
 					tenantId: viewer.tenantId,
 				}),
+			);
+		case "manualCreationFailureList":
+			return json(
+				await deps.manualGenerationFailureRepository.listManualCreationFailuresByTenantId(
+					{ tenantId: viewer.tenantId },
+				),
 			);
 		case "manualGet":
 			return handleManualGet(deps, viewer, first as ManualId);

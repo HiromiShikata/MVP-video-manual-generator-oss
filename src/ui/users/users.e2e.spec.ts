@@ -12,6 +12,20 @@ const logIn = async (page: Page) => {
 	await expect(page.getByRole("banner")).toContainText(e2eDisplayName);
 };
 
+const waitForUsersList = (page: Page) =>
+	page.waitForResponse(
+		(response) =>
+			new URL(response.url()).pathname === "/api/users" &&
+			response.request().method() === "GET",
+	);
+
+const waitForUserSave = (page: Page) =>
+	page.waitForResponse(
+		(response) =>
+			new URL(response.url()).pathname.startsWith("/api/users/") &&
+			response.request().method() === "PATCH",
+	);
+
 const openUsers = async (page: Page) => {
 	await page
 		.getByRole("navigation", { name: "管理メニュー" })
@@ -56,9 +70,17 @@ test("ユーザーの編集 @flag-on", async ({ page }) => {
 	const selectedRole =
 		(await roleSelect.locator("option:checked").textContent())?.trim() ?? "";
 	expect(selectedRole).not.toBe("");
+	const edited = waitForUserSave(page);
 	await dialog.getByRole("button", { name: "保存" }).click();
+	expect((await edited).status()).toBe(200);
 	await expect(dialog).toBeHidden();
+	const usersLoaded = page.waitForResponse(
+		(response) =>
+			new URL(response.url()).pathname === "/api/users" &&
+			response.request().method() === "GET",
+	);
 	await page.reload();
+	expect((await usersLoaded).status()).toBe(200);
 
 	const reloadedUserRow = page
 		.locator("main tbody tr")
@@ -73,7 +95,9 @@ test("ユーザー keeps every user column within 390px and 1280px viewports", a
 	page,
 }) => {
 	await logIn(page);
+	const usersListed = waitForUsersList(page);
 	await openUsers(page);
+	expect((await usersListed).status()).toBe(200);
 	const main = page.locator("main");
 	await expect(main.getByRole("heading", { name: "ユーザー" })).toBeVisible();
 	await expect(
@@ -121,4 +145,86 @@ test("ユーザー keeps every user column within 390px and 1280px viewports", a
 		await expect(page.getByRole("dialog")).toBeVisible();
 		await expectNoVisibleOverflow(page);
 	}
+});
+
+test("ユーザーの利用を止めると、ログインできず、有効に戻すと再びログインできる @flag-on", async ({
+	page,
+	request,
+}) => {
+	test.skip(
+		!userEditFlagOn,
+		"runs only when E2E_FEATURE_FLAGS lists user-edit",
+	);
+
+	await logIn(page);
+	const stopTestUserName = "E2E 利用停止確認";
+	const stopTestLoginEmail = `e2e-stop-${Date.now()}@example.invalid`;
+	const stopTestPassword = "e2e-stop-password-0005";
+	const me = await page.request.get("/api/me");
+	expect(me.status()).toBe(200);
+	const { user: currentUser } = (await me.json()) as {
+		user: { tenantId: string };
+	};
+	const created = await page.request.post("/api/users", {
+		data: {
+			tenantId: currentUser.tenantId,
+			displayName: stopTestUserName,
+			loginEmail: stopTestLoginEmail,
+			password: stopTestPassword,
+			roleIds: [],
+			userOrganizationPositions: [],
+		},
+	});
+	expect(created.status()).toBe(201);
+
+	const usersListed = waitForUsersList(page);
+	await openUsers(page);
+	expect((await usersListed).status()).toBe(200);
+	const main = page.locator("main");
+	const stopTestRow = () =>
+		main.locator("tbody tr").filter({ hasText: stopTestLoginEmail }).first();
+	await stopTestRow().getByRole("button", { name: "編集" }).click();
+	const dialog = page.getByRole("dialog");
+	await dialog.getByLabel("状態", { exact: true }).selectOption("stopped");
+	const stopped = waitForUserSave(page);
+	await dialog.getByRole("button", { name: "保存" }).click();
+	expect((await stopped).status()).toBe(200);
+	await expect(dialog).toBeHidden();
+	await expect(
+		stopTestRow().getByText("停止中", { exact: true }),
+	).toBeVisible();
+
+	const refusedLogin = await request.post("/api/sessions", {
+		data: { loginEmail: stopTestLoginEmail, password: stopTestPassword },
+	});
+	expect(refusedLogin.status()).toBe(401);
+
+	await stopTestRow().getByRole("button", { name: "編集" }).click();
+	await dialog.getByLabel("状態", { exact: true }).selectOption("active");
+	const resumed = waitForUserSave(page);
+	await dialog.getByRole("button", { name: "保存" }).click();
+	expect((await resumed).status()).toBe(200);
+	await expect(dialog).toBeHidden();
+	await expect(stopTestRow().getByText("有効", { exact: true })).toBeVisible();
+
+	const resumedLogin = await request.post("/api/sessions", {
+		data: { loginEmail: stopTestLoginEmail, password: stopTestPassword },
+	});
+	expect(resumedLogin.status()).toBe(201);
+});
+
+test("ユーザーの利用の状態を変える操作は機能フラグが無効のとき出ない @flag-off", async ({
+	page,
+}) => {
+	test.skip(
+		userEditFlagOn,
+		"runs only when E2E_FEATURE_FLAGS does not list user-edit",
+	);
+
+	await logIn(page);
+	await openUsers(page);
+	const main = page.locator("main");
+	await expect(main.getByRole("heading", { name: "ユーザー" })).toBeVisible();
+	await expect(main.getByRole("button", { name: "編集" })).toHaveCount(0);
+	await expect(page.getByRole("dialog")).toHaveCount(0);
 });

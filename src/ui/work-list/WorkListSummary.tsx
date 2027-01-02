@@ -20,7 +20,7 @@ export const WorkListSummary = ({
 	analyzedRecordingDayCount,
 	recorderCount,
 }: WorkListSummaryProperties) => (
-	<div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+	<div className="flex flex-wrap justify-start gap-2">
 		<div className="w-[170px] shrink-0 rounded-lg border border-neutral-200 bg-white p-4">
 			<p className="text-sm text-neutral-500">最終分析</p>
 			<p className="mt-2 text-sm font-bold text-neutral-950">

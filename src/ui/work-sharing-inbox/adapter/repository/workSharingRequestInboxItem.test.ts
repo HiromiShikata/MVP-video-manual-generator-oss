@@ -14,7 +14,7 @@ describe("toWorkSharingRequestInboxItem", () => {
 					requestStatus: "unanswered" as const,
 					estimatedRequiredMinutes: 80,
 				},
-				expectedTitle: "請求書の受領と登録",
+				expectedTitle: "「請求書の受領と登録」の手順を共有してください",
 			},
 			{
 				name: "a work without a name",
@@ -43,5 +43,19 @@ describe("toWorkSharingRequestInboxItem", () => {
 				estimatedRequiredMinutes: c.record.estimatedRequiredMinutes,
 			});
 		}
+	});
+});
+
+describe("request title", () => {
+	it("quotes the work name in the request title", () => {
+		const item = toWorkSharingRequestInboxItem({
+			workSharingRequestId: "request-1",
+			workId: "work-1",
+			workName: "請求書の入力",
+			deliveredAt: "2026-12-30T00:00:00Z",
+			requestStatus: "unanswered",
+			estimatedRequiredMinutes: 5,
+		});
+		expect(item.title).toBe("「請求書の入力」の手順を共有してください");
 	});
 });

@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { getPlatformProxy, type PlatformProxy } from "wrangler";
 import type { Manual } from "../../domain/manual/Manual";
 import type { ManualVersion } from "../../domain/manual/ManualVersion";
@@ -17,28 +17,27 @@ const migrationSql = readFileSync(
 );
 
 type Proxy = PlatformProxy<{ DB: D1Like }>;
-let proxy: Proxy;
 
-beforeAll(async () => {
-	proxy = await getPlatformProxy<{ DB: D1Like }>({
-		environment: "staging",
-		persist: { path: persistDirectory },
-	});
-	const statements = migrationSql
-		.split(";")
-		.map((statement) => statement.trim())
-		.filter((statement) => statement.length > 0);
-	for (const statement of statements) {
-		await proxy.env.DB.prepare(statement).bind().run();
-	}
+const proxy: Proxy = await getPlatformProxy<{ DB: D1Like }>({
+	environment: "staging",
+	persist: { path: persistDirectory },
 });
+const statements = migrationSql
+	.split(";")
+	.map((statement) => statement.trim())
+	.filter((statement) => statement.length > 0);
+for (const statement of statements) {
+	await proxy.env.DB.prepare(statement).bind().run();
+}
 
 afterAll(async () => {
 	await proxy.dispose();
 	rmSync(persistDirectory, { recursive: true, force: true });
 });
 
-describe("D1ManualRepository against a local D1 database", () => {
+describe("D1ManualRepository against a local D1 database", {
+	timeout: 120000,
+}, () => {
 	it("round-trips a manual, its versions, feedback and video edit instruction", async () => {
 		const repository = new D1ManualRepository(proxy.env.DB);
 		const manual: Manual = {

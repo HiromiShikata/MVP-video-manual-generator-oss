@@ -1,7 +1,7 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { getPlatformProxy, type PlatformProxy } from "wrangler";
 import type { D1SkillDatabase } from "../adapter/d1/D1SkillDatabase";
 import type { User } from "../domain/user/User";
@@ -12,7 +12,6 @@ const persistDirectory = mkdtempSync(
 	join(tmpdir(), "skill-routes-integration-"),
 );
 const migrationDirectory = join(process.cwd(), "migrations");
-let proxy: Proxy;
 
 const routes = [
 	{ method: "GET", path: "/api/skills" },
@@ -67,213 +66,211 @@ const request = (route: (typeof routes)[number]) =>
 		body: !("body" in route) ? undefined : JSON.stringify(route.body),
 	});
 
-beforeAll(async () => {
-	proxy = await getPlatformProxy<{ DB: D1SkillDatabase }>({
-		environment: "staging",
-		persist: { path: persistDirectory },
-	});
-	for (const migrationFile of readdirSync(migrationDirectory)
-		.filter((fileName) => fileName.endsWith(".sql"))
-		.sort()) {
-		const sql = readFileSync(join(migrationDirectory, migrationFile), "utf8");
-		for (const statement of sql
-			.split(";")
-			.map((part) => part.trim())
-			.filter(Boolean))
-			await proxy.env.DB.prepare(statement).bind().run();
-	}
-	await proxy.env.DB.batch([
-		proxy.env.DB.prepare(
-			"INSERT INTO tenants (tenant_id, tenant_name) VALUES (?, ?)",
-		).bind("tenant-1", "Tenant 1"),
-		proxy.env.DB.prepare(
-			"INSERT INTO tenants (tenant_id, tenant_name) VALUES (?, ?)",
-		).bind("tenant-2", "Tenant 2"),
-		proxy.env.DB.prepare(
-			"INSERT INTO organizations (organization_id, tenant_id, organization_name) VALUES (?, ?, ?)",
-		).bind("organization-1", "tenant-1", "Organization 1"),
-		proxy.env.DB.prepare(
-			"INSERT INTO positions (position_id, tenant_id, position_rank, position_name) VALUES (?, ?, ?, ?)",
-		).bind("junior", "tenant-1", 1, "Junior"),
-		proxy.env.DB.prepare(
-			"INSERT INTO positions (position_id, tenant_id, position_rank, position_name) VALUES (?, ?, ?, ?)",
-		).bind("senior", "tenant-1", 2, "Senior"),
-		proxy.env.DB.prepare(
-			"INSERT INTO roles (role_id, tenant_id, role_kind, role_name, permission_codes) VALUES (?, ?, ?, ?, ?)",
-		).bind(
-			"manager-role",
-			"tenant-1",
-			"tenantDefined",
-			"Manager",
-			'["manageProficiency"]',
-		),
-		proxy.env.DB.prepare(
-			"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
-		).bind(
-			"user-1",
-			"tenant-1",
-			"User 1",
-			"user-1@example.test",
-			"unused",
-			"active",
-		),
-		proxy.env.DB.prepare(
-			"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
-		).bind(
-			"user-2",
-			"tenant-1",
-			"User 2",
-			"user-2@example.test",
-			"unused",
-			"active",
-		),
-		proxy.env.DB.prepare(
-			"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
-		).bind(
-			"user-3",
-			"tenant-2",
-			"User 3",
-			"user-3@example.test",
-			"unused",
-			"active",
-		),
-		proxy.env.DB.prepare(
-			"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
-		).bind(
-			"user-4",
-			"tenant-1",
-			"Visible User",
-			"user-4@example.test",
-			"unused",
-			"active",
-		),
-		proxy.env.DB.prepare(
-			"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
-		).bind(
-			"other-user",
-			"tenant-2",
-			"Other User",
-			"other-user@example.test",
-			"unused",
-			"active",
-		),
-		proxy.env.DB.prepare(
-			"INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)",
-		).bind("user-1", "manager-role"),
-		proxy.env.DB.prepare(
-			"INSERT INTO user_organization_positions (user_id, organization_id, position_id) VALUES (?, ?, ?)",
-		).bind("user-1", "organization-1", "junior"),
-		proxy.env.DB.prepare(
-			"INSERT INTO user_organization_positions (user_id, organization_id, position_id) VALUES (?, ?, ?)",
-		).bind("user-2", "organization-1", "senior"),
-		proxy.env.DB.prepare(
-			"INSERT INTO user_organization_positions (user_id, organization_id, position_id) VALUES (?, ?, ?)",
-		).bind("user-4", "organization-1", "junior"),
-		proxy.env.DB.prepare(
-			"INSERT INTO work_analyses (work_analysis_id, tenant_id, analyzed_at, analyzed_recording_day_count) VALUES (?, ?, ?, ?)",
-		).bind("analysis-1", "tenant-1", "2026-12-29T00:00:00.000Z", 3),
-		proxy.env.DB.prepare(
-			"INSERT INTO works (work_id, work_analysis_id, work_name, daily_occurrence_count, daily_time_spent_seconds) VALUES (?, ?, ?, ?, ?)",
-		).bind("work-old", "analysis-1", "Invoice", 1, 60),
-		proxy.env.DB.prepare(
-			"INSERT INTO works (work_id, work_analysis_id, work_name, daily_occurrence_count, daily_time_spent_seconds) VALUES (?, ?, ?, ?, ?)",
-		).bind("work-new", "analysis-1", "Invoice", 1, 60),
-		proxy.env.DB.prepare(
-			"INSERT INTO skills (skill_id, tenant_id, normalized_skill_name, skill_name, created_by_user_id, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-		).bind(
-			"skill-1",
-			"tenant-1",
-			"invoice",
-			"Invoice",
-			"user-1",
-			"2026-12-29T00:00:00.000Z",
-		),
-		proxy.env.DB.prepare(
-			"INSERT INTO skills (skill_id, tenant_id, normalized_skill_name, skill_name, created_by_user_id, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-		).bind(
-			"skill-no-work",
-			"tenant-1",
-			"empty",
-			"Empty",
-			"user-1",
-			"2026-12-29T00:00:00.000Z",
-		),
-		proxy.env.DB.prepare(
-			"INSERT INTO skills (skill_id, tenant_id, normalized_skill_name, skill_name, created_by_user_id, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-		).bind(
-			"skill-other-tenant",
-			"tenant-2",
-			"invoice",
-			"Invoice",
-			"other-user",
-			"2026-12-29T00:00:00.000Z",
-		),
-		proxy.env.DB.prepare(
-			"INSERT INTO skill_works (skill_id, tenant_id, work_id, link_status) VALUES (?, ?, ?, ?)",
-		).bind("skill-1", "tenant-1", "work-old", "linked"),
-		proxy.env.DB.prepare(
-			"INSERT INTO skill_works (skill_id, tenant_id, work_id, link_status) VALUES (?, ?, ?, ?)",
-		).bind("skill-1", "tenant-1", "work-new", "linked"),
-		proxy.env.DB.prepare(
-			"INSERT INTO manuals (manual_id, work_id, voice_reuse_allowed) VALUES (?, ?, ?)",
-		).bind("manual-1", "work-new", 0),
-		proxy.env.DB.prepare(
-			"INSERT INTO manual_versions (manual_id, manual_version_number, created_at, artifact_kinds) VALUES (?, ?, ?, ?)",
-		).bind("manual-1", 1, "2026-12-29T00:00:00.000Z", "[]"),
-		proxy.env.DB.prepare(
-			"INSERT INTO manual_readings (tenant_id, manual_id, manual_version_number, reader_user_id, completed_at) VALUES (?, ?, ?, ?, ?)",
-		).bind("tenant-1", "manual-1", 1, "user-4", "2026-12-30T00:00:00.000Z"),
-		proxy.env.DB.prepare(
-			"INSERT INTO manual_readings (tenant_id, manual_id, manual_version_number, reader_user_id, completed_at) VALUES (?, ?, ?, ?, ?)",
-		).bind("tenant-1", "manual-1", 1, "user-3", "2026-12-30T00:00:00.000Z"),
-		proxy.env.DB.prepare(
-			"INSERT INTO skill_assessments (skill_assessment_id, tenant_id, skill_id, assessed_user_id, assessor_user_id, assessment_kind, skill_level, comment_text, assessed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		).bind(
-			"assessment-user-4",
-			"tenant-1",
-			"skill-1",
-			"user-4",
-			"user-1",
-			"supervisorConfirmation",
-			2,
-			"",
-			"2026-12-30T00:00:00.000Z",
-		),
-		proxy.env.DB.prepare(
-			"INSERT INTO skill_assessments (skill_assessment_id, tenant_id, skill_id, assessed_user_id, assessor_user_id, assessment_kind, skill_level, comment_text, assessed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		).bind(
-			"assessment-user-2",
-			"tenant-1",
-			"skill-1",
-			"user-3",
-			"user-1",
-			"supervisorConfirmation",
-			3,
-			"",
-			"2026-12-30T00:00:00.000Z",
-		),
-		proxy.env.DB.prepare(
-			"INSERT INTO skill_assessments (skill_assessment_id, tenant_id, skill_id, assessed_user_id, assessor_user_id, assessment_kind, skill_level, comment_text, assessed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		).bind(
-			"assessment-other-skill",
-			"tenant-1",
-			"skill-no-work",
-			"user-4",
-			"user-1",
-			"supervisorConfirmation",
-			1,
-			"",
-			"2026-12-30T00:00:00.000Z",
-		),
-	]);
-}, 120000);
+const proxy: Proxy = await getPlatformProxy<{ DB: D1SkillDatabase }>({
+	environment: "staging",
+	persist: { path: persistDirectory },
+});
+for (const migrationFile of readdirSync(migrationDirectory)
+	.filter((fileName) => fileName.endsWith(".sql"))
+	.sort()) {
+	const sql = readFileSync(join(migrationDirectory, migrationFile), "utf8");
+	for (const statement of sql
+		.split(";")
+		.map((part) => part.trim())
+		.filter(Boolean))
+		await proxy.env.DB.prepare(statement).bind().run();
+}
+await proxy.env.DB.batch([
+	proxy.env.DB.prepare(
+		"INSERT INTO tenants (tenant_id, tenant_name) VALUES (?, ?)",
+	).bind("tenant-1", "Tenant 1"),
+	proxy.env.DB.prepare(
+		"INSERT INTO tenants (tenant_id, tenant_name) VALUES (?, ?)",
+	).bind("tenant-2", "Tenant 2"),
+	proxy.env.DB.prepare(
+		"INSERT INTO organizations (organization_id, tenant_id, organization_name) VALUES (?, ?, ?)",
+	).bind("organization-1", "tenant-1", "Organization 1"),
+	proxy.env.DB.prepare(
+		"INSERT INTO positions (position_id, tenant_id, position_rank, position_name) VALUES (?, ?, ?, ?)",
+	).bind("junior", "tenant-1", 1, "Junior"),
+	proxy.env.DB.prepare(
+		"INSERT INTO positions (position_id, tenant_id, position_rank, position_name) VALUES (?, ?, ?, ?)",
+	).bind("senior", "tenant-1", 2, "Senior"),
+	proxy.env.DB.prepare(
+		"INSERT INTO roles (role_id, tenant_id, role_kind, role_name, permission_codes) VALUES (?, ?, ?, ?, ?)",
+	).bind(
+		"manager-role",
+		"tenant-1",
+		"tenantDefined",
+		"Manager",
+		'["manageProficiency"]',
+	),
+	proxy.env.DB.prepare(
+		"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
+	).bind(
+		"user-1",
+		"tenant-1",
+		"User 1",
+		"user-1@example.test",
+		"unused",
+		"active",
+	),
+	proxy.env.DB.prepare(
+		"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
+	).bind(
+		"user-2",
+		"tenant-1",
+		"User 2",
+		"user-2@example.test",
+		"unused",
+		"active",
+	),
+	proxy.env.DB.prepare(
+		"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
+	).bind(
+		"user-3",
+		"tenant-2",
+		"User 3",
+		"user-3@example.test",
+		"unused",
+		"active",
+	),
+	proxy.env.DB.prepare(
+		"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
+	).bind(
+		"user-4",
+		"tenant-1",
+		"Visible User",
+		"user-4@example.test",
+		"unused",
+		"active",
+	),
+	proxy.env.DB.prepare(
+		"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
+	).bind(
+		"other-user",
+		"tenant-2",
+		"Other User",
+		"other-user@example.test",
+		"unused",
+		"active",
+	),
+	proxy.env.DB.prepare(
+		"INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)",
+	).bind("user-1", "manager-role"),
+	proxy.env.DB.prepare(
+		"INSERT INTO user_organization_positions (user_id, organization_id, position_id) VALUES (?, ?, ?)",
+	).bind("user-1", "organization-1", "junior"),
+	proxy.env.DB.prepare(
+		"INSERT INTO user_organization_positions (user_id, organization_id, position_id) VALUES (?, ?, ?)",
+	).bind("user-2", "organization-1", "senior"),
+	proxy.env.DB.prepare(
+		"INSERT INTO user_organization_positions (user_id, organization_id, position_id) VALUES (?, ?, ?)",
+	).bind("user-4", "organization-1", "junior"),
+	proxy.env.DB.prepare(
+		"INSERT INTO work_analyses (work_analysis_id, tenant_id, analyzed_at, analyzed_recording_day_count) VALUES (?, ?, ?, ?)",
+	).bind("analysis-1", "tenant-1", "2026-12-29T00:00:00.000Z", 3),
+	proxy.env.DB.prepare(
+		"INSERT INTO works (work_id, work_analysis_id, work_name, daily_occurrence_count, daily_time_spent_seconds) VALUES (?, ?, ?, ?, ?)",
+	).bind("work-old", "analysis-1", "Invoice", 1, 60),
+	proxy.env.DB.prepare(
+		"INSERT INTO works (work_id, work_analysis_id, work_name, daily_occurrence_count, daily_time_spent_seconds) VALUES (?, ?, ?, ?, ?)",
+	).bind("work-new", "analysis-1", "Invoice", 1, 60),
+	proxy.env.DB.prepare(
+		"INSERT INTO skills (skill_id, tenant_id, normalized_skill_name, skill_name, created_by_user_id, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+	).bind(
+		"skill-1",
+		"tenant-1",
+		"invoice",
+		"Invoice",
+		"user-1",
+		"2026-12-29T00:00:00.000Z",
+	),
+	proxy.env.DB.prepare(
+		"INSERT INTO skills (skill_id, tenant_id, normalized_skill_name, skill_name, created_by_user_id, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+	).bind(
+		"skill-no-work",
+		"tenant-1",
+		"empty",
+		"Empty",
+		"user-1",
+		"2026-12-29T00:00:00.000Z",
+	),
+	proxy.env.DB.prepare(
+		"INSERT INTO skills (skill_id, tenant_id, normalized_skill_name, skill_name, created_by_user_id, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+	).bind(
+		"skill-other-tenant",
+		"tenant-2",
+		"invoice",
+		"Invoice",
+		"other-user",
+		"2026-12-29T00:00:00.000Z",
+	),
+	proxy.env.DB.prepare(
+		"INSERT INTO skill_works (skill_id, tenant_id, work_id, link_status) VALUES (?, ?, ?, ?)",
+	).bind("skill-1", "tenant-1", "work-old", "linked"),
+	proxy.env.DB.prepare(
+		"INSERT INTO skill_works (skill_id, tenant_id, work_id, link_status) VALUES (?, ?, ?, ?)",
+	).bind("skill-1", "tenant-1", "work-new", "linked"),
+	proxy.env.DB.prepare(
+		"INSERT INTO manuals (manual_id, work_id, voice_reuse_allowed) VALUES (?, ?, ?)",
+	).bind("manual-1", "work-new", 0),
+	proxy.env.DB.prepare(
+		"INSERT INTO manual_versions (manual_id, manual_version_number, created_at, artifact_kinds) VALUES (?, ?, ?, ?)",
+	).bind("manual-1", 1, "2026-12-29T00:00:00.000Z", "[]"),
+	proxy.env.DB.prepare(
+		"INSERT INTO manual_readings (tenant_id, manual_id, manual_version_number, reader_user_id, completed_at) VALUES (?, ?, ?, ?, ?)",
+	).bind("tenant-1", "manual-1", 1, "user-4", "2026-12-30T00:00:00.000Z"),
+	proxy.env.DB.prepare(
+		"INSERT INTO manual_readings (tenant_id, manual_id, manual_version_number, reader_user_id, completed_at) VALUES (?, ?, ?, ?, ?)",
+	).bind("tenant-1", "manual-1", 1, "user-3", "2026-12-30T00:00:00.000Z"),
+	proxy.env.DB.prepare(
+		"INSERT INTO skill_assessments (skill_assessment_id, tenant_id, skill_id, assessed_user_id, assessor_user_id, assessment_kind, skill_level, comment_text, assessed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+	).bind(
+		"assessment-user-4",
+		"tenant-1",
+		"skill-1",
+		"user-4",
+		"user-1",
+		"supervisorConfirmation",
+		2,
+		"",
+		"2026-12-30T00:00:00.000Z",
+	),
+	proxy.env.DB.prepare(
+		"INSERT INTO skill_assessments (skill_assessment_id, tenant_id, skill_id, assessed_user_id, assessor_user_id, assessment_kind, skill_level, comment_text, assessed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+	).bind(
+		"assessment-user-2",
+		"tenant-1",
+		"skill-1",
+		"user-3",
+		"user-1",
+		"supervisorConfirmation",
+		3,
+		"",
+		"2026-12-30T00:00:00.000Z",
+	),
+	proxy.env.DB.prepare(
+		"INSERT INTO skill_assessments (skill_assessment_id, tenant_id, skill_id, assessed_user_id, assessor_user_id, assessment_kind, skill_level, comment_text, assessed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+	).bind(
+		"assessment-other-skill",
+		"tenant-1",
+		"skill-no-work",
+		"user-4",
+		"user-1",
+		"supervisorConfirmation",
+		1,
+		"",
+		"2026-12-30T00:00:00.000Z",
+	),
+]);
 
 afterAll(async () => {
 	await proxy.dispose();
 	rmSync(persistDirectory, { recursive: true, force: true });
 });
 
-describe("skill map worker feature gate", () => {
+describe("skill map worker feature gate", { timeout: 120000 }, () => {
 	it.each(routes)(
 		"returns 404 for $method $path while skill-map is off",
 		async (route) => {
@@ -287,7 +284,9 @@ describe("skill map worker feature gate", () => {
 	);
 });
 
-describe("skill map worker route authentication and JSON mapping", () => {
+describe("skill map worker route authentication and JSON mapping", {
+	timeout: 120000,
+}, () => {
 	it.each(routes)(
 		"handles $method $path when skill-map is on",
 		async (route) => {
@@ -343,7 +342,7 @@ const sharingRequest = (skillId: string, recipientUserId: string) =>
 		body: JSON.stringify({ recipientUserId }),
 	});
 
-describe("skill sharing request route", () => {
+describe("skill sharing request route", { timeout: 120000 }, () => {
 	it("creates a reading without a request body when the flag is on", async () => {
 		const readingViewer = {
 			...viewer,

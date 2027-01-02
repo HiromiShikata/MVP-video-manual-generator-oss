@@ -36,7 +36,6 @@ const migrationFiles = readdirSync(migrationsDirectory)
 	.sort();
 
 type Proxy = PlatformProxy<{ DB: D1SkillDatabase }>;
-let proxy: Proxy;
 const tenantId = "tenant-skill-1" as TenantId;
 const otherTenantId = "tenant-skill-2" as TenantId;
 const userId = "user-skill-1" as UserId;
@@ -51,37 +50,33 @@ const runSql = async (sql: string) => {
 		await proxy.env.DB.prepare(statement).bind().run();
 };
 
-beforeAll(async () => {
-	proxy = await getPlatformProxy<{ DB: D1SkillDatabase }>({
-		environment: "staging",
-		persist: { path: persistDirectory },
-	});
-	for (const migrationFile of migrationFiles)
-		await runSql(
-			readFileSync(join(migrationsDirectory, migrationFile), "utf8"),
-		);
-	await runSql(`
-		INSERT INTO tenants (tenant_id, tenant_name) VALUES ('${tenantId}', 'Tenant'), ('${otherTenantId}', 'Other');
-		INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES
-			('${userId}', '${tenantId}', 'User One', 'one@example.com', 'hash', 'active'),
-			('${otherUserId}', '${tenantId}', 'User Two', 'two@example.com', 'hash', 'active');
-		INSERT INTO manuals (manual_id, work_id, voice_reuse_allowed) VALUES ('manual-skill-1', 'work-manual-1', 0);
-		INSERT INTO manual_versions (manual_id, manual_version_number, created_at, artifact_kinds) VALUES ('manual-skill-1', 1, '2026-01-01T00:00:00Z', '[]');
-		INSERT INTO work_analyses (work_analysis_id, tenant_id, analyzed_at, analyzed_recording_day_count) VALUES
-			('analysis-old', '${tenantId}', '2026-01-10T00:00:00Z', 3),
-			('analysis-new', '${tenantId}', '2026-02-10T00:00:00Z', 3),
-			('analysis-other-tenant', '${otherTenantId}', '2026-02-10T00:00:00Z', 3);
-		INSERT INTO works (work_id, work_analysis_id, work_name, daily_occurrence_count, daily_time_spent_seconds) VALUES
-			('work-old', 'analysis-old', 'Invoice entry', 1, 60),
-			('work-new', 'analysis-new', 'Invoice entry', 1, 60),
-			('work-other', 'analysis-other-tenant', 'Invoice entry', 1, 60);
-		INSERT INTO work_occurrences (work_id, recording_id, worker_user_id, start_offset_seconds, end_offset_seconds) VALUES
-			('work-old', 'recording-shared', '${userId}', 10, 40),
-			('work-new', 'recording-shared', '${userId}', 10, 40),
-			('work-new', 'recording-solo', '${otherUserId}', 0, 30),
-			('work-other', 'recording-other-tenant', '${userId}', 0, 30);
-	`);
+const proxy: Proxy = await getPlatformProxy<{ DB: D1SkillDatabase }>({
+	environment: "staging",
+	persist: { path: persistDirectory },
 });
+for (const migrationFile of migrationFiles)
+	await runSql(readFileSync(join(migrationsDirectory, migrationFile), "utf8"));
+await runSql(`
+	INSERT INTO tenants (tenant_id, tenant_name) VALUES ('${tenantId}', 'Tenant'), ('${otherTenantId}', 'Other');
+	INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES
+		('${userId}', '${tenantId}', 'User One', 'one@example.com', 'hash', 'active'),
+		('${otherUserId}', '${tenantId}', 'User Two', 'two@example.com', 'hash', 'active');
+	INSERT INTO manuals (manual_id, work_id, voice_reuse_allowed) VALUES ('manual-skill-1', 'work-manual-1', 0);
+	INSERT INTO manual_versions (manual_id, manual_version_number, created_at, artifact_kinds) VALUES ('manual-skill-1', 1, '2026-01-01T00:00:00Z', '[]');
+	INSERT INTO work_analyses (work_analysis_id, tenant_id, analyzed_at, analyzed_recording_day_count) VALUES
+		('analysis-old', '${tenantId}', '2026-01-10T00:00:00Z', 3),
+		('analysis-new', '${tenantId}', '2026-02-10T00:00:00Z', 3),
+		('analysis-other-tenant', '${otherTenantId}', '2026-02-10T00:00:00Z', 3);
+	INSERT INTO works (work_id, work_analysis_id, work_name, daily_occurrence_count, daily_time_spent_seconds) VALUES
+		('work-old', 'analysis-old', 'Invoice entry', 1, 60),
+		('work-new', 'analysis-new', 'Invoice entry', 1, 60),
+		('work-other', 'analysis-other-tenant', 'Invoice entry', 1, 60);
+	INSERT INTO work_occurrences (work_id, recording_id, worker_user_id, start_offset_seconds, end_offset_seconds) VALUES
+		('work-old', 'recording-shared', '${userId}', 10, 40),
+		('work-new', 'recording-shared', '${userId}', 10, 40),
+		('work-new', 'recording-solo', '${otherUserId}', 0, 30),
+		('work-other', 'recording-other-tenant', '${userId}', 0, 30);
+`);
 
 afterAll(async () => {
 	await proxy.dispose();
@@ -96,7 +91,9 @@ const skillOf = (skillId: string, skillName: string): Skill => ({
 	createdAt: at("2026-03-01T00:00:00Z"),
 });
 
-describe("D1SkillRepository against a local D1 database", () => {
+describe("D1SkillRepository against a local D1 database", {
+	timeout: 120000,
+}, () => {
 	it("reuses a skill whose name has capital letters when the same name is typed again", async () => {
 		const capitalTenantId = "tenant-skill-capital" as TenantId;
 		await runSql(
@@ -225,7 +222,9 @@ describe("D1SkillRepository against a local D1 database", () => {
 	});
 });
 
-describe("D1SkillAssessmentRepository against a local D1 database", () => {
+describe("D1SkillAssessmentRepository against a local D1 database", {
+	timeout: 120000,
+}, () => {
 	it("appends assessments and lists them in assessment order", async () => {
 		const repository = new D1SkillAssessmentRepository(proxy.env.DB);
 		const confirmation: SkillAssessment = {
@@ -288,7 +287,9 @@ describe("D1SkillAssessmentRepository against a local D1 database", () => {
 	});
 });
 
-describe("D1ManualReadingRepository and D1ManualQuestionRepository against a local D1 database", () => {
+describe("D1ManualReadingRepository and D1ManualQuestionRepository against a local D1 database", {
+	timeout: 120000,
+}, () => {
 	it("saves readings per manual version and rejects a reading of a missing version", async () => {
 		const repository = new D1ManualReadingRepository(proxy.env.DB);
 		const reading = {
@@ -357,7 +358,9 @@ describe("D1ManualReadingRepository and D1ManualQuestionRepository against a loc
 	});
 });
 
-describe("D1SkillSharingRequestRepository against a local D1 database", () => {
+describe("D1SkillSharingRequestRepository against a local D1 database", {
+	timeout: 120000,
+}, () => {
 	beforeAll(async () => {
 		await runSql(`
 			INSERT INTO skills (skill_id, tenant_id, normalized_skill_name, skill_name, created_by_user_id, created_at) VALUES
@@ -501,7 +504,9 @@ describe("D1SkillSharingRequestRepository against a local D1 database", () => {
 	});
 });
 
-describe("skill-map reads against a local D1 database", () => {
+describe("skill-map reads against a local D1 database", {
+	timeout: 120000,
+}, () => {
 	beforeAll(async () => {
 		await runSql(`
 			INSERT INTO works (work_id, work_analysis_id, work_name, daily_occurrence_count, daily_time_spent_seconds) VALUES
@@ -610,7 +615,9 @@ describe("skill-map reads against a local D1 database", () => {
 	});
 });
 
-describe("D1SkillWorkOccurrenceRepository against a local D1 database", () => {
+describe("D1SkillWorkOccurrenceRepository against a local D1 database", {
+	timeout: 120000,
+}, () => {
 	it("returns each occurrence with its analysis and counts a recording shared by two analyses once", async () => {
 		const repository = new D1SkillWorkOccurrenceRepository(proxy.env.DB);
 		const occurrences = await repository.listSkillWorkOccurrences({

@@ -195,4 +195,211 @@ describe("WorkListTable", () => {
 		const fill = container.querySelector("span.block.h-2.rounded");
 		expect(fill?.classList.contains("bg-slate-500")).toBe(true);
 	});
+
+	it("sizes each share bar relative to the largest share in the table", () => {
+		const { container } = render(
+			<WorkListTable
+				rows={[
+					{
+						workId: "work-4",
+						workName: "見積書の作成",
+						userStatistics: [
+							{
+								userId: "user-sato",
+								userDisplayName: "利用者 B",
+								dailyOccurrenceCount: 1,
+								dailyTimeSpentSeconds: 600,
+								workingTimeSharePercent: 40,
+							},
+							{
+								userId: "user-tanaka",
+								userDisplayName: "利用者 D",
+								dailyOccurrenceCount: 1,
+								dailyTimeSpentSeconds: 600,
+								workingTimeSharePercent: 10,
+							},
+						],
+						manualStatus: "creating",
+					},
+					{
+						workId: "work-5",
+						workName: "在庫の確認",
+						userStatistics: [
+							{
+								userId: "user-yamamoto",
+								userDisplayName: "利用者 A",
+								dailyOccurrenceCount: 1,
+								dailyTimeSpentSeconds: 600,
+								workingTimeSharePercent: 20,
+							},
+						],
+						manualStatus: "none",
+					},
+				]}
+			/>,
+		);
+
+		const fills = Array.from(
+			container.querySelectorAll<HTMLElement>("span.block.h-2.rounded"),
+		);
+		expect(fills.map((fill) => fill.style.width)).toEqual([
+			"100%",
+			"25%",
+			"50%",
+		]);
+		expect(screen.getByText("40%")).toBeTruthy();
+		expect(screen.getByText("10%")).toBeTruthy();
+		expect(screen.getByText("20%")).toBeTruthy();
+	});
+
+	it("leaves every share bar empty when the largest share is zero", () => {
+		const { container } = render(
+			<WorkListTable
+				rows={[
+					{
+						workId: "work-zero",
+						workName: "休止中の業務",
+						userStatistics: [
+							{
+								userId: "user-sato",
+								userDisplayName: "利用者 B",
+								dailyOccurrenceCount: 0,
+								dailyTimeSpentSeconds: 0,
+								workingTimeSharePercent: 0,
+							},
+							{
+								userId: "user-tanaka",
+								userDisplayName: "利用者 D",
+								dailyOccurrenceCount: 0,
+								dailyTimeSpentSeconds: 0,
+								workingTimeSharePercent: 0,
+							},
+						],
+						manualStatus: "none",
+					},
+				]}
+			/>,
+		);
+
+		const fills = Array.from(
+			container.querySelectorAll<HTMLElement>("span.block.h-2.rounded"),
+		);
+		expect(fills.map((fill) => fill.style.width)).toEqual(["0%", "0%"]);
+	});
+
+	it("gives each share percentage a fixed minimum width so bars align", () => {
+		render(
+			<WorkListTable
+				rows={[
+					{
+						workId: "work-6",
+						workName: "週次の集計",
+						userStatistics: [
+							{
+								userId: "user-sato",
+								userDisplayName: "利用者 B",
+								dailyOccurrenceCount: 1,
+								dailyTimeSpentSeconds: 600,
+								workingTimeSharePercent: 100,
+							},
+							{
+								userId: "user-tanaka",
+								userDisplayName: "利用者 D",
+								dailyOccurrenceCount: 1,
+								dailyTimeSpentSeconds: 600,
+								workingTimeSharePercent: 9,
+							},
+						],
+						manualStatus: "creating",
+					},
+				]}
+			/>,
+		);
+
+		expect(screen.getByText("100%").classList.contains("min-w-12")).toBe(true);
+		expect(screen.getByText("9%").classList.contains("min-w-12")).toBe(true);
+	});
+
+	it("keeps the share label on one line on narrow screens", () => {
+		const { container } = render(
+			<WorkListTable
+				rows={[
+					{
+						workId: "work-label",
+						workName: "日報の作成",
+						userStatistics: [
+							{
+								userId: "user-sato",
+								userDisplayName: "利用者 B",
+								dailyOccurrenceCount: 1,
+								dailyTimeSpentSeconds: 600,
+								workingTimeSharePercent: 19,
+							},
+						],
+						manualStatus: "creating",
+					},
+				]}
+			/>,
+		);
+
+		const shareCell = container.querySelector<HTMLElement>(
+			'td[data-label="作業時間に占める割合"]',
+		);
+		expect(shareCell?.classList.contains("before:shrink-0")).toBe(true);
+		expect(shareCell?.classList.contains("before:whitespace-nowrap")).toBe(
+			true,
+		);
+	});
+
+	it("lets the share bar take the remaining width below md and keep its width from md", () => {
+		const { container } = render(
+			<WorkListTable
+				rows={[
+					{
+						workId: "work-bar",
+						workName: "経費の精算",
+						userStatistics: [
+							{
+								userId: "user-sato",
+								userDisplayName: "利用者 B",
+								dailyOccurrenceCount: 1,
+								dailyTimeSpentSeconds: 600,
+								workingTimeSharePercent: 19,
+							},
+						],
+						manualStatus: "creating",
+					},
+				]}
+			/>,
+		);
+
+		const track = container.querySelector<HTMLElement>(
+			"span.h-2.rounded.bg-neutral-200",
+		);
+		expect(track?.classList.contains("flex-1")).toBe(true);
+		expect(track?.classList.contains("min-w-0")).toBe(true);
+		expect(track?.classList.contains("md:w-32")).toBe(true);
+		expect(track?.classList.contains("md:flex-none")).toBe(true);
+		expect(track?.classList.contains("w-32")).toBe(false);
+	});
+
+	it("right-aligns the work name below md and keeps it left-aligned from md", () => {
+		render(
+			<WorkListTable
+				rows={[
+					{
+						workId: "work-name",
+						workName: "請求書の入力",
+						userStatistics: [],
+						manualStatus: "none",
+					},
+				]}
+			/>,
+		);
+
+		const nameSpan = screen.getByText("請求書の入力");
+		expect(nameSpan.classList.contains("text-right")).toBe(true);
+		expect(nameSpan.classList.contains("md:text-left")).toBe(true);
+		expect(nameSpan.classList.contains("break-words")).toBe(true);
+	});
 });

@@ -12,8 +12,11 @@ import {
 	OpenAiManualStepWriter,
 	openAiManualStepModel,
 } from "../adapter/openai/OpenAiManualStepWriter";
+import { OpenAiRecordingSegmentTranscriber } from "../adapter/openai/OpenAiRecordingSegmentTranscriber";
 import { createR2ManualDocumentStore } from "../adapter/r2/R2ManualDocumentStore";
+import { createD1RecordingRepository } from "../adapter/repository/D1RecordingRepository";
 import { createR2ManualVideoStorage } from "../adapter/storage/R2ManualVideoStorage";
+import { createR2RecordingAudioSource } from "../adapter/storage/R2RecordingAudioSource";
 import { createR2RecordingFrameReader } from "../adapter/storage/R2RecordingFrameReader";
 import type { ManualId } from "../domain/shared/ids";
 import type { UtcIso8601 } from "../domain/shared/UtcIso8601";
@@ -35,6 +38,7 @@ export const createManualGenerationRunner = (input: {
 	recordingsBucket: unknown;
 	openAiApiKey: string | undefined;
 	now: () => UtcIso8601;
+	stepScenesEnabled?: boolean;
 }): ManualGenerationRunner => {
 	const usageCountRepository = new D1UsageCountRepository(input.database);
 	const manualRepository = new D1ManualRepository(input.database);
@@ -47,9 +51,20 @@ export const createManualGenerationRunner = (input: {
 			apiKey: input.openAiApiKey ?? "",
 			model: openAiManualStepModel,
 			fetch: (url, init) => fetch(url, init),
+			stepScenesEnabled: input.stepScenesEnabled,
 		}),
 		manualRepository,
 		documentStore: manualDocumentStore,
+		frameSource: createR2RecordingFrameReader(input.recordingsBucket),
+		recordingSegmentSource: createD1RecordingRepository(input.database),
+		recordingAudioSource: createR2RecordingAudioSource(input.recordingsBucket),
+		recordingSegmentTranscriber: new OpenAiRecordingSegmentTranscriber({
+			apiKey: input.openAiApiKey ?? "",
+			model: "gpt-transcribe",
+			fetchFunction: (url, init) => fetch(url, init),
+		}),
+		logError: (message) => console.error(message),
+		stepScenesEnabled: input.stepScenesEnabled,
 		consumeDailyOperation: (operationInput) =>
 			consumeDailyOperation({ usageCountRepository, ...operationInput }),
 		manualIdGenerator: {
@@ -79,6 +94,7 @@ export const createManualEndpointDependencies = (input: {
 	now: () => UtcIso8601;
 	runInBackground: (task: Promise<unknown>) => void;
 	featureFlags: ReadonlySet<string>;
+	stepScenesEnabled?: boolean;
 }): ManualEndpointDependencies => {
 	const usageCountRepository = new D1UsageCountRepository(input.database);
 	const manualRepository = new D1ManualRepository(input.database);
@@ -101,6 +117,9 @@ export const createManualEndpointDependencies = (input: {
 		consumeDailyOperation: (operationInput) =>
 			consumeDailyOperation({ usageCountRepository, ...operationInput }),
 		manualGenerate: runManualGeneration,
+		manualGenerationFailureRepository: new D1ManualGenerationFailureRepository(
+			input.database,
+		),
 		runInBackground: input.runInBackground,
 		manualClock,
 		manualVoiceOwnerReader: createD1ManualVoiceOwnerReader(input.database),

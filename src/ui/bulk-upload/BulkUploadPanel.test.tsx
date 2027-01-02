@@ -94,6 +94,19 @@ describe("BulkUploadPanel", () => {
 		expect(screen.getByText("ファイルを選ぶ")).toBeTruthy();
 	});
 
+	it("opens the CSV dialog centred with a × close button named 閉じる, like the user edit dialog", () => {
+		renderPanel(async () => replyWithRows([], []));
+		fireEvent.click(screen.getByRole("button", { name: "CSVで一括登録" }));
+		const dialog = screen.getByRole("dialog");
+		expect(dialog.parentElement).toHaveClass("items-stretch", "justify-center");
+		expect(
+			screen.getByRole("heading", { name: "CSVで一括登録" }),
+		).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "閉じる" })).toHaveClass(
+			"absolute",
+		);
+	});
+
 	it("closes on Escape and on 閉じる without calling the API", () => {
 		const onValidate = vi.fn(async () => replyWithRows([], []));
 		const { onRegister } = renderPanel(onValidate);

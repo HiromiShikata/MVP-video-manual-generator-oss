@@ -12,7 +12,10 @@ export interface RecordingSegmentAudio {
 }
 
 export interface RecordingAudioSource {
-	readRecordingSegments(recordingId: string): Promise<RecordingSegmentAudio[]>;
+	readRecordingSegments(
+		recordingId: string,
+		segmentSequenceNumbers?: number[],
+	): Promise<RecordingSegmentAudio[]>;
 }
 
 export interface RecordingSegmentTranscriber {

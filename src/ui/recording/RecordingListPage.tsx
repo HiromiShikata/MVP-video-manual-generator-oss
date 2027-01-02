@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { EmptyListLine, useEmptyStateFlag } from "../EmptyListLine";
+import { framedTableWrapperClassName } from "../object-table/framedTableClasses";
 import type { RecordingApiValue } from "./recordingApiClient";
 
 type RecordingListPageProperties = {
@@ -79,8 +80,8 @@ export function RecordingListPage({
 		[endDate, recordings, recorder, startDate],
 	);
 	return (
-		<div className="flex min-w-0 max-w-full flex-col gap-6 p-6">
-			<h1 className="text-xl font-semibold text-neutral-950">録画</h1>
+		<div className="flex min-w-0 max-w-full flex-col gap-6">
+			<h1 className="text-2xl font-semibold text-neutral-950">録画</h1>
 			{recordings.length === 0 ? <EmptyListLine objectName="録画" /> : null}
 			{!showsEmptyState ? (
 				<div className="flex min-w-0 max-w-full flex-col items-stretch gap-3 text-sm text-neutral-600 sm:flex-row sm:items-center sm:gap-4">
@@ -119,7 +120,7 @@ export function RecordingListPage({
 				</div>
 			) : null}
 			{!showsEmptyState ? (
-				<div className="rounded-lg border border-neutral-200">
+				<div className={framedTableWrapperClassName}>
 					<table className="block w-full min-w-0 text-left text-sm text-neutral-950 md:table md:min-w-[44rem]">
 						<thead className="!hidden bg-neutral-50 text-xs text-neutral-500 md:!table-header-group">
 							<tr>

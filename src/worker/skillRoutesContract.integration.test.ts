@@ -1,7 +1,7 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { getPlatformProxy, type PlatformProxy } from "wrangler";
 import type { D1SkillDatabase } from "../adapter/d1/D1SkillDatabase";
 import {
@@ -18,7 +18,6 @@ type JsonRecord = Record<string, unknown>;
 
 const persistDirectory = mkdtempSync(join(tmpdir(), "skill-contract-"));
 const migrationDirectory = join(process.cwd(), "migrations");
-let proxy: Proxy;
 let createdQuestionId: string;
 let createdQuestionAskedAt: string;
 let createdQuestionAnsweredAt: string;
@@ -83,508 +82,503 @@ const sorted = <T extends JsonRecord>(values: T[], key: keyof T) =>
 		String(first[key]).localeCompare(String(second[key])),
 	);
 
-beforeAll(async () => {
-	proxy = await getPlatformProxy<{
-		DB: D1SkillDatabase;
-		RECORDINGS: R2Like;
-	}>({
-		environment: "staging",
-		persist: { path: persistDirectory },
-	});
-	for (const migrationFile of readdirSync(migrationDirectory)
-		.filter((fileName) => fileName.endsWith(".sql"))
-		.sort()) {
-		const sqlText = readFileSync(
-			join(migrationDirectory, migrationFile),
-			"utf8",
-		);
-		for (const statement of sqlText
-			.split(";")
-			.map((part) => part.trim())
-			.filter(Boolean))
-			await database().prepare(statement).bind().run();
-	}
-	await database().batch([
-		database()
-			.prepare("INSERT INTO tenants (tenant_id, tenant_name) VALUES (?, ?)")
-			.bind("tenant-a", "Tenant A"),
-		database()
-			.prepare("INSERT INTO tenants (tenant_id, tenant_name) VALUES (?, ?)")
-			.bind("tenant-b", "Tenant B"),
-		database()
-			.prepare(
-				"INSERT INTO organizations (organization_id, tenant_id, organization_name) VALUES (?, ?, ?)",
-			)
-			.bind("organization-a", "tenant-a", "Organization A"),
-		database()
-			.prepare(
-				"INSERT INTO organizations (organization_id, tenant_id, organization_name) VALUES (?, ?, ?)",
-			)
-			.bind("organization-b", "tenant-a", "Organization B"),
-		database()
-			.prepare(
-				"INSERT INTO organizations (organization_id, tenant_id, organization_name) VALUES (?, ?, ?)",
-			)
-			.bind("organization-c", "tenant-a", "Organization C"),
-		database()
-			.prepare(
-				"INSERT INTO organizations (organization_id, tenant_id, organization_name) VALUES (?, ?, ?)",
-			)
-			.bind("organization-other", "tenant-b", "Other Organization"),
-		database()
-			.prepare(
-				"INSERT INTO positions (position_id, tenant_id, position_rank, position_name) VALUES (?, ?, ?, ?)",
-			)
-			.bind("junior", "tenant-a", 1, "Junior"),
-		database()
-			.prepare(
-				"INSERT INTO positions (position_id, tenant_id, position_rank, position_name) VALUES (?, ?, ?, ?)",
-			)
-			.bind("senior", "tenant-a", 2, "Senior"),
-		database()
-			.prepare(
-				"INSERT INTO roles (role_id, tenant_id, role_kind, role_name, permission_codes) VALUES (?, ?, ?, ?, ?)",
-			)
-			.bind(
-				"manager-role",
-				"tenant-a",
-				"tenantDefined",
-				"Manager",
-				'["manageProficiency","exportProficiency"]',
-			),
-		database()
-			.prepare(
-				"INSERT INTO roles (role_id, tenant_id, role_kind, role_name, permission_codes) VALUES (?, ?, ?, ?, ?)",
-			)
-			.bind("plain-role", "tenant-a", "tenantDefined", "Plain", "[]"),
-		database()
-			.prepare(
-				"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
-			)
-			.bind(
-				"person-viewer",
-				"tenant-a",
-				"Person Viewer",
-				"viewer@example.test",
-				"unused",
-				"active",
-			),
-		database()
-			.prepare(
-				"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
-			)
-			.bind(
-				"person-dual",
-				"tenant-a",
-				"Person Dual",
-				"dual@example.test",
-				"unused",
-				"active",
-			),
-		database()
-			.prepare(
-				"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
-			)
-			.bind(
-				"person-outside",
-				"tenant-a",
-				"Person Outside",
-				"outside@example.test",
-				"unused",
-				"active",
-			),
-		database()
-			.prepare(
-				"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
-			)
-			.bind(
-				"person-c",
-				"tenant-a",
-				"Person C",
-				"person-c@example.test",
-				"unused",
-				"active",
-			),
-		database()
-			.prepare(
-				"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
-			)
-			.bind(
-				"person-other-tenant",
-				"tenant-b",
-				"Person Other",
-				"other@example.test",
-				"unused",
-				"active",
-			),
-		database()
-			.prepare("INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)")
-			.bind("person-viewer", "manager-role"),
-		database()
-			.prepare("INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)")
-			.bind("person-dual", "plain-role"),
-		database()
-			.prepare(
-				"INSERT INTO user_organization_positions (user_id, organization_id, position_id) VALUES (?, ?, ?)",
-			)
-			.bind("person-viewer", "organization-a", "senior"),
-		database()
-			.prepare(
-				"INSERT INTO user_organization_positions (user_id, organization_id, position_id) VALUES (?, ?, ?)",
-			)
-			.bind("person-dual", "organization-a", "junior"),
-		database()
-			.prepare(
-				"INSERT INTO user_organization_positions (user_id, organization_id, position_id) VALUES (?, ?, ?)",
-			)
-			.bind("person-dual", "organization-b", "senior"),
-		database()
-			.prepare(
-				"INSERT INTO user_organization_positions (user_id, organization_id, position_id) VALUES (?, ?, ?)",
-			)
-			.bind("person-outside", "organization-c", "junior"),
-		database()
-			.prepare(
-				"INSERT INTO user_organization_positions (user_id, organization_id, position_id) VALUES (?, ?, ?)",
-			)
-			.bind("person-c", "organization-c", "junior"),
-		database()
-			.prepare(
-				"INSERT INTO user_organizations (user_id, organization_id) VALUES (?, ?)",
-			)
-			.bind("person-viewer", "organization-a"),
-		database()
-			.prepare(
-				"INSERT INTO user_organizations (user_id, organization_id) VALUES (?, ?)",
-			)
-			.bind("person-dual", "organization-a"),
-		database()
-			.prepare(
-				"INSERT INTO user_organizations (user_id, organization_id) VALUES (?, ?)",
-			)
-			.bind("person-dual", "organization-b"),
-		database()
-			.prepare(
-				"INSERT INTO user_organizations (user_id, organization_id) VALUES (?, ?)",
-			)
-			.bind("person-c", "organization-c"),
-		database()
-			.prepare(
-				"INSERT INTO work_analyses (work_analysis_id, tenant_id, analyzed_at, analyzed_recording_day_count) VALUES (?, ?, ?, ?)",
-			)
-			.bind("analysis-old", "tenant-a", "2026-12-28T00:00:00.000Z", 3),
-		database()
-			.prepare(
-				"INSERT INTO work_analyses (work_analysis_id, tenant_id, analyzed_at, analyzed_recording_day_count) VALUES (?, ?, ?, ?)",
-			)
-			.bind("analysis-new", "tenant-a", "2026-12-29T00:00:00.000Z", 3),
-		database()
-			.prepare(
-				"INSERT INTO works (work_id, work_analysis_id, work_name, daily_occurrence_count, daily_time_spent_seconds) VALUES (?, ?, ?, ?, ?)",
-			)
-			.bind("work-one-old", "analysis-old", "Invoice Entry", 1, 60),
-		database()
-			.prepare(
-				"INSERT INTO works (work_id, work_analysis_id, work_name, daily_occurrence_count, daily_time_spent_seconds) VALUES (?, ?, ?, ?, ?)",
-			)
-			.bind("work-one", "analysis-new", "Invoice Entry", 1, 60),
-		database()
-			.prepare(
-				"INSERT INTO works (work_id, work_analysis_id, work_name, daily_occurrence_count, daily_time_spent_seconds) VALUES (?, ?, ?, ?, ?)",
-			)
-			.bind("work-two", "analysis-new", "Expense Review", 1, 60),
-		database()
-			.prepare(
-				"INSERT INTO recordings (recording_id, recorder_user_id, started_at, recording_status) VALUES (?, ?, ?, ?)",
-			)
-			.bind(
-				"recording-viewer",
-				"person-viewer",
-				"2026-12-29T01:00:00.000Z",
-				"stopped",
-			),
-		database()
-			.prepare(
-				"INSERT INTO recordings (recording_id, recorder_user_id, started_at, recording_status) VALUES (?, ?, ?, ?)",
-			)
-			.bind(
-				"recording-dual-a",
-				"person-dual",
-				"2026-12-29T02:00:00.000Z",
-				"stopped",
-			),
-		database()
-			.prepare(
-				"INSERT INTO recordings (recording_id, recorder_user_id, started_at, recording_status) VALUES (?, ?, ?, ?)",
-			)
-			.bind(
-				"recording-dual-b",
-				"person-dual",
-				"2026-12-29T03:00:00.000Z",
-				"stopped",
-			),
-		database()
-			.prepare(
-				"INSERT INTO recordings (recording_id, recorder_user_id, started_at, recording_status) VALUES (?, ?, ?, ?)",
-			)
-			.bind(
-				"recording-dual-c",
-				"person-dual",
-				"2026-12-29T04:00:00.000Z",
-				"stopped",
-			),
-		database()
-			.prepare(
-				"INSERT INTO work_occurrences (work_id, recording_id, worker_user_id, start_offset_seconds, end_offset_seconds) VALUES (?, ?, ?, ?, ?)",
-			)
-			.bind("work-one-old", "recording-viewer", "person-viewer", 0, 100),
-		database()
-			.prepare(
-				"INSERT INTO work_occurrences (work_id, recording_id, worker_user_id, start_offset_seconds, end_offset_seconds) VALUES (?, ?, ?, ?, ?)",
-			)
-			.bind("work-one", "recording-viewer", "person-viewer", 0, 40),
-		database()
-			.prepare(
-				"INSERT INTO work_occurrences (work_id, recording_id, worker_user_id, start_offset_seconds, end_offset_seconds) VALUES (?, ?, ?, ?, ?)",
-			)
-			.bind("work-one", "recording-dual-a", "person-dual", 0, 30),
-		database()
-			.prepare(
-				"INSERT INTO work_occurrences (work_id, recording_id, worker_user_id, start_offset_seconds, end_offset_seconds) VALUES (?, ?, ?, ?, ?)",
-			)
-			.bind("work-one", "recording-dual-b", "person-dual", 0, 50),
-		database()
-			.prepare(
-				"INSERT INTO work_occurrences (work_id, recording_id, worker_user_id, start_offset_seconds, end_offset_seconds) VALUES (?, ?, ?, ?, ?)",
-			)
-			.bind("work-one", "recording-dual-c", "person-dual", 0, 70),
-	]);
-	await sql(
-		"INSERT INTO skills (skill_id, tenant_id, normalized_skill_name, skill_name, created_by_user_id, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-		"skill-invoice",
-		"tenant-a",
-		"invoice entry",
-		"Invoice Entry",
-		"person-viewer",
-		"2026-12-29T00:00:00.000Z",
-	);
-	await sql(
-		"INSERT INTO skills (skill_id, tenant_id, normalized_skill_name, skill_name, created_by_user_id, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-		"skill-expense",
-		"tenant-a",
-		"expense review",
-		"Expense Review",
-		"person-viewer",
-		"2026-12-29T00:00:00.000Z",
-	);
-	await sql(
-		"INSERT INTO skills (skill_id, tenant_id, normalized_skill_name, skill_name, created_by_user_id, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-		"skill-other",
-		"tenant-b",
-		"invoice entry",
-		"Invoice Entry",
-		"person-other-tenant",
-		"2026-12-29T00:00:00.000Z",
-	);
-	await sql(
-		"INSERT INTO skill_works (skill_id, tenant_id, work_id, link_status) VALUES (?, ?, ?, ?)",
-		"skill-invoice",
-		"tenant-a",
-		"work-one-old",
-		"linked",
-	);
-	await sql(
-		"INSERT INTO skill_works (skill_id, tenant_id, work_id, link_status) VALUES (?, ?, ?, ?)",
-		"skill-invoice",
-		"tenant-a",
-		"work-one",
-		"linked",
-	);
-	await sql(
-		"INSERT INTO skill_works (skill_id, tenant_id, work_id, link_status) VALUES (?, ?, ?, ?)",
-		"skill-expense",
-		"tenant-a",
-		"work-two",
-		"linked",
-	);
-	await sql(
-		"INSERT INTO manuals (manual_id, work_id, voice_reuse_allowed) VALUES (?, ?, ?)",
-		"manual-invoice",
-		"work-one",
-		0,
-	);
-	await sql(
-		"INSERT INTO manual_versions (manual_id, manual_version_number, created_at, artifact_kinds) VALUES (?, ?, ?, ?)",
-		"manual-invoice",
-		1,
-		"2026-12-28T00:00:00.000Z",
-		"[]",
-	);
-	await sql(
-		"INSERT INTO manuals (manual_id, work_id, voice_reuse_allowed) VALUES (?, ?, ?)",
-		"manual-old-work",
-		"work-one-old",
-		0,
-	);
-	await sql(
-		"INSERT INTO manual_versions (manual_id, manual_version_number, created_at, artifact_kinds) VALUES (?, ?, ?, ?)",
-		"manual-old-work",
-		1,
-		"2026-12-30T00:00:00.000Z",
-		"[]",
-	);
-	await sql(
-		"INSERT INTO manual_versions (manual_id, manual_version_number, created_at, artifact_kinds) VALUES (?, ?, ?, ?)",
-		"manual-invoice",
-		2,
-		"2026-12-31T00:00:00.000Z",
-		"[]",
-	);
-	await sql(
-		"INSERT INTO manual_readings (tenant_id, manual_id, manual_version_number, reader_user_id, completed_at) VALUES (?, ?, ?, ?, ?)",
-		"tenant-a",
-		"manual-invoice",
-		1,
-		"person-viewer",
-		"2026-12-29T10:00:00.000Z",
-	);
-	await sql(
-		"INSERT INTO manual_readings (tenant_id, manual_id, manual_version_number, reader_user_id, completed_at) VALUES (?, ?, ?, ?, ?)",
-		"tenant-a",
-		"manual-invoice",
-		2,
-		"person-dual",
-		"2026-12-29T11:00:00.000Z",
-	);
-	await sql(
-		"INSERT INTO manual_readings (tenant_id, manual_id, manual_version_number, reader_user_id, completed_at) VALUES (?, ?, ?, ?, ?)",
-		"tenant-a",
-		"manual-old-work",
-		1,
-		"person-dual",
-		"2026-12-29T12:30:00.000Z",
-	);
-	await new R2ManualDocumentStore(proxy.env.RECORDINGS).saveManualDocument({
+const proxy: Proxy = await getPlatformProxy<{
+	DB: D1SkillDatabase;
+	RECORDINGS: R2Like;
+}>({
+	environment: "staging",
+	persist: { path: persistDirectory },
+});
+for (const migrationFile of readdirSync(migrationDirectory)
+	.filter((fileName) => fileName.endsWith(".sql"))
+	.sort()) {
+	const sqlText = readFileSync(join(migrationDirectory, migrationFile), "utf8");
+	for (const statement of sqlText
+		.split(";")
+		.map((part) => part.trim())
+		.filter(Boolean))
+		await database().prepare(statement).bind().run();
+}
+await database().batch([
+	database()
+		.prepare("INSERT INTO tenants (tenant_id, tenant_name) VALUES (?, ?)")
+		.bind("tenant-a", "Tenant A"),
+	database()
+		.prepare("INSERT INTO tenants (tenant_id, tenant_name) VALUES (?, ?)")
+		.bind("tenant-b", "Tenant B"),
+	database()
+		.prepare(
+			"INSERT INTO organizations (organization_id, tenant_id, organization_name) VALUES (?, ?, ?)",
+		)
+		.bind("organization-a", "tenant-a", "Organization A"),
+	database()
+		.prepare(
+			"INSERT INTO organizations (organization_id, tenant_id, organization_name) VALUES (?, ?, ?)",
+		)
+		.bind("organization-b", "tenant-a", "Organization B"),
+	database()
+		.prepare(
+			"INSERT INTO organizations (organization_id, tenant_id, organization_name) VALUES (?, ?, ?)",
+		)
+		.bind("organization-c", "tenant-a", "Organization C"),
+	database()
+		.prepare(
+			"INSERT INTO organizations (organization_id, tenant_id, organization_name) VALUES (?, ?, ?)",
+		)
+		.bind("organization-other", "tenant-b", "Other Organization"),
+	database()
+		.prepare(
+			"INSERT INTO positions (position_id, tenant_id, position_rank, position_name) VALUES (?, ?, ?, ?)",
+		)
+		.bind("junior", "tenant-a", 1, "Junior"),
+	database()
+		.prepare(
+			"INSERT INTO positions (position_id, tenant_id, position_rank, position_name) VALUES (?, ?, ?, ?)",
+		)
+		.bind("senior", "tenant-a", 2, "Senior"),
+	database()
+		.prepare(
+			"INSERT INTO roles (role_id, tenant_id, role_kind, role_name, permission_codes) VALUES (?, ?, ?, ?, ?)",
+		)
+		.bind(
+			"manager-role",
+			"tenant-a",
+			"tenantDefined",
+			"Manager",
+			'["manageProficiency","exportProficiency"]',
+		),
+	database()
+		.prepare(
+			"INSERT INTO roles (role_id, tenant_id, role_kind, role_name, permission_codes) VALUES (?, ?, ?, ?, ?)",
+		)
+		.bind("plain-role", "tenant-a", "tenantDefined", "Plain", "[]"),
+	database()
+		.prepare(
+			"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
+		)
+		.bind(
+			"person-viewer",
+			"tenant-a",
+			"Person Viewer",
+			"viewer@example.test",
+			"unused",
+			"active",
+		),
+	database()
+		.prepare(
+			"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
+		)
+		.bind(
+			"person-dual",
+			"tenant-a",
+			"Person Dual",
+			"dual@example.test",
+			"unused",
+			"active",
+		),
+	database()
+		.prepare(
+			"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
+		)
+		.bind(
+			"person-outside",
+			"tenant-a",
+			"Person Outside",
+			"outside@example.test",
+			"unused",
+			"active",
+		),
+	database()
+		.prepare(
+			"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
+		)
+		.bind(
+			"person-c",
+			"tenant-a",
+			"Person C",
+			"person-c@example.test",
+			"unused",
+			"active",
+		),
+	database()
+		.prepare(
+			"INSERT INTO users (user_id, tenant_id, display_name, login_email, password_hash, account_status) VALUES (?, ?, ?, ?, ?, ?)",
+		)
+		.bind(
+			"person-other-tenant",
+			"tenant-b",
+			"Person Other",
+			"other@example.test",
+			"unused",
+			"active",
+		),
+	database()
+		.prepare("INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)")
+		.bind("person-viewer", "manager-role"),
+	database()
+		.prepare("INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)")
+		.bind("person-dual", "plain-role"),
+	database()
+		.prepare(
+			"INSERT INTO user_organization_positions (user_id, organization_id, position_id) VALUES (?, ?, ?)",
+		)
+		.bind("person-viewer", "organization-a", "senior"),
+	database()
+		.prepare(
+			"INSERT INTO user_organization_positions (user_id, organization_id, position_id) VALUES (?, ?, ?)",
+		)
+		.bind("person-dual", "organization-a", "junior"),
+	database()
+		.prepare(
+			"INSERT INTO user_organization_positions (user_id, organization_id, position_id) VALUES (?, ?, ?)",
+		)
+		.bind("person-dual", "organization-b", "senior"),
+	database()
+		.prepare(
+			"INSERT INTO user_organization_positions (user_id, organization_id, position_id) VALUES (?, ?, ?)",
+		)
+		.bind("person-outside", "organization-c", "junior"),
+	database()
+		.prepare(
+			"INSERT INTO user_organization_positions (user_id, organization_id, position_id) VALUES (?, ?, ?)",
+		)
+		.bind("person-c", "organization-c", "junior"),
+	database()
+		.prepare(
+			"INSERT INTO user_organizations (user_id, organization_id) VALUES (?, ?)",
+		)
+		.bind("person-viewer", "organization-a"),
+	database()
+		.prepare(
+			"INSERT INTO user_organizations (user_id, organization_id) VALUES (?, ?)",
+		)
+		.bind("person-dual", "organization-a"),
+	database()
+		.prepare(
+			"INSERT INTO user_organizations (user_id, organization_id) VALUES (?, ?)",
+		)
+		.bind("person-dual", "organization-b"),
+	database()
+		.prepare(
+			"INSERT INTO user_organizations (user_id, organization_id) VALUES (?, ?)",
+		)
+		.bind("person-c", "organization-c"),
+	database()
+		.prepare(
+			"INSERT INTO work_analyses (work_analysis_id, tenant_id, analyzed_at, analyzed_recording_day_count) VALUES (?, ?, ?, ?)",
+		)
+		.bind("analysis-old", "tenant-a", "2026-12-28T00:00:00.000Z", 3),
+	database()
+		.prepare(
+			"INSERT INTO work_analyses (work_analysis_id, tenant_id, analyzed_at, analyzed_recording_day_count) VALUES (?, ?, ?, ?)",
+		)
+		.bind("analysis-new", "tenant-a", "2026-12-29T00:00:00.000Z", 3),
+	database()
+		.prepare(
+			"INSERT INTO works (work_id, work_analysis_id, work_name, daily_occurrence_count, daily_time_spent_seconds) VALUES (?, ?, ?, ?, ?)",
+		)
+		.bind("work-one-old", "analysis-old", "Invoice Entry", 1, 60),
+	database()
+		.prepare(
+			"INSERT INTO works (work_id, work_analysis_id, work_name, daily_occurrence_count, daily_time_spent_seconds) VALUES (?, ?, ?, ?, ?)",
+		)
+		.bind("work-one", "analysis-new", "Invoice Entry", 1, 60),
+	database()
+		.prepare(
+			"INSERT INTO works (work_id, work_analysis_id, work_name, daily_occurrence_count, daily_time_spent_seconds) VALUES (?, ?, ?, ?, ?)",
+		)
+		.bind("work-two", "analysis-new", "Expense Review", 1, 60),
+	database()
+		.prepare(
+			"INSERT INTO recordings (recording_id, recorder_user_id, started_at, recording_status) VALUES (?, ?, ?, ?)",
+		)
+		.bind(
+			"recording-viewer",
+			"person-viewer",
+			"2026-12-29T01:00:00.000Z",
+			"stopped",
+		),
+	database()
+		.prepare(
+			"INSERT INTO recordings (recording_id, recorder_user_id, started_at, recording_status) VALUES (?, ?, ?, ?)",
+		)
+		.bind(
+			"recording-dual-a",
+			"person-dual",
+			"2026-12-29T02:00:00.000Z",
+			"stopped",
+		),
+	database()
+		.prepare(
+			"INSERT INTO recordings (recording_id, recorder_user_id, started_at, recording_status) VALUES (?, ?, ?, ?)",
+		)
+		.bind(
+			"recording-dual-b",
+			"person-dual",
+			"2026-12-29T03:00:00.000Z",
+			"stopped",
+		),
+	database()
+		.prepare(
+			"INSERT INTO recordings (recording_id, recorder_user_id, started_at, recording_status) VALUES (?, ?, ?, ?)",
+		)
+		.bind(
+			"recording-dual-c",
+			"person-dual",
+			"2026-12-29T04:00:00.000Z",
+			"stopped",
+		),
+	database()
+		.prepare(
+			"INSERT INTO work_occurrences (work_id, recording_id, worker_user_id, start_offset_seconds, end_offset_seconds) VALUES (?, ?, ?, ?, ?)",
+		)
+		.bind("work-one-old", "recording-viewer", "person-viewer", 0, 100),
+	database()
+		.prepare(
+			"INSERT INTO work_occurrences (work_id, recording_id, worker_user_id, start_offset_seconds, end_offset_seconds) VALUES (?, ?, ?, ?, ?)",
+		)
+		.bind("work-one", "recording-viewer", "person-viewer", 0, 40),
+	database()
+		.prepare(
+			"INSERT INTO work_occurrences (work_id, recording_id, worker_user_id, start_offset_seconds, end_offset_seconds) VALUES (?, ?, ?, ?, ?)",
+		)
+		.bind("work-one", "recording-dual-a", "person-dual", 0, 30),
+	database()
+		.prepare(
+			"INSERT INTO work_occurrences (work_id, recording_id, worker_user_id, start_offset_seconds, end_offset_seconds) VALUES (?, ?, ?, ?, ?)",
+		)
+		.bind("work-one", "recording-dual-b", "person-dual", 0, 50),
+	database()
+		.prepare(
+			"INSERT INTO work_occurrences (work_id, recording_id, worker_user_id, start_offset_seconds, end_offset_seconds) VALUES (?, ?, ?, ?, ?)",
+		)
+		.bind("work-one", "recording-dual-c", "person-dual", 0, 70),
+]);
+await sql(
+	"INSERT INTO skills (skill_id, tenant_id, normalized_skill_name, skill_name, created_by_user_id, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+	"skill-invoice",
+	"tenant-a",
+	"invoice entry",
+	"Invoice Entry",
+	"person-viewer",
+	"2026-12-29T00:00:00.000Z",
+);
+await sql(
+	"INSERT INTO skills (skill_id, tenant_id, normalized_skill_name, skill_name, created_by_user_id, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+	"skill-expense",
+	"tenant-a",
+	"expense review",
+	"Expense Review",
+	"person-viewer",
+	"2026-12-29T00:00:00.000Z",
+);
+await sql(
+	"INSERT INTO skills (skill_id, tenant_id, normalized_skill_name, skill_name, created_by_user_id, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+	"skill-other",
+	"tenant-b",
+	"invoice entry",
+	"Invoice Entry",
+	"person-other-tenant",
+	"2026-12-29T00:00:00.000Z",
+);
+await sql(
+	"INSERT INTO skill_works (skill_id, tenant_id, work_id, link_status) VALUES (?, ?, ?, ?)",
+	"skill-invoice",
+	"tenant-a",
+	"work-one-old",
+	"linked",
+);
+await sql(
+	"INSERT INTO skill_works (skill_id, tenant_id, work_id, link_status) VALUES (?, ?, ?, ?)",
+	"skill-invoice",
+	"tenant-a",
+	"work-one",
+	"linked",
+);
+await sql(
+	"INSERT INTO skill_works (skill_id, tenant_id, work_id, link_status) VALUES (?, ?, ?, ?)",
+	"skill-expense",
+	"tenant-a",
+	"work-two",
+	"linked",
+);
+await sql(
+	"INSERT INTO manuals (manual_id, work_id, voice_reuse_allowed) VALUES (?, ?, ?)",
+	"manual-invoice",
+	"work-one",
+	0,
+);
+await sql(
+	"INSERT INTO manual_versions (manual_id, manual_version_number, created_at, artifact_kinds) VALUES (?, ?, ?, ?)",
+	"manual-invoice",
+	1,
+	"2026-12-28T00:00:00.000Z",
+	"[]",
+);
+await sql(
+	"INSERT INTO manuals (manual_id, work_id, voice_reuse_allowed) VALUES (?, ?, ?)",
+	"manual-old-work",
+	"work-one-old",
+	0,
+);
+await sql(
+	"INSERT INTO manual_versions (manual_id, manual_version_number, created_at, artifact_kinds) VALUES (?, ?, ?, ?)",
+	"manual-old-work",
+	1,
+	"2026-12-30T00:00:00.000Z",
+	"[]",
+);
+await sql(
+	"INSERT INTO manual_versions (manual_id, manual_version_number, created_at, artifact_kinds) VALUES (?, ?, ?, ?)",
+	"manual-invoice",
+	2,
+	"2026-12-31T00:00:00.000Z",
+	"[]",
+);
+await sql(
+	"INSERT INTO manual_readings (tenant_id, manual_id, manual_version_number, reader_user_id, completed_at) VALUES (?, ?, ?, ?, ?)",
+	"tenant-a",
+	"manual-invoice",
+	1,
+	"person-viewer",
+	"2026-12-29T10:00:00.000Z",
+);
+await sql(
+	"INSERT INTO manual_readings (tenant_id, manual_id, manual_version_number, reader_user_id, completed_at) VALUES (?, ?, ?, ?, ?)",
+	"tenant-a",
+	"manual-invoice",
+	2,
+	"person-dual",
+	"2026-12-29T11:00:00.000Z",
+);
+await sql(
+	"INSERT INTO manual_readings (tenant_id, manual_id, manual_version_number, reader_user_id, completed_at) VALUES (?, ?, ?, ?, ?)",
+	"tenant-a",
+	"manual-old-work",
+	1,
+	"person-dual",
+	"2026-12-29T12:30:00.000Z",
+);
+await new R2ManualDocumentStore(proxy.env.RECORDINGS).saveManualDocument({
+	manualId: "manual-invoice" as never,
+	manualVersionNumber: 2,
+	document: {
 		manualId: "manual-invoice" as never,
 		manualVersionNumber: 2,
-		document: {
-			manualId: "manual-invoice" as never,
-			manualVersionNumber: 2,
-			prerequisites: [],
-			completionCriteria: "Complete the invoice",
-			steps: [
-				{
-					stepNumber: 1,
-					instruction: "Open the invoice form",
-					sceneRecordingId: "recording-viewer" as RecordingId,
-					sceneRecordingOffsetSeconds: 0,
-				},
-				{
-					stepNumber: 2,
-					instruction: "Submit the invoice",
-					sceneRecordingId: "recording-viewer" as RecordingId,
-					sceneRecordingOffsetSeconds: 10,
-				},
-			],
-		} satisfies ManualDocument,
-	});
-	await sql(
-		"INSERT INTO manual_questions (manual_question_id, tenant_id, manual_id, manual_version_number, step_number, asked_by_user_id, question_text, asked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-		"question-open",
-		"tenant-a",
-		"manual-invoice",
-		2,
-		1,
-		"person-dual",
-		"Where is the form?",
-		"2026-12-29T12:00:00.000Z",
-	);
-	await sql(
-		"INSERT INTO manual_questions (manual_question_id, tenant_id, manual_id, manual_version_number, step_number, asked_by_user_id, question_text, asked_at, answered_by_user_id, answer_text, answered_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		"question-answered",
-		"tenant-a",
-		"manual-invoice",
-		2,
-		2,
-		"person-viewer",
-		"What is the limit?",
-		"2026-12-29T12:01:00.000Z",
-		"person-dual",
-		"The limit is documented.",
-		"2026-12-29T12:02:00.000Z",
-	);
-	await sql(
-		"INSERT INTO skill_assessments (skill_assessment_id, tenant_id, skill_id, assessed_user_id, assessor_user_id, assessment_kind, skill_level, comment_text, assessed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		"assessment-old",
-		"tenant-a",
-		"skill-invoice",
-		"person-dual",
-		"person-viewer",
-		"supervisorConfirmation",
-		2,
-		"old",
-		"2026-12-28T00:00:00.000Z",
-	);
-	await sql(
-		"INSERT INTO skill_assessments (skill_assessment_id, tenant_id, skill_id, assessed_user_id, assessor_user_id, assessment_kind, skill_level, comment_text, assessed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		"assessment-confirmed",
-		"tenant-a",
-		"skill-invoice",
-		"person-dual",
-		"person-viewer",
-		"supervisorConfirmation",
-		3,
-		"confirmed",
-		"2026-12-29T13:00:00.000Z",
-	);
-	await sql(
-		"INSERT INTO skill_assessments (skill_assessment_id, tenant_id, skill_id, assessed_user_id, assessor_user_id, assessment_kind, skill_level, comment_text, assessed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		"assessment-self",
-		"tenant-a",
-		"skill-invoice",
-		"person-dual",
-		"person-dual",
-		"selfReport",
-		2,
-		"self",
-		"2026-12-29T14:00:00.000Z",
-	);
-	await sql(
-		"INSERT INTO work_sharing_requests (work_sharing_request_id, recipient_user_id, work_id, delivered_at, estimated_required_minutes, request_status) VALUES (?, ?, ?, ?, ?, ?)",
-		"work-request-ended",
-		"person-dual",
-		"work-one",
-		"2026-12-29T15:00:00.000Z",
-		1,
-		"unanswered",
-	);
-	await sql(
-		"INSERT INTO work_sharing_sessions (work_sharing_session_id, work_sharing_request_id, sharing_mode, sharing_method, started_at, ended_at) VALUES (?, ?, ?, ?, ?, ?)",
-		"sharing-ended",
-		"work-request-ended",
-		"screen",
-		"recording",
-		"2026-12-29T16:00:00.000Z",
-		"2026-12-29T17:00:00.000Z",
-	);
-	await sql(
-		"INSERT INTO skill_sharing_requests (skill_sharing_request_id, tenant_id, skill_id, requester_user_id, recipient_user_id, requested_at, work_sharing_request_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
-		"skill-request-ended",
-		"tenant-a",
-		"skill-invoice",
-		"person-viewer",
-		"person-dual",
-		"2026-12-29T15:00:00.000Z",
-		"work-request-ended",
-	);
-}, 120000);
+		prerequisites: [],
+		completionCriteria: "Complete the invoice",
+		steps: [
+			{
+				stepNumber: 1,
+				instruction: "Open the invoice form",
+				sceneRecordingId: "recording-viewer" as RecordingId,
+				sceneRecordingOffsetSeconds: 0,
+			},
+			{
+				stepNumber: 2,
+				instruction: "Submit the invoice",
+				sceneRecordingId: "recording-viewer" as RecordingId,
+				sceneRecordingOffsetSeconds: 10,
+			},
+		],
+	} satisfies ManualDocument,
+});
+await sql(
+	"INSERT INTO manual_questions (manual_question_id, tenant_id, manual_id, manual_version_number, step_number, asked_by_user_id, question_text, asked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+	"question-open",
+	"tenant-a",
+	"manual-invoice",
+	2,
+	1,
+	"person-dual",
+	"Where is the form?",
+	"2026-12-29T12:00:00.000Z",
+);
+await sql(
+	"INSERT INTO manual_questions (manual_question_id, tenant_id, manual_id, manual_version_number, step_number, asked_by_user_id, question_text, asked_at, answered_by_user_id, answer_text, answered_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+	"question-answered",
+	"tenant-a",
+	"manual-invoice",
+	2,
+	2,
+	"person-viewer",
+	"What is the limit?",
+	"2026-12-29T12:01:00.000Z",
+	"person-dual",
+	"The limit is documented.",
+	"2026-12-29T12:02:00.000Z",
+);
+await sql(
+	"INSERT INTO skill_assessments (skill_assessment_id, tenant_id, skill_id, assessed_user_id, assessor_user_id, assessment_kind, skill_level, comment_text, assessed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+	"assessment-old",
+	"tenant-a",
+	"skill-invoice",
+	"person-dual",
+	"person-viewer",
+	"supervisorConfirmation",
+	2,
+	"old",
+	"2026-12-28T00:00:00.000Z",
+);
+await sql(
+	"INSERT INTO skill_assessments (skill_assessment_id, tenant_id, skill_id, assessed_user_id, assessor_user_id, assessment_kind, skill_level, comment_text, assessed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+	"assessment-confirmed",
+	"tenant-a",
+	"skill-invoice",
+	"person-dual",
+	"person-viewer",
+	"supervisorConfirmation",
+	3,
+	"confirmed",
+	"2026-12-29T13:00:00.000Z",
+);
+await sql(
+	"INSERT INTO skill_assessments (skill_assessment_id, tenant_id, skill_id, assessed_user_id, assessor_user_id, assessment_kind, skill_level, comment_text, assessed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+	"assessment-self",
+	"tenant-a",
+	"skill-invoice",
+	"person-dual",
+	"person-dual",
+	"selfReport",
+	2,
+	"self",
+	"2026-12-29T14:00:00.000Z",
+);
+await sql(
+	"INSERT INTO work_sharing_requests (work_sharing_request_id, recipient_user_id, work_id, delivered_at, estimated_required_minutes, request_status) VALUES (?, ?, ?, ?, ?, ?)",
+	"work-request-ended",
+	"person-dual",
+	"work-one",
+	"2026-12-29T15:00:00.000Z",
+	1,
+	"unanswered",
+);
+await sql(
+	"INSERT INTO work_sharing_sessions (work_sharing_session_id, work_sharing_request_id, sharing_mode, sharing_method, started_at, ended_at) VALUES (?, ?, ?, ?, ?, ?)",
+	"sharing-ended",
+	"work-request-ended",
+	"screen",
+	"recording",
+	"2026-12-29T16:00:00.000Z",
+	"2026-12-29T17:00:00.000Z",
+);
+await sql(
+	"INSERT INTO skill_sharing_requests (skill_sharing_request_id, tenant_id, skill_id, requester_user_id, recipient_user_id, requested_at, work_sharing_request_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+	"skill-request-ended",
+	"tenant-a",
+	"skill-invoice",
+	"person-viewer",
+	"person-dual",
+	"2026-12-29T15:00:00.000Z",
+	"work-request-ended",
+);
 
 afterAll(async () => {
 	await proxy.dispose();
 	rmSync(persistDirectory, { recursive: true, force: true });
 });
 
-describe("read routes", () => {
+describe("read routes", { timeout: 120000 }, () => {
 	it("returns the complete filtered skill list", async () => {
 		const response = await fetchRoute(
 			"/api/skills?organizationId=organization-a",
@@ -1085,7 +1079,7 @@ describe("read routes", () => {
 	});
 });
 
-describe("skill map contract routes", () => {
+describe("skill map contract routes", { timeout: 120000 }, () => {
 	it("calls mutation, manual, question, CSV, flag and tenant routes", async () => {
 		const createdSkill = await fetchRoute("/api/skills", "POST", {
 			skillName: "New Skill",

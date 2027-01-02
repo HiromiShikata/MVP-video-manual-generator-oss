@@ -14,11 +14,25 @@ const signIn = async (page: Page) => {
 };
 
 const runFlagOnScenario = async (page: Page) => {
+	await page.setViewportSize({ width: 1280, height: 800 });
 	await expect(
 		page
 			.getByRole("button", { name: /E2E 月次締め処理/ })
 			.filter({ hasText: "12/24" }),
 	).toBeVisible();
+	const requestListFrame = page
+		.getByRole("list")
+		.filter({
+			has: page.getByRole("button", { name: /E2E 月次締め処理/ }),
+		})
+		.locator("xpath=..");
+	await expect(requestListFrame).toHaveCount(1);
+	const requestListFrameStyle = await requestListFrame.evaluate((element) => {
+		const style = getComputedStyle(element);
+		return { overflow: style.overflow, borderRadius: style.borderRadius };
+	});
+	expect(requestListFrameStyle.overflow).toBe("hidden");
+	expect(requestListFrameStyle.borderRadius).not.toBe("0px");
 	await page
 		.getByRole("button", { name: /E2E 月次締め処理/ })
 		.filter({ hasText: "12/24" })

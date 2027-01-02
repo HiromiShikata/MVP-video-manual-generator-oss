@@ -8,7 +8,7 @@ export default defineConfig({
         test: {
           name: 'jsdom',
           environment: 'jsdom',
-          setupFiles: ['./src/testSetup.ts'],
+          setupFiles: ['./src/testSetup.ts', './src/ui/testRenderWarmUp.ts'],
           include: ['src/ui/**/*.test.ts', 'src/ui/**/*.test.tsx'],
           exclude: ['src/**/*.integration.test.ts', 'src/adapter/**/*.test.ts'],
         },

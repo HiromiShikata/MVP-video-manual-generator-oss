@@ -47,7 +47,7 @@ export function RecordingControl({
 			</Button>
 		);
 	return (
-		<div className="flex items-center gap-3 rounded-md border border-neutral-950 bg-white px-3 py-1.5 text-sm text-neutral-950">
+		<div className="flex items-center gap-3 rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-sm text-neutral-950 shadow-sm">
 			<span className="flex items-center gap-2 font-medium">
 				<span
 					aria-hidden="true"

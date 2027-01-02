@@ -428,3 +428,24 @@ describe("D1UserRepository.saveUsers", () => {
 		).rejects.toThrow("UNIQUE constraint failed");
 	});
 });
+
+describe("D1UserRepository.updateUserAssignments account status", () => {
+	it.each([
+		{ accountStatus: "active" as const },
+		{ accountStatus: "stopped" as const },
+	])(
+		"writes the account status column when it is $accountStatus",
+		async ({ accountStatus }) => {
+			const database = new FakeD1Database();
+			await new D1UserRepository(
+				database as unknown as D1Database,
+			).updateUserAssignments({ user: { ...user, accountStatus } });
+			expect(
+				database.batches
+					.flat()
+					.filter((statement) => statement.query.startsWith("UPDATE users"))
+					.map((statement) => statement.values),
+			).toEqual([[accountStatus, user.userId]]);
+		},
+	);
+});

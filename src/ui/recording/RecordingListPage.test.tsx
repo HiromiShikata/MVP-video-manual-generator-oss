@@ -22,6 +22,26 @@ const localTime = (iso: string) =>
 	}).format(new Date(iso));
 
 describe("RecordingListPage", () => {
+	it("uses the same page heading size and no extra page padding as the other screens", () => {
+		const { container } = render(<RecordingListPage recordings={[]} />);
+		expect(screen.getByRole("heading", { level: 1, name: "録画" })).toHaveClass(
+			"text-2xl",
+		);
+		expect(container.firstElementChild).not.toHaveClass("p-6");
+	});
+
+	it("frames the recording table like the works table, with a white body and clipped corners", () => {
+		const { container } = render(<RecordingListPage recordings={[]} />);
+		const wrapper = container.querySelector("table")
+			?.parentElement as HTMLElement;
+		expect(wrapper).toHaveClass(
+			"rounded-lg",
+			"border",
+			"bg-white",
+			"overflow-x-auto",
+		);
+	});
+
 	afterEach(() => vi.useRealTimers());
 
 	it("renders filters, columns, status labels and detail links", () => {
