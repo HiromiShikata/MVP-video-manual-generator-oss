@@ -76,4 +76,20 @@ describe("roles page long names", () => {
 		expect(name).toHaveClass("truncate");
 		expect(name).toHaveClass("whitespace-nowrap");
 	});
+
+	it("shows the roles table in the same framed frame as the positions table", () => {
+		render(
+			<RolesPage
+				roles={[
+					{
+						roleId: "role-1",
+						roleName: "管理",
+						roleKind: "tenantDefined",
+						permissionCodes: [],
+					},
+				]}
+			/>,
+		);
+		expect(screen.getByRole("table").parentElement).toHaveClass("rounded-lg");
+	});
 });

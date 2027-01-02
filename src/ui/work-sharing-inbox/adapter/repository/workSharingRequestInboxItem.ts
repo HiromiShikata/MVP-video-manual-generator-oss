@@ -8,11 +8,14 @@ export type WorkSharingRequestRecord = Omit<
 	workName: string;
 };
 
+export const workSharingRequestTitle = (workName: string): string =>
+	workName === "" ? "" : `「${workName}」の手順を共有してください`;
+
 export const toWorkSharingRequestInboxItem = (
 	record: WorkSharingRequestRecord,
 ): WorkSharingRequestInboxItem => ({
 	workSharingRequestId: record.workSharingRequestId,
-	title: record.workName,
+	title: workSharingRequestTitle(record.workName),
 	deliveredAt: record.deliveredAt,
 	requestStatus: record.requestStatus,
 	estimatedRequiredMinutes: record.estimatedRequiredMinutes,

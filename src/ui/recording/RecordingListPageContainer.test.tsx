@@ -119,4 +119,13 @@ describe("RecordingListPageContainer", () => {
 		await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(4));
 		expect(fetchMock).toHaveBeenCalledTimes(2);
 	});
+
+	it("shows the loading state with the same page padding and heading size as the other screens", () => {
+		vi.spyOn(globalThis, "fetch").mockReturnValue(new Promise(() => {}));
+		const { container } = render(<RecordingListPageContainer />);
+		expect(container.firstElementChild).not.toHaveClass("p-6");
+		expect(screen.getByRole("heading", { level: 1, name: "録画" })).toHaveClass(
+			"text-2xl",
+		);
+	});
 });

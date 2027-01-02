@@ -16,3 +16,11 @@ export const Default: WorkListSummaryStory = {
 		recorderCount: 2,
 	},
 };
+
+export const LongValues: WorkListSummaryStory = {
+	args: {
+		analyzedAt: "2026-12-31T23:59:00.000Z",
+		analyzedRecordingDayCount: 120,
+		recorderCount: 48,
+	},
+};

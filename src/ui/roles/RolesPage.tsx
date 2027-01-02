@@ -1,5 +1,12 @@
 import { useState } from "react";
 import { EmptyListLine, useEmptyStateFlag } from "../EmptyListLine";
+import {
+	framedTableBodyCellClassName,
+	framedTableBodyRowClassName,
+	framedTableHeaderCellClassName,
+	framedTableHeaderRowClassName,
+	framedTableWrapperClassName,
+} from "../object-table/framedTableClasses";
 import { SingleLineName } from "../object-table/SingleLineName";
 import type { TenantOption } from "../users/UsersPage";
 export type PermissionCode =
@@ -111,32 +118,38 @@ export function RolesPage({
 			) : null}
 			{showsEmptyState ? <EmptyListLine objectName="ロール" /> : null}
 			{showsEmptyState ? null : (
-				<table className="w-full text-left text-sm">
-					<thead>
-						<tr>
-							<th scope="col">ロール名</th>
-							<th scope="col">権限</th>
-						</tr>
-					</thead>
-					<tbody>
-						{roles.map((role) => (
-							<tr key={role.roleId}>
-								<td>
-									<SingleLineName name={role.roleName} />
-								</td>
-								<td>
-									{permissions.map(([label, code]) =>
-										role.permissionCodes.includes(code) ? (
-											<span key={code} className="mr-2">
-												{label}
-											</span>
-										) : null,
-									)}
-								</td>
+				<div className={framedTableWrapperClassName}>
+					<table className="w-full text-left text-sm">
+						<thead className={framedTableHeaderRowClassName}>
+							<tr>
+								<th scope="col" className={framedTableHeaderCellClassName}>
+									ロール名
+								</th>
+								<th scope="col" className={framedTableHeaderCellClassName}>
+									権限
+								</th>
 							</tr>
-						))}
-					</tbody>
-				</table>
+						</thead>
+						<tbody>
+							{roles.map((role) => (
+								<tr key={role.roleId} className={framedTableBodyRowClassName}>
+									<td className={framedTableBodyCellClassName}>
+										<SingleLineName name={role.roleName} />
+									</td>
+									<td className={framedTableBodyCellClassName}>
+										{permissions.map(([label, code]) =>
+											role.permissionCodes.includes(code) ? (
+												<span key={code} className="mr-2">
+													{label}
+												</span>
+											) : null,
+										)}
+									</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
 			)}
 		</section>
 	);

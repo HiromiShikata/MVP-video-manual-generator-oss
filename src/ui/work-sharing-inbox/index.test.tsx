@@ -73,9 +73,13 @@ describe("WorkSharingRequestInboxPage", () => {
 		});
 		render(<WorkSharingRequestInboxPage />);
 		await waitFor(() =>
-			expect(screen.getByText("月次決算")).toBeInTheDocument(),
+			expect(
+				screen.getByText("「月次決算」の手順を共有してください"),
+			).toBeInTheDocument(),
 		);
-		expect(screen.getByText("請求書発行")).toBeInTheDocument();
+		expect(
+			screen.getByText("「請求書発行」の手順を共有してください"),
+		).toBeInTheDocument();
 		expect(screen.getByText("見込み 25分")).toBeInTheDocument();
 		expect(screen.getByText("見込み 40分")).toBeInTheDocument();
 	});
@@ -96,7 +100,9 @@ describe("WorkSharingRequestInboxPage", () => {
 			});
 		render(<WorkSharingRequestInboxPage />);
 		await waitFor(() =>
-			expect(screen.getByText("月次決算")).toBeInTheDocument(),
+			expect(
+				screen.getByText("「月次決算」の手順を共有してください"),
+			).toBeInTheDocument(),
 		);
 		fireEvent.click(screen.getByRole("button", { name: /月次決算/ }));
 		await waitFor(() =>
@@ -129,7 +135,11 @@ describe("WorkSharingRequestInboxPage", () => {
 
 		expect(await screen.findByText("共有依頼の本文です")).toBeInTheDocument();
 		expect((await screen.findByRole("alert")).textContent).not.toBe("");
-		expect(screen.queryByRole("button", { name: /共有/ })).toBeNull();
+		expect(
+			screen.queryByRole("button", {
+				name: /^(話して共有する|チャットで共有する)$/,
+			}),
+		).toBeNull();
 	});
 
 	it("uses the work name the request response carries for direct-open detail, without the viewer's work list", async () => {
@@ -159,7 +169,9 @@ describe("WorkSharingRequestInboxPage", () => {
 		);
 		await waitFor(() =>
 			expect(
-				screen.getByRole("heading", { name: workName }),
+				screen.getByRole("heading", {
+					name: `「${workName}」の手順を共有してください`,
+				}),
 			).toBeInTheDocument(),
 		);
 		expect(screen.getByText(requestText)).toBeInTheDocument();
@@ -185,9 +197,13 @@ describe("WorkSharingRequestInboxPage", () => {
 
 		render(<WorkSharingRequestInboxPage />);
 		await waitFor(() =>
-			expect(screen.getByText("月次決算")).toBeInTheDocument(),
+			expect(
+				screen.getByText("「月次決算」の手順を共有してください"),
+			).toBeInTheDocument(),
 		);
-		expect(screen.queryByText("サーバー側の名前")).not.toBeInTheDocument();
+		expect(
+			screen.queryByText("「サーバー側の名前」の手順を共有してください"),
+		).not.toBeInTheDocument();
 	});
 
 	it("shows the server work name and does not read the work list when the skill-map flag is on", async () => {
@@ -208,9 +224,13 @@ describe("WorkSharingRequestInboxPage", () => {
 
 		render(<WorkSharingRequestInboxPage workNameTitles />);
 		await waitFor(() =>
-			expect(screen.getByText("サーバー側の名前")).toBeInTheDocument(),
+			expect(
+				screen.getByText("「サーバー側の名前」の手順を共有してください"),
+			).toBeInTheDocument(),
 		);
-		expect(screen.queryByText("月次決算")).not.toBeInTheDocument();
+		expect(
+			screen.queryByText("「月次決算」の手順を共有してください"),
+		).not.toBeInTheDocument();
 		expect(fetchMock).not.toHaveBeenCalledWith("/api/works");
 	});
 
@@ -256,7 +276,9 @@ describe("WorkSharingRequestInboxPage", () => {
 				});
 			render(<WorkSharingRequestInboxPage />);
 			await waitFor(() =>
-				expect(screen.getByText("月次決算")).toBeInTheDocument(),
+				expect(
+					screen.getByText("「月次決算」の手順を共有してください"),
+				).toBeInTheDocument(),
 			);
 			fireEvent.click(screen.getByRole("button", { name: /月次決算/ }));
 			await screen.findByText("本文");
@@ -294,7 +316,9 @@ describe("WorkSharingRequestInboxPage", () => {
 			});
 		render(<WorkSharingRequestInboxPage />);
 		await waitFor(() =>
-			expect(screen.getByText("月次決算")).toBeInTheDocument(),
+			expect(
+				screen.getByText("「月次決算」の手順を共有してください"),
+			).toBeInTheDocument(),
 		);
 		fireEvent.click(screen.getByRole("button", { name: /月次決算/ }));
 		await screen.findByText("本文");
@@ -360,7 +384,9 @@ describe("WorkSharingRequestInboxPage", () => {
 			});
 		render(<WorkSharingRequestInboxPage />);
 		await waitFor(() =>
-			expect(screen.getByText("月次決算")).toBeInTheDocument(),
+			expect(
+				screen.getByText("「月次決算」の手順を共有してください"),
+			).toBeInTheDocument(),
 		);
 		fireEvent.click(screen.getByRole("button", { name: /月次決算/ }));
 		await screen.findByText("本文");
@@ -405,7 +431,9 @@ describe("WorkSharingRequestInboxPage", () => {
 				});
 			render(<WorkSharingRequestInboxPage />);
 			await waitFor(() =>
-				expect(screen.getByText("月次決算")).toBeInTheDocument(),
+				expect(
+					screen.getByText("「月次決算」の手順を共有してください"),
+				).toBeInTheDocument(),
 			);
 			fireEvent.click(screen.getByRole("button", { name: /月次決算/ }));
 			await screen.findByText("本文");
@@ -435,7 +463,9 @@ describe("WorkSharingRequestInboxPage", () => {
 			});
 		render(<WorkSharingRequestInboxPage />);
 		await waitFor(() =>
-			expect(screen.getByText("月次決算")).toBeInTheDocument(),
+			expect(
+				screen.getByText("「月次決算」の手順を共有してください"),
+			).toBeInTheDocument(),
 		);
 		fireEvent.click(screen.getByRole("button", { name: /月次決算/ }));
 		await screen.findByText("本文");
@@ -461,7 +491,9 @@ describe("WorkSharingRequestInboxPage", () => {
 		});
 		render(<WorkSharingRequestInboxPage />);
 		await waitFor(() =>
-			expect(screen.getByText("月次決算")).toBeInTheDocument(),
+			expect(
+				screen.getByText("「月次決算」の手順を共有してください"),
+			).toBeInTheDocument(),
 		);
 		fireEvent.click(screen.getByRole("button", { name: /月次決算/ }));
 		await screen.findByText("本文");
@@ -495,7 +527,9 @@ describe("WorkSharingRequestInboxPage", () => {
 			});
 		render(<WorkSharingRequestInboxPage />);
 		await waitFor(() =>
-			expect(screen.getByText("月次決算")).toBeInTheDocument(),
+			expect(
+				screen.getByText("「月次決算」の手順を共有してください"),
+			).toBeInTheDocument(),
 		);
 		fireEvent.click(screen.getByRole("button", { name: /月次決算/ }));
 		await screen.findByText("本文");
@@ -538,7 +572,9 @@ describe("WorkSharingRequestInboxPage", () => {
 			});
 		render(<WorkSharingRequestInboxPage />);
 		await waitFor(() =>
-			expect(screen.getByText("月次決算")).toBeInTheDocument(),
+			expect(
+				screen.getByText("「月次決算」の手順を共有してください"),
+			).toBeInTheDocument(),
 		);
 		fireEvent.click(screen.getByRole("button", { name: /月次決算/ }));
 		await screen.findByText("本文");
@@ -577,7 +613,9 @@ describe("WorkSharingRequestInboxPage", () => {
 		);
 		await screen.findByText("本文");
 		expect(
-			screen.getByRole("heading", { name: "詳細の作業名" }),
+			screen.getByRole("heading", {
+				name: "「詳細の作業名」の手順を共有してください",
+			}),
 		).toBeInTheDocument();
 	});
 
@@ -602,7 +640,9 @@ describe("WorkSharingRequestInboxPage", () => {
 		});
 		render(<WorkSharingRequestInboxPage />);
 		await waitFor(() =>
-			expect(screen.getByText("月次決算")).toBeInTheDocument(),
+			expect(
+				screen.getByText("「月次決算」の手順を共有してください"),
+			).toBeInTheDocument(),
 		);
 		fireEvent.click(screen.getByRole("button", { name: /月次決算/ }));
 		await screen.findByText("本文");
@@ -636,7 +676,9 @@ describe("WorkSharingRequestInboxPage", () => {
 			});
 		render(<WorkSharingRequestInboxPage />);
 		await waitFor(() =>
-			expect(screen.getByText("月次決算")).toBeInTheDocument(),
+			expect(
+				screen.getByText("「月次決算」の手順を共有してください"),
+			).toBeInTheDocument(),
 		);
 		fireEvent.click(screen.getByRole("button", { name: /月次決算/ }));
 		await screen.findByText("本文");

@@ -37,8 +37,8 @@ export function RecordingListPageContainer({
 	if (failed) return <p role="alert">録画の一覧を読めませんでした</p>;
 	if (loading && recordings.length === 0)
 		return (
-			<div className="p-6">
-				<h1 className="text-xl font-semibold text-neutral-950">録画</h1>
+			<div>
+				<h1 className="text-2xl font-semibold text-neutral-950">録画</h1>
 				<p>読み込み中</p>
 			</div>
 		);
