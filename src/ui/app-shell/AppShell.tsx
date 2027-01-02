@@ -17,6 +17,7 @@ export function AppShell({
 	productName = CURRENT_PRODUCT_NAME,
 	skillMapEnabled = false,
 	settingsEnabled = false,
+	workNotesEnabled = false,
 	children,
 }: {
 	currentUser: CurrentUser;
@@ -27,6 +28,7 @@ export function AppShell({
 	productName?: string;
 	skillMapEnabled?: boolean;
 	settingsEnabled?: boolean;
+	workNotesEnabled?: boolean;
 	children: ReactNode;
 }) {
 	const showAdmin =
@@ -120,12 +122,13 @@ export function AppShell({
 					<nav
 						aria-label="メインメニュー"
 						className={
-							skillMapEnabled
+							skillMapEnabled && !workNotesEnabled
 								? "flex flex-nowrap gap-1 overflow-x-auto md:block md:space-y-1"
 								: "flex flex-wrap gap-1 md:block md:space-y-1"
 						}
 					>
 						{primaryRouteCodes.map((code) => link(code))}
+						{workNotesEnabled ? link("workNotes") : null}
 						{skillMapEnabled ? link("skills") : null}
 						{skillMapEnabled ? link("userSkills", currentUser.userId) : null}
 					</nav>

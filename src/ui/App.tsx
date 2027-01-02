@@ -9,6 +9,7 @@ import {
 	SKILL_MAP_FEATURE_FLAG,
 	USER_EDIT_FEATURE_FLAG,
 	WORK_LIST_FEATURE_FLAG,
+	WORK_NOTE_FEATURE_FLAG,
 	WORK_SHARING_FEATURE_FLAG,
 } from "../featureFlags";
 import { apiFetch } from "./app/apiFetch";
@@ -39,6 +40,7 @@ import { useSkillMapTheme } from "./skill-map/useSkillMapTheme";
 import { UserSkillsScreen } from "./user-skills";
 import { UsersPageContainer } from "./users/UsersPageContainer";
 import { WorkListPageContainer } from "./work-list/WorkListPageContainer";
+import { WorkNotesScreen } from "./work-notes";
 import { WorkSharingRequestInboxPage } from "./work-sharing-inbox";
 
 export function App({
@@ -124,6 +126,27 @@ export function App({
 		settingsEnabled,
 		user,
 	]);
+	const workNotesFeatureEnabled =
+		enabledFeatureFlags.includes(WORK_NOTE_FEATURE_FLAG) &&
+		user?.permissionCodes.includes("shareKnowledge") === true;
+	useEffect(() => {
+		if (
+			!loaded ||
+			user === null ||
+			loadedFeatureFlags === null ||
+			activeRoute !== "workNotes" ||
+			workNotesFeatureEnabled
+		)
+			return;
+		navigateTo("requests", null, { replace: true });
+	}, [
+		activeRoute,
+		loaded,
+		loadedFeatureFlags,
+		navigateTo,
+		user,
+		workNotesFeatureEnabled,
+	]);
 	if (!loaded) return null;
 	if (user === null)
 		return (
@@ -166,7 +189,8 @@ export function App({
 		!showsWorkSharingInbox &&
 		!showsWorkList &&
 		!showsManualPage &&
-		!recordingScreenShown;
+		!recordingScreenShown &&
+		activeRoute !== "workNotes";
 	const showsAnyPage = settingsScreenShown;
 	return (
 		<EmptyStateFlagProvider
@@ -187,6 +211,7 @@ export function App({
 					) : null
 				}
 				settingsEnabled={settingsEnabled}
+				workNotesEnabled={workNotesFeatureEnabled}
 			>
 				{activeRoute === "users" ? (
 					<UsersPageContainer
@@ -239,6 +264,9 @@ export function App({
 						recordingId={activeDetailId}
 						onNavigateToList={() => navigateTo("recordings")}
 					/>
+				) : null}
+				{activeRoute === "workNotes" && workNotesFeatureEnabled ? (
+					<WorkNotesScreen detailId={activeDetailId} />
 				) : null}
 				{showsManualPage ? (
 					<ManualPage
