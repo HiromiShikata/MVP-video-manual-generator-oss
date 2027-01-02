@@ -9,6 +9,7 @@ const recording: RecordingApiValue = {
 	recorderDisplayName: "利用者 C",
 	stoppedAt: "2026-12-22T13:48:00",
 	recordingStatus: "saved",
+	durationSeconds: 28092,
 };
 
 const recordingDetailPageMeta = {
@@ -22,6 +23,7 @@ type RecordingDetailPageStory = StoryObj<typeof recordingDetailPageMeta>;
 export const WithVideoAndWorkOccurrences: RecordingDetailPageStory = {
 	args: {
 		recording,
+		recordingPlayerEnabled: true,
 		date: "2026-12-22",
 		person: "利用者 C",
 		workOccurrences: [
@@ -50,5 +52,14 @@ export const WithVideoAndWorkOccurrences: RecordingDetailPageStory = {
 				endMinuteOfDay: 13 * 60 + 48,
 			},
 		],
+	},
+};
+
+export const WithNativeVideoControls: RecordingDetailPageStory = {
+	args: {
+		recording,
+		date: "2026-12-22",
+		person: "利用者 C",
+		recordingPlayerEnabled: false,
 	},
 };

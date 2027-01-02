@@ -5,12 +5,95 @@ import {
 	screen,
 	within,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RecordingDetailPage } from "./RecordingDetailPage";
+
+beforeEach(() => {
+	vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+	vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+});
 
 describe("RecordingDetailPage", () => {
 	afterEach(() => {
 		cleanup();
+		vi.restoreAllMocks();
+	});
+
+	it("passes the video source and stored duration to the custom player", () => {
+		const { container } = render(
+			<RecordingDetailPage
+				recording={{
+					recordingId: "recording-1",
+					recorderUserId: "user-1",
+					startedAt: "2026-12-23T00:00:00Z",
+					stoppedAt: "2026-12-23T01:00:00Z",
+					recordingStatus: "saved",
+					durationSeconds: 3600,
+				}}
+				date="2026-12-23"
+				person="User 1"
+				videoSource="/custom/video.webm"
+				recordingPlayerEnabled
+			/>,
+		);
+
+		expect(container.querySelector("video")).toHaveAttribute(
+			"src",
+			"/custom/video.webm",
+		);
+		expect(screen.getByRole("slider", { name: "再生位置" })).toHaveAttribute(
+			"max",
+			"3600",
+		);
+	});
+
+	it.each([false, undefined])(
+		"renders the native video when recording-player is %s",
+		(recordingPlayerEnabled) => {
+			render(
+				<RecordingDetailPage
+					recording={{
+						recordingId: "recording-1",
+						recorderUserId: "user-1",
+						startedAt: "2026-12-23T00:00:00Z",
+						stoppedAt: "2026-12-23T01:00:00Z",
+						recordingStatus: "saved",
+						durationSeconds: 3600,
+					}}
+					date="2026-12-23"
+					person="User 1"
+					recordingPlayerEnabled={recordingPlayerEnabled}
+				/>,
+			);
+
+			const video = document.querySelector("video");
+			expect(video).not.toBeNull();
+			expect(video).toHaveAttribute("controls");
+			expect(
+				screen.queryByRole("toolbar", { name: "動画操作" }),
+			).not.toBeInTheDocument();
+		},
+	);
+
+	it("keeps the unavailable message without rendering a player", () => {
+		render(
+			<RecordingDetailPage
+				recording={{
+					recordingId: "recording-1",
+					startedAt: "2026-12-23T00:00:00Z",
+					stoppedAt: null,
+					recordingStatus: "failed",
+				}}
+				date="2026-12-23"
+				person="User 1"
+				videoUnavailable
+			/>,
+		);
+
+		expect(
+			screen.getByText("この録画には動画がありません"),
+		).toBeInTheDocument();
+		expect(screen.queryByRole("slider", { name: "再生位置" })).toBeNull();
 	});
 
 	it("renders breadcrumb, video route and supplied work occurrences", () => {

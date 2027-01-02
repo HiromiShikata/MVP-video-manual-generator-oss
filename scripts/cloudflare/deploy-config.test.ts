@@ -81,9 +81,9 @@ describe("parseEnvironmentName", () => {
 });
 
 describe("FEATURE_FLAGS deployment declarations", () => {
-	it("enables brand, user-edit, skill-map, settings and empty-state only in staging", () => {
+	it("enables recording-player in staging and production only", () => {
 		const expectedFeatureFlags = "manual,recording,work-list,work-sharing";
-		const expectedStagingFeatureFlags = `${expectedFeatureFlags},brand,user-edit,skill-map,settings,bulk-upload,empty-state`;
+		const expectedStagingFeatureFlags = `${expectedFeatureFlags},brand,user-edit,skill-map,settings,bulk-upload,empty-state,recording-player`;
 
 		expect(declaredWranglerConfig.vars?.FEATURE_FLAGS).toBe(
 			expectedFeatureFlags,
@@ -92,7 +92,7 @@ describe("FEATURE_FLAGS deployment declarations", () => {
 			expectedStagingFeatureFlags,
 		);
 		expect(declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS).toBe(
-			expectedFeatureFlags,
+			`${expectedFeatureFlags},recording-player`,
 		);
 		expect(
 			declaredWranglerConfig.env.production.vars?.FEATURE_FLAGS,
